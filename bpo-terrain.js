@@ -98,7 +98,7 @@
   function hasData() { return !!(RAW && RAW.length); }
   /* ---- Grille régulière d'altitudes (relief IGN / SRTM importé par Site / Géolocalisation, 12/09/2026) ----
      pts : [{x: m vers l'est, y: m vers le nord, z: m NGF}] ; step : pas de la grille (m). */
-  function setGrid(pts, name, step, map) {
+  function setGrid(pts, name, step, map, geo) {   /* geo {lat, lon} : l'adresse, origine des points (30/11/2026 : bâtiments OSM, app.html) */
     RAW = pts; RAWV++; POLYS = []; LAYERS = []; _name = name || 'Relief'; MESH = null; REG = true; PTERR.src = 'dxf';
     MAP = (map && map.key) ? map : null; if (MAP) PTERR.colorByAlt = 2; else if (+PTERR.colorByAlt === 2) PTERR.colorByAlt = 1;   /* 2 = carte drapée */
     var zmin = Infinity, zmax = -Infinity; for (var i = 0; i < pts.length; i++) { var z = pts[i].z; if (z < zmin) zmin = z; if (z > zmax) zmax = z; }
@@ -107,7 +107,8 @@
     var xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
     for (var q = 0; q < pts.length; q++) { var p = pts[q]; if (p.x < xmin) xmin = p.x; if (p.x > xmax) xmax = p.x; if (p.y < ymin) ymin = p.y; if (p.y > ymax) ymax = p.y; }
     MINSTEP = Math.max(0.5, Math.ceil(Math.max(xmax - xmin, ymax - ymin) / 940 * 10) / 10);   /* 940² < 900 000 mailles */
-    SITE_LOCAL = { x: -(xmin + xmax) / 2, y: -(ymin + ymax) / 2 };   /* l'adresse est en (0,0) des points ; le maillage est centré sur la grille */
+    SITE_LOCAL = { x: -(xmin + xmax) / 2, y: -(ymin + ymax) / 2,   /* l'adresse est en (0,0) des points ; le maillage est centré sur la grille */
+      lat: (geo && geo.lat != null) ? +geo.lat : null, lon: (geo && geo.lon != null) ? +geo.lon : null };
     PTERR.smooth = 0; PTERR.drapeLayers = null;
     return RAW.length;
   }
@@ -794,6 +795,9 @@
      centré sur (cx, cy) de la grille FILTRÉE — les curseurs d'altitude retenue déplacent ce centre ; SITE_LOCAL, figé dans
      setGrid, restait en arrière. null pour un DXF (pas d'adresse). */
   function siteNow(g) { if (!SITE_LOCAL) return null; g = g || (MESH && MESH.grid); return (g && g.cx != null) ? { x: -g.cx, y: -g.cy } : { x: SITE_LOCAL.x, y: SITE_LOCAL.y }; }
+  /* ADRESSE du relief (30/11/2026) : {lat, lon}, ou null pour un DXF, une forme créée ou un relief chargé avant ce lot — les
+     bâtiments OSM d'app.html (ctxTerrainRep) ne se posent que sur le relief de leur adresse */
+  function geo() { return (PTERR.src !== 'shape' && SITE_LOCAL && SITE_LOCAL.lat != null && SITE_LOCAL.lon != null) ? { lat: SITE_LOCAL.lat, lon: SITE_LOCAL.lon } : null; }
   /* paramètres d'affichage qui voyagent avec l'objet figé */
   function packParams(vol, g) {
     /* les altitudes visées des plateformes passent dans le repère de l'OBJET (base, exagération), comme la grille figée */
@@ -1110,6 +1114,8 @@
     };
     host.appendChild(bign);
     var gnote = doc.createElement('div'); gnote.className = 'exp-note'; gnote.textContent = 'Relief autour de l\'adresse : IGN RGE ALTI (1 m) en France, sinon SRTM (~30 m). Remplace les points cotés du DXF.'; host.appendChild(gnote);
+    /* BÂTIMENTS 3D (OSM) autour de l'adresse, comme dans Site / Géolocalisation de l'immeuble (30/11/2026) : bouton et pose dans app.html */
+    if (typeof glob.ctxTerrainUI === 'function') glob.ctxTerrainUI(host, function () { buildUI(host); });
     if (!hasData()) return;
     // stats
     if (MESH && !MESH.tooBig) { var st = doc.createElement('div'); st.className = 'exp-note'; st.style.color = 'var(--am)';
@@ -1242,5 +1248,5 @@
     var bf=doc.createElement('button'); bf.className='save-add'; bf.textContent='❄ Figer le terrain (→ objet réutilisable)'; bf.style.marginTop='8px'; bf.onclick=freeze; host.appendChild(bf);
   }
 
-  glob.BPO_terrain = { PTERR: PTERR, setDXF: setDXF, setGrid: setGrid, meshGrid: meshGrid, frozenBuf: frozenBuf, frozenApply: frozenApply, frozenBusy: function (pid) { return !!BUSY[pid]; }, buildFrozenUI: buildFrozenUI, rebakeFrozen: rebakeFrozen, platApply: platApply, platGeo: platGeo, surfY: surfY, recoverFrozen: recoverFrozen, projectNear: projectNear, buildFC: buildFC, buildUI: buildUI, hasData: hasData, ctrlHandles: ctrlHandles, setCtrlCm: setCtrlCm, footHandles: footHandles, setFoot: setFoot, insertFoot: insertFoot, removeFoot: removeFoot, platRayGrid: platRayGrid, platDraft: platDraft, platNewPlat: platNewPlat, platPickGrid: platPickGrid, gridZAt: gridZAt, gridSnap: gridSnap, _parse: parseDXFall };
+  glob.BPO_terrain = { PTERR: PTERR, setDXF: setDXF, setGrid: setGrid, geo: geo, meshGrid: meshGrid, frozenBuf: frozenBuf, frozenApply: frozenApply, frozenBusy: function (pid) { return !!BUSY[pid]; }, buildFrozenUI: buildFrozenUI, rebakeFrozen: rebakeFrozen, platApply: platApply, platGeo: platGeo, surfY: surfY, recoverFrozen: recoverFrozen, projectNear: projectNear, buildFC: buildFC, buildUI: buildUI, hasData: hasData, ctrlHandles: ctrlHandles, setCtrlCm: setCtrlCm, footHandles: footHandles, setFoot: setFoot, insertFoot: insertFoot, removeFoot: removeFoot, platRayGrid: platRayGrid, platDraft: platDraft, platNewPlat: platNewPlat, platPickGrid: platPickGrid, gridZAt: gridZAt, gridSnap: gridSnap, _parse: parseDXFall };
 })();
