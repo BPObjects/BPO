@@ -778,6 +778,10 @@
     if (+o.mesh && M.grid) addGeo(gridGeo(M.grid), [95,98,105], 'Maille');
     if (+o.thick > 0) addGeo(solidGeo(M, (+o.thick||0)/100 * (+o.exag||1), +o.thickFlat), o.col || M.col || [150,160,120], 'Socle');
     if (o.platShow !== 0 && M.grid && platsVisible(o.plats)) { var _pg = platGeo(M.grid, o.plats); addGeo(_pg.edge, PLAT_COLS.edge, 'Plateformes'); addGeo(_pg.cut, PLAT_COLS.cut, 'Pied de talus (déblai)'); addGeo(_pg.fill, PLAT_COLS.fill, 'Pied de talus (remblai)'); }
+    /* BÂTIMENTS OSM (01/12/2026, AL : « enregistrer les batiments OSM quand on fige le terrain ») : o.bats dans le repère de
+       l'objet, posés sur la surface de CE maillage (plateformes comprises) par app.html — même pose et même volume qu'à l'écran */
+    if (o.bats && o.bats.length && M.grid && typeof glob.ctxBatGeo === 'function') { var _bg = M.grid;
+      addGeo(glob.ctxBatGeo(o.bats, function (p) { return surfY(_bg, p[0] + (_bg.cx || 0), (_bg.cy || 0) - p[1]); }), [228, 228, 226], 'Bâtiments (OSM)'); }
     var uv = null;
     if (mapped) {
       uv = new Float32Array((pos.length / 3) * 2);
@@ -813,9 +817,10 @@
     if (!MESH || MESH.tooBig || !MESH.V.length) { glob.alert(tr('Aucun terrain à figer (charge un DXF d\'abord).')); return; }
     if (!(glob.BPO_import && glob.BPO_import.bake)) { glob.alert(tr('Module d\'import indisponible.')); return; }
     var _mappedF = mapOn();
+    var _bats = (typeof glob.ctxTerrainFige === 'function') ? glob.ctxTerrainFige() : null;   /* bâtiments OSM posés sur ce relief (01/12/2026) */
     var _parts = bakeParts(MESH, { colorByAlt: _mappedF ? 2 : (+PTERR.colorByAlt ? 1 : 0), col: (glob.FINISH && glob.FINISH.terrain) || MESH.col, tex: (glob.FINISH_TEX && glob.FINISH_TEX.terrain) || null,
       map: _mappedF ? { key: MAP.key + 'b', ext: MAP.ext, cxFrac: MAP.cxFrac, cyFrac: MAP.cyFrac, cx: MESH.grid.cx, cy: MESH.grid.cy, style: MAP.style } : null,
-      drape: +PTERR.drape, contours: +PTERR.contours, contourInt: +PTERR.contourInt, mesh: +PTERR.mesh, thick: +PTERR.thick, thickFlat: +PTERR.thickFlat, exag: +PTERR.exag, plats: PTERR.plats, platShow: (PTERR.platShow == null ? 1 : +PTERR.platShow) });
+      drape: +PTERR.drape, contours: +PTERR.contours, contourInt: +PTERR.contourInt, mesh: +PTERR.mesh, thick: +PTERR.thick, thickFlat: +PTERR.thickFlat, exag: +PTERR.exag, plats: PTERR.plats, platShow: (PTERR.platShow == null ? 1 : +PTERR.platShow), bats: _bats });
     var pos = _parts.pos, idx = _parts.idx, groups = _parts.groups;
     var def = _name ? ('Terrain ' + _name.replace(/\.dxf$/i, '')) : 'Terrain';
     var nm = glob.prompt(tr('Nom du terrain figé :'), def); if (nm === null) return; nm = nm.trim() || def;
@@ -829,6 +834,7 @@
     var _extra = _tg ? { tgrid: _tg } : {};
     if (_tgN) _extra.tgridNat = _tgN;                 /* grille NATURELLE : la trace des plateformes reste éditable sur l'objet figé */
     _extra.tparams = packParams(MESH.vol, MESH.grid);           /* couleur, courbes, maille, socle, plateformes, volumes : le panneau de scène les relit */
+    if (_bats) { _extra.tparams.bats = _bats; _extra.tparams.batShow = 1; }   /* gardés dans l'objet : « Appliquer » les refabrique sur le relief modifié */
     if (_mappedF) {   /* UV inversées en V : WGL.makeTex charge les data-URL avec UNPACK_FLIP_Y, contrairement aux pixels bruts du mode Terrain ;
                          clé « b » distincte de la texture vivante (deux conventions, deux entrées TEX_IMAGES) */
       _extra.uv = _parts.uv; _extra.tex = {}; _extra.tex[MAP.key + 'b'] = MAP.dataURL;
@@ -992,7 +998,7 @@
     var vol = platApply(g, P.plats);
     var M = meshFromGrid(g);
     var map = (P.colorByAlt === 2 && D.meta.tmap && D.tex && D.tex[D.meta.tmap.key]) ? D.meta.tmap : null;
-    var parts = bakeParts(M, { colorByAlt: map ? 2 : (+P.colorByAlt ? 1 : 0), col: P.col || null, tex: null, map: map, drape: 0, contours: +P.contours, contourInt: +P.contourInt, mesh: +P.mesh, thick: +P.thick, thickFlat: +P.thickFlat, exag: 1, plats: P.plats, platShow: (P.platShow == null ? 1 : +P.platShow) });
+    var parts = bakeParts(M, { colorByAlt: map ? 2 : (+P.colorByAlt ? 1 : 0), col: P.col || null, tex: null, map: map, drape: 0, contours: +P.contours, contourInt: +P.contourInt, mesh: +P.mesh, thick: +P.thick, thickFlat: +P.thickFlat, exag: 1, plats: P.plats, platShow: (P.platShow == null ? 1 : +P.platShow), bats: (P.batShow === 0) ? null : P.bats });
     P.vol = vol;
     var snap = JSON.stringify(P);   /* instantané : les éditions faites PENDANT la refabrication survivent — le tampon n'est libéré que s'il n'a pas bougé */
     var extra = { tgrid: gridPack(g, g.GZ), tparams: JSON.parse(snap) };
@@ -1028,6 +1034,7 @@
     tabs([['0', 'Maille off'], ['1', 'Maille apparente']], function () { return +P.mesh; }, function (v) { P.mesh = +v; });
     num('Épaisseur du socle', 'thick', 5, 'cm');
     if (+P.thick > 0) tabs([['1', 'Fond plat'], ['0', 'Fond parallèle']], function () { return +P.thickFlat; }, function (v) { P.thickFlat = +v; });
+    if (P.bats && P.bats.length) tabs([['1', 'Bâtiments OSM'], ['0', 'Sans les bâtiments']], function () { return (P.batShow === 0) ? 0 : 1; }, function (v) { P.batShow = +v; });   /* (01/12/2026) gardés dans l'objet ; « Appliquer » les repose ou les retire */
     var gN = null; try { gN = frozenGrid(D, true); if (gN && !gN.GZN) gN.GZN = new Float32Array(gN.GZ); } catch (e) {}
     function onTer(x, y) { return !gN || gridZAt(gN, x, y, true) != null; }   /* un projet hors du terrain ne reçoit pas de plateforme (elle finissait au bord) */
     platsUI(box, P.plats, {
