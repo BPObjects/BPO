@@ -1370,7 +1370,7 @@
   }
 
   /* ===================== OBJETS AU COMPTE (23/11/2026) =====================
-     Retour de Noémie le 23/11 : ses objets générés et ses meubles se voient dans Chrome, pas dans Safari. La fiche d'un
+     Retour d'une utilisatrice le 23/11 : ses objets générés et ses meubles se voient dans Chrome, pas dans Safari. La fiche d'un
      objet importé suit le compte (bibliothèque synchronisée), mais sa géométrie ne vivait que dans l'IndexedDB du
      navigateur où il a été créé : ailleurs l'objet est dans la scène et ne s'affiche pas. Un terrain figé est un objet
      importé comme les autres : même sort.
