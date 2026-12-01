@@ -8,7 +8,10 @@
      Supabase, ni reseau). Elle ne fait que LIRE le localStorage du visiteur, sur
      l'origine de l'app, et n'affiche QUE des tailles - jamais une valeur, pour ne
      pas exposer la cle d'IA ni le jeton de session. Une seule cle-sonde est
-     ecrite puis retiree, pour mesurer la place restante. Rien ne part d'ici. -->
+     ecrite puis retiree, pour mesurer la place restante. Rien ne part d'ici.
+     (01/12/2026) Elle LIT aussi la base IndexedDB des objets importes
+     (BPO_imports), sans jamais la creer : voir OBJETS IMPORTES dans le
+     script. Des nombres seulement, la encore. -->
 <style>
 :root{ --fd:#11151c; --pan:#20242c; --bord:#343a45; --txt:#e8e9ec; --gris:#8b92a0; --or:#ff8a3d; --vert:#4ec98a; --rouge:#ff5f56; }
 *{box-sizing:border-box}
@@ -27,9 +30,9 @@ pre{white-space:pre-wrap;word-break:break-word;font:12px/1.55 ui-monospace,SFMon
 </style></head><body><div class="w">
 
 <h1>BPO — diagnostic du stockage</h1>
-<p class="sub">Pour comprendre une reconnexion qui revient, ou des objets qui ne se gardent pas.
+<p class="sub">Pour comprendre une reconnexion qui revient, des objets qui ne se gardent pas, ou des objets importés qui disparaissent.
 Cette page lit uniquement la mémoire que BPO utilise <b>dans votre navigateur</b> : rien n'est envoyé,
-et aucun de vos contenus n'est affiché — seulement des tailles.</p>
+et aucun de vos contenus n'est affiché — seulement des tailles et des nombres.</p>
 
 <div class="pan">
   <div class="row">
@@ -143,16 +146,473 @@ Aucune action de cette page ne modifie ni ne supprime votre travail.</p>
     return r.join('\n');
   }
 
+  /* ===== OBJETS IMPORTES (01/12/2026) ======================================
+     Leur geometrie vit dans la base IndexedDB de bpo-import.js : BPO_imports,
+     magasin meshes, cle pid. La bibliotheque (BPO_CONFIGS_v1) n'en garde que la
+     FICHE : type 'import', mode 'fabprod', prod = pid, et geo = {h, n, t} des
+     qu'une copie est partie au compte (cptFiche). Les scenes (BPO_SCENES_v1) les
+     citent par prod = pid, groupes compris. Le journal du dernier demarrage de
+     BPO (BPO_IMP_JOURNAL_v1, ecrit par bpo-import.js) est lu aussi.
+     LECTURE SEULE, et la base n'est JAMAIS creee : on demande d'abord la liste
+     des bases (indexedDB.databases, 2 s au plus). Si elle ne la cite pas et que
+     la bibliotheque ne cite aucun objet importe : ABSENTE, sans l'ouvrir. Dans
+     les autres cas (liste absente ou muette, ou base non citee alors que la
+     bibliotheque en cite : Safari rend une liste VIDE quand la page a perdu sa
+     connexion au stockage, ou quand le fichier d'une base est illisible), on
+     ouvre SANS version, et une base inexistante declenche onupgradeneeded, ou la
+     creation est ANNULEE. Sinon il resterait une base vide en version 1 sans
+     magasin, que bpo-import.js (qui ouvre en version 1 et ne cree son magasin
+     que dans onupgradeneeded) ne completerait plus jamais.
+     Des nombres seulement : ni nom d'objet, ni identifiant, ni jeton.
+     Tout est borne en temps (DELAI_TOTAL pour la rubrique entiere), et lu un
+     enregistrement a la fois, jamais getAll : une base de plusieurs centaines de
+     Mo ne doit pas faire tomber l'onglet. Un enregistrement en erreur n'est
+     compte illisible que si le stockage repond encore juste apres (sonder) :
+     sinon la connexion est perdue, ou le stockage muet, et la mesure s'arrete. */
+  var IDB_NOM = 'BPO_imports', IDB_MAG = 'meshes';
+  var CLE_BIBLIO = 'BPO_CONFIGS_v1', CLE_SCENES = 'BPO_SCENES_v1', CLE_SYNC_BASE = 'BPO_SYNC_BASE_v1', CLE_JOURNAL = 'BPO_IMP_JOURNAL_v1';
+  var DELAI_LISTE = 2000, DELAI_OUVRIR = 6000, DELAI_LIRE = 6000, DELAI_PESER = 10000, DELAI_NAV = 3000;
+  var DELAI_SONDE = 2000, DELAI_TOTAL = 28000;
+  var MAX_PESES = 2000, MAX_NOEUDS = 3000000;
+
+  function erreur(nom, msg){ var e = new Error(msg); e.name = nom; return e; }
+  function nomErr(e){ return String((e && e.name) || 'Erreur'); }
+  function msgErr(e){ return String((e && e.message) || e || '').slice(0, 300); }
+  function pl(n, un, des){ return n + ' ' + (n > 1 ? des : un); }
+  function taille(n){ return n >= 1073741824 ? (n / 1073741824).toFixed(2) + ' Go' : mo(n); }
+  function lireLS(cle){ try{ var s = localStorage.getItem(cle); return s === null ? null : JSON.parse(s); }catch(e){ return undefined; } }
+  /* l'erreur d'une transaction annulee : celle de la requete si elle a echoue
+     d'elle-meme, sinon celle de la transaction (connexion fermee, par exemple) */
+  function errDe(tx, rq){
+    var a = null, b = null;
+    try{ a = rq ? rq.error : null; }catch(e){}
+    try{ b = tx ? tx.error : null; }catch(e){}
+    return (a && a.name !== 'AbortError') ? a : (b || a || erreur('Erreur', 'lecture refusee'));
+  }
+
+  /* la base existe-t-elle ? true / false, ou null si le navigateur ne le dit pas
+     (indexedDB.databases absent, en erreur ou sans reponse en 2 s) */
+  function baseListee(){
+    return new Promise(function(res){
+      var fini = false, t = setTimeout(function(){ fin(null); }, DELAI_LISTE);
+      function fin(v){ if(fini) return; fini = true; clearTimeout(t); res(v); }
+      try{
+        if(!window.indexedDB || typeof indexedDB.databases !== 'function'){ fin(null); return; }
+        indexedDB.databases().then(function(l){ fin((l || []).some(function(d){ return d && d.name === IDB_NOM; })); }, function(){ fin(null); });
+      }catch(e){ fin(null); }
+    });
+  }
+
+  /* -> {db} ou {absente: true} ; rejette sur erreur ou sans reponse */
+  function ouvrirSansCreer(B){
+    return new Promise(function(res, rej){
+      var fini = false, absente = false, rq, t;
+      function fin(f, v){ if(fini) return; fini = true; clearTimeout(t); f(v); }
+      t = setTimeout(function(){ fin(rej, erreur('Delai', 'le stockage ne repond pas (' + DELAI_OUVRIR / 1000 + ' s sans reponse)')); }, DELAI_OUVRIR);
+      try{
+        if(!window.indexedDB){ fin(rej, erreur('Indisponible', 'IndexedDB absent ou bloque dans ce navigateur')); return; }
+        rq = window.indexedDB.open(IDB_NOM);                         /* SANS version : celle en place */
+      }catch(e){ fin(rej, e); return; }
+      rq.onupgradeneeded = function(){
+        absente = true;                                               /* la base n'existait pas */
+        try{ rq.transaction.abort(); }
+        catch(e){ try{ rq.result.createObjectStore(IDB_MAG, { keyPath: 'pid' }); }catch(e2){} }   /* annulation refusee : au moins la base que bpo-import.js aurait creee */
+      };
+      rq.onsuccess = function(){
+        var db = rq.result;
+        if(absente || fini){ try{ db.close(); }catch(e){} fin(res, { absente: true }); return; }
+        db.onversionchange = function(){ B.rendue = true; try{ db.close(); }catch(e){} };   /* ne jamais bloquer BPO */
+        fin(res, { db: db });
+      };
+      rq.onerror = function(ev){
+        try{ if(ev && ev.preventDefault) ev.preventDefault(); }catch(e){}
+        if(absente) fin(res, { absente: true });                      /* l'annulation voulue : rien n'a ete cree */
+        else fin(rej, rq.error || erreur('Erreur', 'ouverture refusee'));
+      };
+    });
+  }
+
+  /* nombre d'enregistrements et leurs cles (pid) : les valeurs ne sont pas lues ;
+     sans reponse en 6 s, la transaction est annulee (elle retiendrait BPO) */
+  function lireCles(db){
+    return new Promise(function(res, rej){
+      var fini = false, n = null, cles = null, tx = null, t;
+      function fin(f, v){ if(fini) return; fini = true; clearTimeout(t); f(v); }
+      t = setTimeout(function(){ fin(rej, erreur('Delai', 'liste des objets : ' + DELAI_LIRE / 1000 + ' s sans reponse')); try{ if(tx) tx.abort(); }catch(e){} }, DELAI_LIRE);
+      try{
+        tx = db.transaction(IDB_MAG, 'readonly');
+        var st = tx.objectStore(IDB_MAG), rc = st.count(), rk;
+        rc.onsuccess = function(){ n = rc.result; };
+        if(st.getAllKeys){ rk = st.getAllKeys(); rk.onsuccess = function(){ cles = rk.result || []; }; }
+        else if(st.openKeyCursor){ cles = []; rk = st.openKeyCursor();
+          rk.onsuccess = function(){ var c = rk.result; if(c){ cles.push(c.primaryKey); c['continue'](); } }; }
+        tx.oncomplete = function(){ fin(res, { n: n, cles: cles }); };
+        tx.onerror = tx.onabort = function(){ fin(rej, tx.error || erreur('Erreur', 'lecture interrompue')); };
+      }catch(e){ fin(rej, e); }
+    });
+  }
+
+  /* le stockage repond-il encore ? un count() dans une transaction neuve, borne a
+     DELAI_SONDE : r = 'ok', 'muet' (sans reponse), 'erreur', ou 'perdue' (plus de
+     transaction possible : connexion fermee), avec l'erreur s'il y en a une */
+  function sonder(db){
+    return new Promise(function(res){
+      var fini = false, tx = null, t;
+      function fin(v, e){ if(fini) return; fini = true; clearTimeout(t); res({ r: v, err: e || null }); }
+      t = setTimeout(function(){ fin('muet'); try{ if(tx) tx.abort(); }catch(e){} }, DELAI_SONDE);
+      try{ tx = db.transaction(IDB_MAG, 'readonly'); }catch(e){ fin('perdue', e); return; }
+      try{
+        tx.objectStore(IDB_MAG).count();
+        tx.oncomplete = function(){ fin('ok'); };
+        tx.onabort = function(){ fin('erreur', errDe(tx, null)); };
+      }catch(e){ fin('erreur', e); }
+    });
+  }
+
+  /* poids logique d'une valeur, en octets approches (base64 : un caractere = un
+     octet) ; un objet partage, ou une meme longue chaine (geometrie d'origine =
+     geometrie affichee), n'est compte qu'une fois ; borne en noeuds visites */
+  function poidsDe(v){
+    var n = 0, k = 0, pile = [v], x, i, c;
+    var vus = (typeof WeakSet === 'function') ? new WeakSet() : null, ch = (typeof Set === 'function') ? new Set() : null;
+    while(pile.length){
+      if(++k > MAX_NOEUDS) return { o: n, borne: true };
+      x = pile.pop();
+      if(x === null || x === undefined) continue;
+      if(typeof x === 'string'){ if(ch && x.length > 4096){ if(ch.has(x)) continue; ch.add(x); } n += x.length; continue; }
+      if(typeof x === 'number'){ n += 8; continue; }
+      if(typeof x !== 'object'){ n += 4; continue; }
+      if(vus){ if(vus.has(x)) continue; vus.add(x); }
+      if(typeof ArrayBuffer === 'function' && (x instanceof ArrayBuffer || (ArrayBuffer.isView && ArrayBuffer.isView(x)))){ n += x.byteLength; continue; }
+      if(typeof Blob === 'function' && x instanceof Blob){ n += x.size; continue; }
+      if(Array.isArray(x)){ for(i = 0; i < x.length; i++) pile.push(x[i]); continue; }
+      for(c in x) if(Object.prototype.hasOwnProperty.call(x, c)){ n += c.length; pile.push(x[c]); }
+    }
+    return { o: n, borne: false };
+  }
+
+  /* poids, cle par cle : une courte transaction par enregistrement (aucun verrou
+     long sur le magasin, aucune lecture anticipee), un seul objet en memoire a la
+     fois. Un enregistrement en erreur est compte illisible si le stockage repond
+     encore juste apres (sonder), et la mesure continue ; sinon : coupe 'erreur'
+     (connexion perdue) ou 'muet' (stockage sans reponse). Un objet qui ne repond
+     pas en 6 s arrete la mesure : coupe 'lent' (objet tres lourd, ou stockage
+     lent : sans alarme) si la sonde repond, 'muet' sinon. Coupe 'borne' apres
+     DELAI_PESER, MAX_PESES ou l'echeance de la rubrique ; 'rendue' si un autre
+     onglet a demande la base (versionchange). */
+  function peser(db, cles, progres, B, echeance){
+    var R = { lus: 0, o: 0, max: 0, borne: false, terrains: 0, viaCompte: 0, vides: 0, illisibles: 0, disparus: 0, coupe: '', err: null, errCoupe: null };
+    var limite = Math.min(Date.now() + DELAI_PESER, echeance - DELAI_LIRE - DELAI_SONDE), i = 0;
+    return new Promise(function(res){
+      function arret(coupe, e){ R.coupe = coupe; R.errCoupe = e || null; res(R); }
+      function apresSonde(e, s){                                       /* la sonde n'a pas repondu normalement */
+        if(B.rendue){ arret('rendue'); return; }
+        if(s.r === 'perdue' || B.perdue){ B.perdue = true; arret('erreur', e || s.err); return; }
+        arret(s.r === 'muet' ? 'muet' : 'erreur', e || s.err);
+      }
+      function suivant(){
+        if(B.rendue){ arret('rendue'); return; }
+        if(B.perdue){ arret('erreur'); return; }
+        if(i >= cles.length){ res(R); return; }
+        if(i >= MAX_PESES || Date.now() > limite){ arret('borne'); return; }
+        var cle = cles[i++], fini = false, t, tx, rq;
+        function fin(){ fini = true; clearTimeout(t); if(progres){ try{ progres(i, cles.length); }catch(e){} } }
+        t = setTimeout(function(){
+          if(fini) return; fini = true; try{ tx.abort(); }catch(e){}
+          sonder(db).then(function(s){ if(s.r === 'ok' && !B.perdue && !B.rendue) arret('lent'); else apresSonde(null, s); });   /* objet lourd, ou stockage muet ? */
+        }, DELAI_LIRE);
+        try{
+          tx = db.transaction(IDB_MAG, 'readonly'); rq = tx.objectStore(IDB_MAG).get(cle);
+          rq.onsuccess = function(){
+            var r = rq.result, p; if(!r){ R.disparus++; return; }        /* supprime entre-temps */
+            p = poidsDe(r); R.lus++; R.o += p.o; if(p.o > R.max) R.max = p.o; if(p.borne) R.borne = true;
+            if(!(r.pid && r.D && typeof r.D.geo === 'string' && r.D.meta)) R.vides++;
+            else if(r.D.meta.tgrid) R.terrains++;
+            if(r.he) R.viaCompte++;
+          };
+          tx.oncomplete = function(){ if(fini) return; fin(); rq = null; suivant(); };
+          tx.onabort = function(){
+            if(fini) return; fin();
+            var e = errDe(tx, rq);
+            sonder(db).then(function(s){                                  /* cet objet seul, ou toute la connexion ? */
+              if(s.r === 'ok' && !B.perdue && !B.rendue){ R.illisibles++; if(!R.err) R.err = e; suivant(); return; }   /* un illisible est compte, la mesure continue */
+              apresSonde(e, s);
+            });
+          };
+        }catch(e){ if(fini) return; fini = true; clearTimeout(t); if(B.rendue){ arret('rendue'); return; } B.perdue = true; arret('erreur', e); }   /* plus de transaction possible : connexion perdue */
+      }
+      suivant();
+    });
+  }
+
+  /* navigator.storage : place du site et protection. persisted() seulement, jamais
+     persist() (qui peut ouvrir une demande, sous Firefox, et change l'etat) */
+  function stockageNav(){
+    var r = { est: null, pers: null }, S = null, a = null, b = null;
+    function borne(p){ return new Promise(function(ok){
+      var t = setTimeout(function(){ ok(null); }, DELAI_NAV);
+      p.then(function(v){ clearTimeout(t); ok(v); }, function(){ clearTimeout(t); ok(null); }); }); }
+    try{ S = navigator.storage; }catch(e){}
+    if(!S) return Promise.resolve(r);
+    try{ if(typeof S.estimate === 'function') a = borne(S.estimate()).then(function(v){ r.est = v || null; }); }catch(e){}
+    try{ if(typeof S.persisted === 'function') b = borne(S.persisted()).then(function(v){ r.pers = (v === null || v === undefined) ? null : !!v; }); }catch(e){}
+    return Promise.all([a, b]).then(function(){ return r; });
+  }
+
+  /* fiches d'objets importes de la bibliotheque, par pid (le filtre de cptPasse) */
+  function fichesImportees(){
+    var l = lireLS(CLE_BIBLIO), par = Object.create(null), n = 0;
+    if(l === undefined) return undefined;
+    (Array.isArray(l) ? l : []).forEach(function(c){
+      if(!c || c.type !== 'import' || c.mode !== 'fabprod' || typeof c.prod !== 'string') return;
+      if(!(c.prod in par)){ par[c.prod] = false; n++; }
+      if(c.geo && c.geo.h) par[c.prod] = true;                      /* copie au compte annoncee */
+    });
+    return { n: n, par: par };
+  }
+
+  /* objets importes cites par les scenes enregistrees, groupes compris (comme scnPartPids) */
+  function citesParScenes(){
+    var l = lireLS(CLE_SCENES), cites = Object.create(null), scenes = [];
+    if(l === undefined) return undefined;
+    (Array.isArray(l) ? l : []).forEach(function(sc){
+      var vus = Object.create(null);
+      (function parcours(insts, prof){
+        if(!Array.isArray(insts) || prof > 40) return;
+        insts.forEach(function(it){
+          if(!it || typeof it !== 'object') return;
+          if(it.group){ parcours(it.children, prof + 1); return; }
+          if(it.mode === 'fabprod' && typeof it.prod === 'string' && it.prod.indexOf('imp_') === 0){ vus[it.prod] = 1; cites[it.prod] = 1; }
+        });
+      })(sc && sc.instances, 0);
+      scenes.push(vus);
+    });
+    return { n: Array.isArray(l) ? l.length : 0, cites: cites, scenes: scenes };
+  }
+
+  /* compte ou essai libre : user.is_anonymous, et l'egalite des identifiants de la
+     session et de la derniere synchro de la bibliotheque. Rien n'en est affiche ;
+     le jeton n'est ni extrait ni montre. */
+  function etatCompte(){
+    var r = { session: false, anon: null, meme: null };
+    try{
+      var s = JSON.parse(localStorage.getItem(JETON) || 'null'), b;
+      if(s && s.user){
+        r.session = true; r.anon = !!s.user.is_anonymous;
+        b = lireLS(CLE_SYNC_BASE); if(b && b.u && s.user.id) r.meme = (b.u === s.user.id);
+      }
+    }catch(e){}
+    return r;
+  }
+
+  /* ce que BPO a constate a son dernier demarrage dans ce navigateur (bpo-import.js) :
+     des nombres et un nom d'erreur, rien d'autre */
+  function journalBpo(){
+    var j = lireLS(CLE_JOURNAL), r = [], d, et;
+    if(j === undefined) return { lignes: ['dernier BPO     : journal illisible'], j: null };
+    if(!j || typeof j !== 'object') return { lignes: ['dernier BPO     : pas de journal (version de BPO sans journal, ou stockage local plein)'], j: null };
+    d = (+j.t > 0) ? new Date(+j.t) : null;
+    et = { ok: 'lu', partiel: 'lu en partie', hs: '>>> ILLISIBLE <<<', repris: 'illisible puis revenu', 'hors-app': '-', attente: 'en cours' }[j.etat] || '?';
+    r.push('dernier BPO     : ' + ((d && !isNaN(d.getTime())) ? d.toLocaleString('fr-FR') : '?') + ' - stockage ' + et + (j.err ? ' (' + String(j.err).replace(/[^A-Za-z]/g, '').slice(0, 40) + ')' : ''));
+    r.push('                  ' + (+j.poses || 0) + ' poses sur ' + (+j.cles || 0) + ', ' + (+j.illisibles || 0) + ' illisibles' + ((+j.perdus) ? ' (dont ' + (+j.perdus) + ' perdus)' : '')
+      + ', ' + (+j.copies || 0) + ' copies du compte en memoire, ' + ((+j.remplaces) ? (+j.remplaces) + ' remplaces par leur copie, ' : '') + (+j.nonSauves || 0) + ' non enregistres');
+    r.push('                  connexions : ' + (+j.ouvertures || 0) + ' ouvertes, ' + (+j.reprises || 0) + ' reprises, ' + (+j.perdues || 0) + ' perdues' + ((+j.tardives) ? ', ' + (+j.tardives) + ' tardives' : ''));
+    return { lignes: r, j: j };
+  }
+
+  /* le texte de la rubrique. Sans journal (BPO d'avant ce journal), BPO lit tous
+     ses objets importes d'un bloc : un seul illisible, ou un stockage en panne, et
+     il n'en affiche AUCUN et ne reprend pas les copies du compte ; le constat le dit. */
+  function texteObjets(F, SC, C, B, N, JB){
+    var r = [], c = [], k, ici = null, nCopie = 0, abs = 0, absCopie = 0, sansFiche = 0, grave = false;
+    var est = N.est, pct = null, P = B.P, coupe = P ? P.coupe : '', nonLus = 0, Eo = B.err, Ec = P ? P.errCoupe : null;
+    var vieux = !JB.j, sansCS = typeof CompressionStream === 'undefined' || typeof DecompressionStream === 'undefined';
+    var refus = !!Eo && !B.ouvert && (Eo.name === 'SecurityError' || Eo.name === 'InvalidStateError' || Eo.name === 'Indisponible'
+      || (Eo.name === 'UnknownError' && /denied|permission/i.test(msgErr(Eo))));           /* l'ouverture refusee : navigation privee, donnees bloquees */
+    var panne = !refus && (B.etat === 'erreur' || coupe === 'erreur' || coupe === 'muet' || B.perdue);
+    if(B.cles){ ici = Object.create(null); B.cles.forEach(function(x){ ici[x] = 1; }); }
+    if(P) nonLus = Math.max(0, B.cles.length - P.lus - P.illisibles - P.disparus);
+    if(F) for(k in F.par){ if(F.par[k]) nCopie++; if(ici && !ici[k]){ abs++; if(F.par[k]) absCopie++; } }
+    if(F && ici) for(k in ici) if(!(k in F.par)) sansFiche++;
+    if(est && est.quota > 0) pct = Math.round(100 * (est.usage || 0) / est.quota);
+
+    r.push('--- objets importes (meubles venus de SketchUp, terrains figes...) ---');
+    JB.lignes.forEach(function(l){ r.push(l); });
+    if(B.etat === 'absente') r.push('base locale     : ABSENTE - aucun objet importe garde dans ce navigateur');
+    else if(B.etat === 'sans-magasin') r.push('base locale     : >>> presente (version ' + B.version + ') mais SANS magasin ' + IDB_MAG + ' <<<');
+    else if(B.etat === 'erreur') r.push('base locale     : >>> ILLISIBLE - ' + nomErr(Eo) + ' : ' + msgErr(Eo) + ' <<<');
+    else {
+      r.push('base locale     : ' + IDB_NOM + ' (version ' + B.version + '), ' + (B.n === null ? '? objet enregistre' : pl(B.n, 'objet enregistre', 'objets enregistres')));
+      if(P){
+        r.push('poids lu        : ' + (P.borne ? 'plus de ' : '') + taille(P.o) + (P.lus ? ' - le plus gros : ' + taille(P.max) : '')
+          + (coupe ? '  (mesure ' + (coupe === 'lent' ? 'arretee sur un objet lent a lire' : (coupe === 'borne' ? 'bornee' : 'interrompue')) + ' : ' + P.lus + ' lus sur ' + B.cles.length + ')' : ''));
+        r.push('                  ' + (coupe ? 'parmi les lus (' + P.lus + ') : ' : '') + pl(P.terrains, 'terrain fige', 'terrains figes') + ', ' + pl(P.viaCompte, 'deja passe par le compte', 'deja passes par le compte') + ', ' + P.vides + ' sans geometrie'
+          + (P.illisibles ? ', >>> ' + P.illisibles + ' ILLISIBLE(S) <<<' : ''));
+        if(coupe === 'erreur') r.push('lecture         : >>> INTERROMPUE - ' + (Ec ? nomErr(Ec) + ' : ' + msgErr(Ec) : 'plus aucune lecture possible') + ' <<<');
+        else if(coupe === 'muet') r.push('lecture         : >>> SANS REPONSE - le stockage ne rend plus les objets (lecture, puis controle, sans reponse) <<<');
+        else if(coupe === 'rendue') r.push('lecture         : interrompue - un autre onglet a demande la base (mise a niveau ou suppression)');
+        if(P.illisibles && P.err) r.push('lecture         : premiere erreur - ' + nomErr(P.err) + ' : ' + msgErr(P.err));
+      } else if(!B.cles) r.push('poids lu        : non mesure (liste des objets indisponible)');
+    }
+    if(B.perdue) r.push('connexion       : >>> PERDUE pendant la mesure (coupee par le navigateur) <<<');
+    r.push('protection      : ' + (N.pers === null ? 'inconnue (le navigateur ne la donne pas)' : (N.pers ? 'OUI - stockage protege' : 'NON - effacable si le navigateur manque de place')));
+    r.push('place du site   : ' + (pct === null ? 'inconnue (le navigateur ne la donne pas)'
+      : taille(est.usage || 0) + ' sur ' + taille(est.quota) + ' (' + pct + ' %)' + ((est.usageDetails && est.usageDetails.indexedDB != null) ? ', dont IndexedDB ' + taille(est.usageDetails.indexedDB) : '')));
+    r.push('');
+    if(F === undefined) r.push('dans la biblio  : bibliotheque illisible');
+    else {
+      r.push('dans la biblio  : ' + pl(F.n, 'objet importe', 'objets importes') + ', ' + nCopie + ' avec copie au compte');
+      if(ici){
+        r.push('  absents ici   : ' + abs + (abs ? '  (' + absCopie + ' avec copie au compte, ' + (abs - absCopie) + ' sans)' : ''));
+        r.push('  sans fiche    : ' + pl(sansFiche, 'objet garde ici que la bibliotheque ne cite plus', 'objets gardes ici que la bibliotheque ne cite plus'));
+      } else r.push('  absents ici   : non mesurable (base illisible)');
+    }
+    if(SC === undefined) r.push('dans les scenes : scenes illisibles');
+    else {
+      var nC = 0, nA = 0, nAF = 0, nS = 0;
+      for(k in SC.cites){ nC++; if(ici && !ici[k]){ nA++; if(F && !(k in F.par)) nAF++; } }
+      if(ici) SC.scenes.forEach(function(v){ for(var p in v){ if(!ici[p]){ nS++; break; } } });
+      r.push('dans les scenes : ' + pl(SC.n, 'scene', 'scenes') + ', ' + pl(nC, 'objet importe cite', 'objets importes cites') + (ici ? ', ' + nA + ' absent(s) ici (' + pl(nS, 'scene touchee', 'scenes touchees') + ')' : ''));
+      if(nAF) r.push('                  dont ' + nAF + ' sans fiche : le compte ne ' + (nAF > 1 ? 'les' : 'le') + ' renverra pas');
+    }
+    r.push('compte          : ' + (!C.session ? 'aucune session' : (C.anon ? 'ESSAI LIBRE (anonyme) - pas de copie au compte' : 'connecte - copie au compte possible'))
+      + ((C.meme === false && !C.anon) ? ' - >>> bibliotheque venue d un AUTRE compte <<<' : ''));
+
+    /* le constat : ce qu'il faut faire */
+    if(sansCS){
+      grave = true;
+      c.push('>>> Navigateur trop ancien pour les objets importes : BPO ne peut ni les afficher ni les');
+      c.push('    recevoir du compte ici. Mettez le navigateur a jour (Safari 16.4 ou plus).');
+    }
+    if(refus){
+      grave = true;
+      c.push('>>> Le stockage des objets importes est refuse a cette page (' + nomErr(Eo) + ') : navigation');
+      c.push('    privee, ou donnees de site bloquees pour ce domaine. Remede : autorisez les donnees de site');
+      c.push('    pour ce domaine (ou quittez la navigation privee), puis relancez ce diagnostic.');
+      c.push('    Si cela ne suffit pas : quittez le navigateur et rouvrez BPO.');
+    } else if(panne){
+      grave = true;
+      var Ex = Eo || Ec;
+      c.push('>>> Le stockage des objets importes ne repond pas normalement' + (Ex ? ' (' + nomErr(Ex) + ')' : '') + '.');
+      c.push('    Vos objets ne sont pas forcement perdus : le navigateur ne les sert plus.');
+      c.push('    Remede : quittez le navigateur et rouvrez BPO, puis rouvrez cette page et relancez le diagnostic.');
+      c.push('    (Mac : menu Safari > Quitter Safari. iPhone, iPad : fermez Safari depuis le');
+      c.push('    selecteur d apps. Fermer l onglet ne suffit pas toujours.)');
+      if(Ex && Ex.name === 'QuotaExceededError') c.push('    Le disque est plein : liberez de la place.');
+    }
+    if(P && P.illisibles && !panne){
+      grave = true;
+      var u = P.illisibles === 1;
+      if(vieux){
+        c.push('>>> ' + (u ? '1 objet importe est illisible' : P.illisibles + ' objets importes sont illisibles') + ' dans ce stockage. Cette version de BPO n affiche');
+        c.push('    alors AUCUN objet importe dans ce navigateur, et ne reprend pas les copies du compte.');
+        c.push('    Rechargez l onglet BPO une fois, puis relancez ce diagnostic. Si cela revient : envoyez');
+        c.push('    ce resultat a votre contact BPO, et ne videz pas les donnees du site.');
+      } else {
+        c.push('>>> ' + (u ? '1 objet importe est illisible dans ce stockage : BPO ne peut pas l afficher ici.'
+                           : P.illisibles + ' objets importes sont illisibles dans ce stockage : BPO ne peut pas les afficher ici.'));
+        c.push('    Rechargez l onglet BPO une fois. Si cela revient, ' + (u ? 'il est perdu' : 'ils sont perdus') + ' dans ce navigateur :');
+        c.push('    connecte(e) a votre compte, BPO reprend ' + (u ? 'sa copie s il en a une ; sinon, reimportez-le.' : 'leur copie s il y en a une ; sinon, reimportez-les.'));
+      }
+    }
+    if(B.etat === 'sans-magasin'){
+      grave = true;
+      c.push('>>> Base presente mais sans magasin : BPO ne peut ni lire ni garder d objet importe ici.');
+      c.push('    A signaler a votre contact BPO. Ne videz pas vous-meme les donnees du site : la');
+      c.push('    bibliotheque, les scenes et la session partiraient avec.');
+    } else if(F && F.n && ici && !B.cles.length){
+      grave = true;
+      c.push('>>> La bibliotheque cite ' + pl(F.n, 'objet importe', 'objets importes') + ', mais ce navigateur n en garde AUCUN :');
+      c.push('    importes dans un autre navigateur, ou stockage vide (manque de place, nettoyage');
+      c.push('    des donnees de site, navigation privee, ou Safari apres 7 jours sans visite).');
+    } else if(abs){
+      grave = true;
+      c.push('>>> ' + (abs > 1 ? abs + ' objets de la bibliotheque n ont pas leur geometrie' : '1 objet de la bibliotheque n a pas sa geometrie') + ' dans ce navigateur.');
+    }
+    if(abs && B.etat !== 'sans-magasin'){
+      if(absCopie){
+        var a1 = absCopie > 1 ? absCopie + ' ont' : '1 a', la = absCopie > 1 ? 'les' : 'la';
+        if(!C.session) c.push('    ' + a1 + ' une copie au compte, mais aucune session ici : connectez-vous (compte.html).');
+        else if(C.anon) c.push('    ' + a1 + ' une copie au compte, mais cette session est un essai libre, pas un compte : connectez-vous (compte.html).');
+        else if(C.meme === false) c.push('    ' + a1 + ' une copie sur le compte de la bibliotheque, pas sur celui-ci : connectez-vous a ce compte-la.');
+        else if(sansCS) c.push('    ' + a1 + ' une copie au compte, mais ce navigateur ne peut pas ' + la + ' recevoir : mettez-le a jour.');
+        else if(vieux && (panne || (P && P.illisibles))) c.push('    ' + a1 + ' une copie au compte, mais cette version de BPO ne ' + la + ' reprend pas tant que ce stockage est en panne ou garde un objet illisible.');
+        else c.push('    ' + a1 + ' une copie au compte : gardez BPO ouvert une minute, ' + (absCopie > 1 ? 'ils reviennent seuls.' : 'il revient seul.'));
+      }
+      if(abs - absCopie) c.push('    ' + ((abs - absCopie) > 1 ? (abs - absCopie) + ' n ont pas de copie au compte : seul le navigateur ou ils ont ete importes peut encore les avoir.'
+                                                            : '1 n a pas de copie au compte : seul le navigateur ou il a ete importe peut encore l avoir.'));
+    }
+    if(JB.j && (JB.j.etat === 'hs' || JB.j.etat === 'partiel') && B.etat === 'ok' && !panne && !(P && P.illisibles)){
+      c.push('NOTE : au dernier demarrage, BPO n a pas pu tout lire dans ce stockage ; il repond');
+      c.push('       maintenant : rechargez l onglet BPO.');
+    }
+    if(coupe === 'lent') c.push('NOTE : mesure arretee sur un objet lent a lire (objet tres lourd, ou stockage lent) - rien d anormal en soi.');
+    else if(coupe === 'borne') c.push('NOTE : mesure bornee (temps ou nombre d objets) : les objets suivants n ont pas ete lus.');
+    else if(coupe === 'rendue') c.push('NOTE : mesure interrompue - un autre onglet a demande la base : relancez ce diagnostic.');
+    if(sansFiche){
+      c.push('NOTE : ' + (sansFiche > 1 ? sansFiche + ' objets gardes ici ne sont plus cites par la bibliotheque (supprimes ailleurs, ou fiches perdues).'
+                                    : '1 objet garde ici n est plus cite par la bibliotheque (supprime ailleurs, ou fiche perdue).'));
+      c.push('       Si des objets importes manquent dans BPO, signalez-le a votre contact BPO.');
+    }
+    if(C.anon) c.push('NOTE : essai libre - les objets importes ne vivent que dans ce navigateur.');
+    if(N.pers === false) c.push('NOTE : stockage non protege - le navigateur peut effacer les objets s il manque de place.');
+    if(pct !== null && pct >= 80) c.push('NOTE : place du site presque epuisee (' + pct + ' %).');
+    if(!grave){
+      if(F === undefined || !ici || coupe || nonLus){                    /* mesure partielle : jamais "rien d anormal" sans reserve */
+        c.push('Mesure incomplete' + (nonLus ? ' : ' + pl(nonLus, 'objet non lu', 'objets non lus') : '') + ' - rien d anormal dans ce qui a pu etre lu.');
+        c.push('Si BPO montre pourtant des objets importes qui manquent : rechargez l onglet BPO, puis relancez ce diagnostic.');
+      } else {
+        c.push('Rien d anormal du cote des objets importes. Si BPO en montre pourtant qui manquent :');
+        c.push('rechargez l onglet BPO ; si cela ne suffit pas, quittez le navigateur et rouvrez BPO.');
+      }
+    }
+    return r.concat([''], c).join('\n');
+  }
+
+  /* -> Promise du texte de la rubrique ; ne rejette pas */
+  function objetsImportes(progres){
+    var echeance = Date.now() + DELAI_TOTAL - DELAI_NAV;               /* fin de la lecture du stockage ; navigator.storage ensuite */
+    var F = fichesImportees(), SC = citesParScenes(), C = etatCompte(), JB = journalBpo();
+    var B = { etat: '', version: null, n: null, cles: null, P: null, err: null, ouvert: false, perdue: false, rendue: false };
+    return baseListee().then(function(oui){
+      if(oui === false && F && !F.n) return { absente: true };       /* le navigateur le dit, et la bibliotheque n en cite aucun : on n ouvre rien */
+      return ouvrirSansCreer(B);                                       /* sinon on confirme : une liste vide peut tromper (voir plus haut) */
+    }).then(function(o){
+      if(o.absente){ B.etat = 'absente'; B.n = 0; B.cles = []; return; }
+      var db = o.db; B.version = db.version; B.ouvert = true;
+      db.onclose = function(){ B.perdue = true; };                     /* connexion coupee par le navigateur */
+      function ferme(){ try{ db.close(); }catch(e){} }
+      if(!db.objectStoreNames.contains(IDB_MAG)){                      /* version 0 : reste d'une creation annulee, sans consequence */
+        B.etat = (db.version >= 1) ? 'sans-magasin' : 'absente'; B.n = 0; B.cles = []; ferme(); return; }
+      B.etat = 'ok';
+      return lireCles(db).then(function(L){
+        B.n = L.n; B.cles = L.cles;
+        if(!L.cles) return;
+        return peser(db, L.cles, progres, B, echeance).then(function(P){ if(P.coupe === 'muet' && B.perdue) P.coupe = 'erreur'; B.P = P; });
+      }).then(ferme, function(e){ if(e && e.name === 'InvalidStateError' && !B.rendue) B.perdue = true; ferme(); throw e; });
+    }).then(null, function(e){ B.etat = 'erreur'; B.err = e; })
+      .then(stockageNav)
+      .then(function(N){ return texteObjets(F, SC, C, B, N, JB); });
+  }
+
   var bGo = document.getElementById('go'), bCp = document.getElementById('cp');
   var out = document.getElementById('out'), bloc = document.getElementById('bloc'), etat = document.getElementById('etat');
 
   bGo.onclick = function(){
-    bGo.disabled = true; etat.textContent = 'mesure en cours...';
+    bGo.disabled = true; bCp.disabled = true; etat.textContent = 'mesure en cours...';
     setTimeout(function(){
       try{ txt = diag(); }catch(e){ txt = 'Diagnostic interrompu : ' + e.name + ' - ' + e.message; }
-      out.textContent = txt; bloc.style.display = 'block';
-      bCp.disabled = false; bGo.disabled = false;
-      etat.textContent = 'termine - rien n a ete modifie.';
+      out.textContent = txt + '\n\n(objets importes : lecture en cours...)'; bloc.style.display = 'block';
+      etat.textContent = 'objets importes : lecture du stockage (une demi-minute au plus)...';
+      function fini(t2){
+        txt += '\n\n' + t2; out.textContent = txt;
+        bCp.disabled = false; bGo.disabled = false;
+        etat.textContent = 'termine - rien n a ete modifie.';
+      }
+      try{
+        objetsImportes(function(i, n){ etat.textContent = 'objets importes : ' + i + ' lus sur ' + n + '...'; })
+          .then(fini, function(e){ fini('objets importes : diagnostic interrompu - ' + nomErr(e) + ' : ' + msgErr(e)); });
+      }catch(e){ fini('objets importes : diagnostic interrompu - ' + nomErr(e) + ' : ' + msgErr(e)); }
     }, 30);
   };
 
