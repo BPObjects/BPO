@@ -210,7 +210,7 @@
      que buildMesh / meshFromGrid / surfY). Repère du maillage : o, d = [e, Y affiché, n], t ≥ t0. Les mailles sont parcourues
      dans l'ordre du rayon (DDA) : le PREMIER triangle touché, donc jamais un point caché derrière une crête.
      null = ciel, hors grille, trous du masque. */
-  function platRayGrid(g, o, d, t0) {
+  function platRayGrid(g, o, d, t0, deux) {   /* deux (02/12/2026, gomme) : la surface compte dans les DEUX sens, pour savoir ce qu'elle cache */
     if (!g || !g.GZ || !o || !d) return null;
     var nx = g.nx, ny = g.ny, st = g.step, M = g.mask, Z = g.GZ, zb = g.zbase || 0, z0 = g.z0 || 0, ex = +g.exag || 1;
     if (nx < 2 || ny < 2) return null;
@@ -229,7 +229,7 @@
       var fx0 = ax - ix, fy0 = ay - iy, best = null, E = 1e-6;
       for (var s = 0; s < 2; s++) {   /* s=0 : fx ≥ fy, triangle (a, b, c2) ; s=1 : fx < fy, triangle (a, c2, e) */
         var A = s ? (h11 - h01) : (h10 - h00), Bc = s ? (h01 - h00) : (h11 - h10), den = uz - A * ux - Bc * uy;
-        if (den > -1e-12) continue;   /* la surface n'est visée que PAR-DESSUS : paroi du socle, caméra sous le relief = pas un point visé */
+        if (deux ? Math.abs(den) < 1e-12 : den > -1e-12) continue;   /* la surface n'est visée que PAR-DESSUS : paroi du socle, caméra sous le relief = pas un point visé (sauf « deux » : occultation) */
         var th = (h00 + A * fx0 + Bc * fy0 - oy) / den; if (th < tA || th > tB) continue;
         var fx = fx0 + ux * th, fy = fy0 + uy * th;
         if (fx < -E || fy < -E || fx > 1 + E || fy > 1 + E || (s === 0 ? fx < fy - E : fx > fy + E)) continue;
@@ -956,7 +956,7 @@
       gizmo: function (i) { if (typeof glob.platGizToggle === 'function') glob.platGizToggle({ ctx: 'terrain', i: i }); },
       gizmoOn: function (i) { return typeof glob.platGizOn === 'function' && glob.platGizOn('terrain', i); },
       pick: function () { if (typeof glob.platPointageToggle === 'function') glob.platPointageToggle({ ctx: 'terrain' }); },
-      pickOn: function () { return typeof glob.platPointageOn === 'function' && glob.platPointageOn('terrain'); },
+      pickOn: function () { return typeof glob.platPointageOn === 'function' && glob.platPointageOn('terrain') && !(glob.PLAT_POINTAGE && glob.PLAT_POINTAGE.gomme); },   /* la gomme des bâtiments (02/12/2026) emprunte le pointage : ce bouton ne s'y croit pas armé */
       change: function () { MESH = null; if (typeof glob.build === 'function') { try { glob.build(); } catch (e) {} } glob.DIRTY = true; setTimeout(function () { if (glob.MODE === 'terrain') buildUI(host); }, 30); }
     });
   }
@@ -1035,6 +1035,20 @@
     num('Épaisseur du socle', 'thick', 5, 'cm');
     if (+P.thick > 0) tabs([['1', 'Fond plat'], ['0', 'Fond parallèle']], function () { return +P.thickFlat; }, function (v) { P.thickFlat = +v; });
     if (P.bats && P.bats.length) tabs([['1', 'Bâtiments OSM'], ['0', 'Sans les bâtiments']], function () { return (P.batShow === 0) ? 0 : 1; }, function (v) { P.batShow = +v; });   /* (01/12/2026) gardés dans l'objet ; « Appliquer » les repose ou les retire */
+    /* GOMME (02/12/2026, AL : « pouvoir enlever un bâtiment ») : un clic net sur un volume le sort de l'objet (bats -> batsOut),
+       refabrication aussitôt ; « Rétablir » les remet. La visée et le clic sont dans app.html (ctxGomme*). */
+    if (P.bats && P.bats.length && P.batShow !== 0 && !(D.meta.tparams && D.meta.tparams.batShow === 0) && typeof glob.ctxGommeToggle === 'function') {   /* affichés : onglet « Bâtiments OSM » ET appliqué */
+      var gmOn = typeof glob.ctxGommeOn === 'function' && glob.ctxGommeOn('scene', pid), tgG = doc.createElement('div'); tgG.className = 'wall-toggle';
+      tgG.innerHTML = '<span>Supprimer un volume (clic)</span><button class="' + (gmOn ? 'on' : '') + '"><span>' + (gmOn ? 'Activé' : 'Désactivé') + '</span></button>';
+      tgG.querySelector('button').onclick = function () { glob.ctxGommeToggle({ ctx: 'scene', ix: idx, pid: pid }); }; box.appendChild(tgG);
+      if (gmOn) { var ntG = doc.createElement('div'); ntG.className = 'exp-note'; ntG.style.cssText = 'color:#5eb8ff;margin:2px 0 3px;';
+        ntG.textContent = 'Cliquez sur un volume dans la vue pour le retirer : le terrain figé est refabriqué aussitôt. Glisser = orbiter · Échap = quitter.'; box.appendChild(ntG); }
+    }
+    if (P.batsOut && P.batsOut.length && typeof glob.ctxGommeRetablir === 'function') {
+      var bRt = doc.createElement('button'); bRt.className = 'tex-none'; bRt.style.cssText = 'width:100%;font-size:10.5px;padding:4px;margin-top:2px;';
+      tplSet(bRt, 'Rétablir les volumes supprimés ({0})', [P.batsOut.length]);
+      bRt.onclick = function () { glob.ctxGommeRetablir({ ctx: 'scene', pid: pid }); }; box.appendChild(bRt);
+    }
     var gN = null; try { gN = frozenGrid(D, true); if (gN && !gN.GZN) gN.GZN = new Float32Array(gN.GZ); } catch (e) {}
     function onTer(x, y) { return !gN || gridZAt(gN, x, y, true) != null; }   /* un projet hors du terrain ne reçoit pas de plateforme (elle finissait au bord) */
     platsUI(box, P.plats, {
@@ -1048,7 +1062,7 @@
       gizmo: function (i) { if (typeof glob.platGizToggle === 'function') glob.platGizToggle({ ctx: 'scene', ix: idx, pid: pid, i: i }); },
       gizmoOn: function (i) { return typeof glob.platGizOn === 'function' && glob.platGizOn('scene', i) && !!glob.PLAT_GIZ && glob.PLAT_GIZ.pid === pid; },
       pick: function () { if (typeof glob.platPointageToggle === 'function') glob.platPointageToggle({ ctx: 'scene', ix: idx, pid: pid }); },
-      pickOn: function () { return typeof glob.platPointageOn === 'function' && glob.platPointageOn('scene') && !!glob.PLAT_POINTAGE && glob.PLAT_POINTAGE.pid === pid; },
+      pickOn: function () { return typeof glob.platPointageOn === 'function' && glob.platPointageOn('scene') && !!glob.PLAT_POINTAGE && glob.PLAT_POINTAGE.pid === pid && !glob.PLAT_POINTAGE.gomme; },
       project: function (p) { return projectNear(inst, +p.x || 0, +p.y || 0, onTer); },   /* un projet hors du terrain n'est ni mesuré ni posé */
       projectBase: function (pr) { return projWorldBase(pr.o) - (inst.y || 0) / 100; },   /* terrain sans inclinaison : y objet = y monde − y instance */
       placeProject: function (pr, p) { var o = pr.o; o.y = (o.y || 0) + Math.round(((inst.y || 0) / 100 + (+p.z || 0) - projWorldBase(o)) * 100); if (typeof glob.scnLive === 'function') { try { glob.scnLive(); } catch (e) {} } glob.DIRTY = true; },
