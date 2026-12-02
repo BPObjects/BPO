@@ -782,6 +782,8 @@
        l'objet, posés sur la surface de CE maillage (plateformes comprises) par app.html — même pose et même volume qu'à l'écran */
     if (o.bats && o.bats.length && M.grid && typeof glob.ctxBatGeo === 'function') { var _bg = M.grid;
       addGeo(glob.ctxBatGeo(o.bats, function (p) { return surfY(_bg, p[0] + (_bg.cx || 0), (_bg.cy || 0) - p[1]); }), [228, 228, 226], 'Bâtiments (OSM)'); }
+    /* ROUTES OSM (02/12/2026) : o.routes dans le repère de l'objet, drapées sur CE maillage (plateformes comprises) */
+    if (o.routes && o.routes.length && M.grid) addGeo(routeGeo(M.grid, o.routes), ROUTE_COL, 'Routes (OSM)');
     var uv = null;
     if (mapped) {
       uv = new Float32Array((pos.length / 3) * 2);
@@ -818,9 +820,10 @@
     if (!(glob.BPO_import && glob.BPO_import.bake)) { glob.alert(tr('Module d\'import indisponible.')); return; }
     var _mappedF = mapOn();
     var _bats = (typeof glob.ctxTerrainFige === 'function') ? glob.ctxTerrainFige() : null;   /* bâtiments OSM posés sur ce relief (01/12/2026) */
+    var _rts = (typeof glob.ctxRoutesFige === 'function') ? glob.ctxRoutesFige() : null;   /* routes OSM de ce relief (02/12/2026) */
     var _parts = bakeParts(MESH, { colorByAlt: _mappedF ? 2 : (+PTERR.colorByAlt ? 1 : 0), col: (glob.FINISH && glob.FINISH.terrain) || MESH.col, tex: (glob.FINISH_TEX && glob.FINISH_TEX.terrain) || null,
       map: _mappedF ? { key: MAP.key + 'b', ext: MAP.ext, cxFrac: MAP.cxFrac, cyFrac: MAP.cyFrac, cx: MESH.grid.cx, cy: MESH.grid.cy, style: MAP.style } : null,
-      drape: +PTERR.drape, contours: +PTERR.contours, contourInt: +PTERR.contourInt, mesh: +PTERR.mesh, thick: +PTERR.thick, thickFlat: +PTERR.thickFlat, exag: +PTERR.exag, plats: PTERR.plats, platShow: (PTERR.platShow == null ? 1 : +PTERR.platShow), bats: _bats });
+      drape: +PTERR.drape, contours: +PTERR.contours, contourInt: +PTERR.contourInt, mesh: +PTERR.mesh, thick: +PTERR.thick, thickFlat: +PTERR.thickFlat, exag: +PTERR.exag, plats: PTERR.plats, platShow: (PTERR.platShow == null ? 1 : +PTERR.platShow), bats: _bats, routes: _rts });
     var pos = _parts.pos, idx = _parts.idx, groups = _parts.groups;
     var def = _name ? ('Terrain ' + _name.replace(/\.dxf$/i, '')) : 'Terrain';
     var nm = glob.prompt(tr('Nom du terrain figé :'), def); if (nm === null) return; nm = nm.trim() || def;
@@ -835,6 +838,7 @@
     if (_tgN) _extra.tgridNat = _tgN;                 /* grille NATURELLE : la trace des plateformes reste éditable sur l'objet figé */
     _extra.tparams = packParams(MESH.vol, MESH.grid);           /* couleur, courbes, maille, socle, plateformes, volumes : le panneau de scène les relit */
     if (_bats) { _extra.tparams.bats = _bats; _extra.tparams.batShow = 1; }   /* gardés dans l'objet : « Appliquer » les refabrique sur le relief modifié */
+    if (_rts) { _extra.tparams.routes = _rts; _extra.tparams.routeShow = 1; }   /* de même les routes : « Appliquer » les redrape */
     if (_mappedF) {   /* UV inversées en V : WGL.makeTex charge les data-URL avec UNPACK_FLIP_Y, contrairement aux pixels bruts du mode Terrain ;
                          clé « b » distincte de la texture vivante (deux conventions, deux entrées TEX_IMAGES) */
       _extra.uv = _parts.uv; _extra.tex = {}; _extra.tex[MAP.key + 'b'] = MAP.dataURL;
@@ -998,7 +1002,7 @@
     var vol = platApply(g, P.plats);
     var M = meshFromGrid(g);
     var map = (P.colorByAlt === 2 && D.meta.tmap && D.tex && D.tex[D.meta.tmap.key]) ? D.meta.tmap : null;
-    var parts = bakeParts(M, { colorByAlt: map ? 2 : (+P.colorByAlt ? 1 : 0), col: P.col || null, tex: null, map: map, drape: 0, contours: +P.contours, contourInt: +P.contourInt, mesh: +P.mesh, thick: +P.thick, thickFlat: +P.thickFlat, exag: 1, plats: P.plats, platShow: (P.platShow == null ? 1 : +P.platShow), bats: (P.batShow === 0) ? null : P.bats });
+    var parts = bakeParts(M, { colorByAlt: map ? 2 : (+P.colorByAlt ? 1 : 0), col: P.col || null, tex: null, map: map, drape: 0, contours: +P.contours, contourInt: +P.contourInt, mesh: +P.mesh, thick: +P.thick, thickFlat: +P.thickFlat, exag: 1, plats: P.plats, platShow: (P.platShow == null ? 1 : +P.platShow), bats: (P.batShow === 0) ? null : P.bats, routes: (P.routeShow === 0) ? null : P.routes });
     P.vol = vol;
     var snap = JSON.stringify(P);   /* instantané : les éditions faites PENDANT la refabrication survivent — le tampon n'est libéré que s'il n'a pas bougé */
     var extra = { tgrid: gridPack(g, g.GZ), tparams: JSON.parse(snap) };
@@ -1011,6 +1015,106 @@
   function frozenApply(pid) { var P = frozenBuf(pid); if (!P) return Promise.reject(new Error('terrain figé indisponible')); if (BUSY[pid]) return Promise.reject(new Error('refabrication en cours'));
     BUSY[pid] = 1; return rebakeFrozen(pid, P).then(function (v) { BUSY[pid] = 0; return v; }, function (e) { BUSY[pid] = 0; throw e; }); }
   function meshGrid() { return (MESH && !MESH.tooBig && MESH.grid) ? MESH.grid : null; }
+  /* ROUTES OSM (02/12/2026, AL : « ajouter les routes ») : rubans DRAPÉS, découpés sur les triangles du maillage.
+     voies : [{p: [x0, z0, x1, z1…], w}] dans le repère des sommets (x est, z sud, recentré), largeur w en mètres, les plus
+     importantes d'abord. Chaque tronçon d'axe donne un quadrilatère à bords en onglet, coupé en deux triangles ; chaque
+     triangle est découpé par les mailles qu'il recouvre, puis par leur diagonale (celle de surfY : (ix, iy)-(ix+1, iy+1)) :
+     chaque morceau repose sur UN triangle du relief, il en prend le plan exact, relevé d'un écart constant de 12 cm : au-dessus
+     de la maille (+5 cm) ; les courbes de niveau (rubans horizontaux, +9 cm à l'axe) et les traits de plateforme (+5 cm et
+     leur flèche) peuvent affleurer dans les pentes. Rien hors du masque. Sommets partagés ; éclats d'aire nulle sautés.
+     Raccords : aux sommets, bords en onglet (bridé à 2,5 demi-largeurs : passé 132,8° de déviation, le ruban s'amincit vers
+     le sommet) ; là où exactement DEUX bouts de voie se touchent (deux voies OSM qui se suivent, ou une boucle fermée),
+     l'onglet se prolonge à travers le nœud (sinon le coin extérieur manque) tant qu'il n'est pas bridé ; passé 132,8°, voies
+     en double comprises, et partout ailleurs : coupe d'équerre. La table des bouts compte TOUTES les voies, avant le plafond :
+     si le plafond écarte la voie qui suit, le bout de la voie posée garde son onglet (coupe en biais sans voisine) ; à un
+     nœud de trois bouts dont un écarté, les deux voies posées restent d'équerre. Accepté : la phrase du plafond le signale.
+     Plafond de triangles : testé en tête de voie (la dernière voie admise est posée entière) ; au-delà, les voies qui
+     toucheraient le terrain sont comptées. Rend {V, F, n: voies posées, hors: voies écartées par le plafond}. */
+  var ROUTE_COL = [136, 137, 140], ROUTE_CAP = 120000, ROUTE_EPS = 0.12;
+  function routeGeo(g, voies, cap) {
+    var V = [], F = [], out = { V: V, F: F, n: 0, hors: 0 };
+    if (!g || !g.GZ || !g.mask || !voies || !voies.length) return out;
+    var st = g.step, nx = g.nx, ny = g.ny, M = g.mask, Z = g.GZ, cx = g.cx || 0, cy = g.cy || 0, zb = g.zbase || 0, z0 = g.z0 || 0, ex = +g.exag || 1, vmap = {};
+    if (!(st > 0) || nx < 2 || ny < 2) return out;
+    cap = cap || ROUTE_CAP;
+    /* demi-plan a·u + b·v + c >= 0 d'un polygone convexe, en coordonnées de grille (Sutherland-Hodgman) ; le sens est gardé */
+    function clip(poly, a, b, c) {
+      var o = [], n = poly.length, i;
+      for (i = 0; i < n; i++) { var p = poly[i], q = poly[(i + 1) % n], dp = a * p[0] + b * p[1] + c, dq = a * q[0] + b * q[1] + c;
+        if (dp >= 0) o.push(p);
+        if ((dp > 0 && dq < 0) || (dp < 0 && dq > 0)) { var t = dp / (dp - dq); o.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } }
+      return o;
+    }
+    function vtx(u, v, z) {
+      var k = Math.round(u * 512) + '_' + Math.round(v * 512), id = vmap[k];
+      if (id == null) { id = V.length; vmap[k] = id; V.push([u * st + g.minX - cx, zb + (z - z0) * ex + ROUTE_EPS, -(v * st + g.minY - cy)]); }
+      return id;
+    }
+    /* un morceau dans UN triangle de la maille (bas : fx >= fy) : hauteurs par le plan de ce triangle, éventail */
+    function emit(poly, ix, iy, bas) {
+      if (poly.length < 3) return;
+      var id = iy * nx + ix, z00 = Z[id], z10 = Z[id + 1], z01 = Z[id + nx], z11 = Z[id + nx + 1], ids = [], k;
+      for (k = 0; k < poly.length; k++) { var fx = poly[k][0] - ix, fy = poly[k][1] - iy;
+        ids.push(vtx(poly[k][0], poly[k][1], bas ? (z00 + fx * (z10 - z00) + fy * (z11 - z10)) : (z00 + fy * (z01 - z00) + fx * (z11 - z01)))); }
+      for (k = 1; k + 1 < ids.length; k++) { if (ids[0] === ids[k] || ids[k] === ids[k + 1] || ids[k + 1] === ids[0]) continue;
+        var e0 = V[ids[0]], e1 = V[ids[k]], e2 = V[ids[k + 1]];   /* éclat : sommets alignés une fois arrondis (aire nulle en plan) */
+        if (Math.abs((e1[0] - e0[0]) * (e2[2] - e0[2]) - (e1[2] - e0[2]) * (e2[0] - e0[0])) < 2e-6 * st * st) continue;
+        F.push([ids[0], ids[k], ids[k + 1]]); }
+    }
+    /* un triangle du ruban : rangée de mailles par rangée, puis maille par maille, puis les deux triangles de la maille */
+    function tri(A, B, C) {
+      var ar = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]); if (Math.abs(ar) < 1e-9) return;
+      if (ar < 0) { var s = B; B = C; C = s; }   /* sens des faces du relief : anti-horaire en (est, nord), normale vers le haut */
+      var T0 = [A, B, C], y0 = Math.max(0, Math.floor(Math.min(A[1], B[1], C[1]))), y1 = Math.min(ny - 2, Math.floor(Math.max(A[1], B[1], C[1]))), ix, iy, r;
+      for (iy = y0; iy <= y1; iy++) {
+        var row = clip(clip(T0, 0, 1, -iy), 0, -1, iy + 1); if (row.length < 3) continue;
+        var ua = Infinity, ub = -Infinity; for (r = 0; r < row.length; r++) { if (row[r][0] < ua) ua = row[r][0]; if (row[r][0] > ub) ub = row[r][0]; }
+        var xa = Math.max(0, Math.floor(ua)), xb = Math.min(nx - 2, Math.floor(ub));
+        for (ix = xa; ix <= xb; ix++) {
+          var id = iy * nx + ix; if (!(M[id] && M[id + 1] && M[id + nx] && M[id + nx + 1])) continue;
+          var q = clip(clip(row, 1, 0, -ix), -1, 0, ix + 1); if (q.length < 3) continue;
+          emit(clip(q, 1, -1, iy - ix), ix, iy, true); emit(clip(q, -1, 1, ix - iy), ix, iy, false);
+        }
+      }
+    }
+    /* bouts de voie par nœud (au cm) : [le point voisin de ce bout] ; deux bouts au même nœud = deux voies qui se suivent, ou une boucle */
+    var bouts = {}, bi;
+    function bk(x, z) { return Math.round(x * 100) + '_' + Math.round(z * 100); }
+    for (bi = 0; bi < voies.length; bi++) { var bp = voies[bi] && voies[bi].p, bm = bp ? bp.length - (bp.length & 1) : 0; if (bm < 4) continue;
+      var b0 = bk(bp[0], bp[1]), b1 = bk(bp[bm - 2], bp[bm - 1]); (bouts[b0] = bouts[b0] || []).push([bp[2], bp[3]]); (bouts[b1] = bouts[b1] || []).push([bp[bm - 4], bp[bm - 3]]); }
+    /* le point d'après le nœud (x, z), sur l'AUTRE bout qui s'y touche (le mien a pour voisin (vx, vz)) ; null s'il n'y en a pas exactement deux,
+       si l'onglet serait bridé (cosinus de la déviation sous -0,68, soit deux fois le carré de 0,4 moins un : le 0,4 du bridage, plus bas ; les
+       deux constantes bougent ensemble), ou si un voisin est collé au nœud : coupe d'équerre (un onglet bridé amincirait tout le dernier tronçon) */
+    function suite(x, z, vx, vz) { var e = bouts[bk(x, z)]; if (!e || e.length !== 2) return null;
+      var o = (e[0][0] === vx && e[0][1] === vz) ? e[1] : e[0], ax = x - vx, az = z - vz, ox = o[0] - x, oz = o[1] - z, la = Math.hypot(ax, az), lo = Math.hypot(ox, oz);
+      if (!(la > 0.02 && lo > 0.02) || (ax * ox + az * oz) / (la * lo) < -0.68) return null;
+      return [(o[0] + cx - g.minX) / st, (cy - o[1] - g.minY) / st]; }
+    for (var vi = 0; vi < voies.length; vi++) {
+      var vo = voies[vi], p = vo && vo.p; if (!p || p.length < 4) continue;
+      if (F.length >= cap) {   /* plafond atteint : ne compter que les voies dont la boîte touche la grille (les autres n'auraient rien donné) */
+        var ch = Math.max(1, (+vo.w || 5) / 2) / st, cu0 = Infinity, cu1 = -Infinity, cv0 = Infinity, cv1 = -Infinity, cq, cu, cv;
+        for (cq = 0; cq + 1 < p.length; cq += 2) { cu = (p[cq] + cx - g.minX) / st; cv = (cy - p[cq + 1] - g.minY) / st;
+          if (cu < cu0) cu0 = cu; if (cu > cu1) cu1 = cu; if (cv < cv0) cv0 = cv; if (cv > cv1) cv1 = cv; }
+        if (cu1 + ch >= 0 && cu0 - ch <= nx - 1 && cv1 + ch >= 0 && cv0 - ch <= ny - 1) out.hors++;
+        continue; }
+      var hw = Math.max(1, (+vo.w || 5) / 2) / st, pts = [], k, f0 = F.length;
+      for (k = 0; k + 1 < p.length; k += 2) { var u = (p[k] + cx - g.minX) / st, v = (cy - p[k + 1] - g.minY) / st, l0 = pts[pts.length - 1];
+        if (u !== u || v !== v || (l0 && Math.hypot(u - l0[0], v - l0[1]) * st < 0.02)) continue; pts.push([u, v]); }
+      var n = pts.length; if (n < 2) continue;
+      var L = [], R = [];   /* les deux bords, en onglet aux sommets (borné à 2,5 fois la demi-largeur) ; aux bouts : onglet vers la voie qui suit (posée ou non), s'il y en a une seule et qu'il n'est pas bridé */
+      var pm = p.length - (p.length & 1), av = suite(p[0], p[1], p[2], p[3]), ap = suite(p[pm - 2], p[pm - 1], p[pm - 4], p[pm - 3]);
+      for (k = 0; k < n; k++) { var a = k ? pts[k - 1] : (av || pts[0]), b = pts[k], c = (k < n - 1) ? pts[k + 1] : (ap || pts[n - 1]);
+        var d1x = b[0] - a[0], d1y = b[1] - a[1], d2x = c[0] - b[0], d2y = c[1] - b[1], l1 = Math.hypot(d1x, d1y), l2 = Math.hypot(d2x, d2y);
+        if (l1 < 1e-9) { d1x = d2x; d1y = d2y; l1 = l2; } if (l2 < 1e-9) { d2x = d1x; d2y = d1y; l2 = l1; }
+        var n1x = -d1y / l1, n1y = d1x / l1, n2x = -d2y / l2, n2y = d2x / l2, mx = n1x + n2x, my = n1y + n2y, ml = Math.hypot(mx, my);
+        if (ml < 1e-6) { mx = n1x; my = n1y; ml = 1; }
+        var kk = hw / Math.max(0.4, (mx * n1x + my * n1y) / ml) / ml;
+        L.push([b[0] + mx * kk, b[1] + my * kk]); R.push([b[0] - mx * kk, b[1] - my * kk]); }
+      for (k = 0; k + 1 < n; k++) { tri(L[k], R[k], R[k + 1]); tri(L[k], R[k + 1], L[k + 1]); }
+      if (F.length > f0) out.n++;
+    }
+    return out;
+  }
   /* grille du terrain FIGÉ pour le pointage en scène (même lecture que le panneau : tgrid affiché, tgridNat naturel) */
   function platPickGrid(pid) { var D = glob.TEX_OBJECTS && glob.TEX_OBJECTS[pid]; if (!(D && D.meta && D.meta.tgrid)) return null;
     var g = null; try { g = frozenGrid(D, true); if (g && !g.GZN) g.GZN = new Float32Array(g.GZ); } catch (e) { g = null; } return g; }
@@ -1049,6 +1153,7 @@
       tplSet(bRt, 'Rétablir les volumes supprimés ({0})', [P.batsOut.length]);
       bRt.onclick = function () { glob.ctxGommeRetablir({ ctx: 'scene', pid: pid }); }; box.appendChild(bRt);
     }
+    if (P.routes && P.routes.length) tabs([['1', 'Routes OSM'], ['0', 'Sans les routes']], function () { return (P.routeShow === 0) ? 0 : 1; }, function (v) { P.routeShow = +v; });   /* (02/12/2026) gardées dans l'objet ; « Appliquer » les redrape ou les retire */
     var gN = null; try { gN = frozenGrid(D, true); if (gN && !gN.GZN) gN.GZN = new Float32Array(gN.GZ); } catch (e) {}
     function onTer(x, y) { return !gN || gridZAt(gN, x, y, true) != null; }   /* un projet hors du terrain ne reçoit pas de plateforme (elle finissait au bord) */
     platsUI(box, P.plats, {
@@ -1269,5 +1374,5 @@
     var bf=doc.createElement('button'); bf.className='save-add'; bf.textContent='❄ Figer le terrain (→ objet réutilisable)'; bf.style.marginTop='8px'; bf.onclick=freeze; host.appendChild(bf);
   }
 
-  glob.BPO_terrain = { PTERR: PTERR, setDXF: setDXF, setGrid: setGrid, geo: geo, meshGrid: meshGrid, frozenBuf: frozenBuf, frozenApply: frozenApply, frozenBusy: function (pid) { return !!BUSY[pid]; }, buildFrozenUI: buildFrozenUI, rebakeFrozen: rebakeFrozen, platApply: platApply, platGeo: platGeo, surfY: surfY, recoverFrozen: recoverFrozen, projectNear: projectNear, buildFC: buildFC, buildUI: buildUI, hasData: hasData, ctrlHandles: ctrlHandles, setCtrlCm: setCtrlCm, footHandles: footHandles, setFoot: setFoot, insertFoot: insertFoot, removeFoot: removeFoot, platRayGrid: platRayGrid, platDraft: platDraft, platNewPlat: platNewPlat, platPickGrid: platPickGrid, gridZAt: gridZAt, gridSnap: gridSnap, _parse: parseDXFall };
+  glob.BPO_terrain = { PTERR: PTERR, setDXF: setDXF, setGrid: setGrid, geo: geo, meshGrid: meshGrid, frozenBuf: frozenBuf, frozenApply: frozenApply, frozenBusy: function (pid) { return !!BUSY[pid]; }, buildFrozenUI: buildFrozenUI, rebakeFrozen: rebakeFrozen, platApply: platApply, platGeo: platGeo, routeGeo: routeGeo, surfY: surfY, recoverFrozen: recoverFrozen, projectNear: projectNear, buildFC: buildFC, buildUI: buildUI, hasData: hasData, ctrlHandles: ctrlHandles, setCtrlCm: setCtrlCm, footHandles: footHandles, setFoot: setFoot, insertFoot: insertFoot, removeFoot: removeFoot, platRayGrid: platRayGrid, platDraft: platDraft, platNewPlat: platNewPlat, platPickGrid: platPickGrid, gridZAt: gridZAt, gridSnap: gridSnap, _parse: parseDXFall };
 })();
