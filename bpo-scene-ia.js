@@ -43,7 +43,7 @@ const I18N_SCENE = {"en":{"plus de {0} objets : les suivants sont écartés":"mo
 /*  Outils                                                                                                             */
 /* ------------------------------------------------------------------------------------------------------------------ */
 function langue() { const l = String(W.LANG || 'fr'); return /^[a-z]{2}$/.test(l) ? l : 'fr'; }
-function T(s) { const l = langue(); if (l === 'fr') return s; const d = I18N_SCENE[l]; return (d && d[s]) || s; }
+function T(s) { const l = langue(); if (l === 'fr') return s; const d = I18N_SCENE[l]; if (d && d[s]) return d[s]; try { if (W.trI18N) return W.trI18N(s); } catch (e) { /* français */ } return s; }   /* sv da fi no ro : data/i18n-plus */
 function F(s) { let t = T(s); for (let i = 1; i < arguments.length; i++) t = t.split('{' + (i - 1) + '}').join(String(arguments[i])); return t; }
 function propre(s, n) { return String(s == null ? '' : s).replace(/[<>]/g, '').slice(0, n || 120); }
 function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase(); }

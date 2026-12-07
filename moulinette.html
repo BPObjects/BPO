@@ -1401,7 +1401,7 @@ function convertSkp(entry, autres){
   }).then(function(r){ return r.json(); }).then(function(j){
     if(!j.ok){ $('busy').style.display='none';
       dropMsg('Conversion SKP echouee : '+(j.erreur||'?').slice(0,300)); return; }
-    $('busytx').textContent='Recuperation du modele converti…';
+    $('busytx').textContent='Récupération du modèle converti…';
     var G=SERVE+'/get/'+j.id+'/';
     var gets=[fetch(G+encodeURIComponent(j.base+'.obj')).then(function(r){ return r.blob(); }),
               fetch(G+encodeURIComponent(j.base+'.mtl')).then(function(r){ return r.blob(); })];
@@ -1420,7 +1420,7 @@ function convertSkp(entry, autres){
   }).catch(function(e){
     $('busy').style.display='none';
     dropMsg('Compagnon SKP injoignable (port 8329) : lancez « Moulinette 3D » par son raccourci '
-      +'(ou MOULINETTE.bat) pour demarrer le convertisseur. Detail : '+e);
+      +'(ou MOULINETTE.bat) pour démarrer le convertisseur. Détail : '+e);
   });
 }
 /* ---- lecture .zip (30/08, demande AL) : repertoire central + deflate-raw
@@ -1511,7 +1511,7 @@ function onFilesPrets(files){
   });
   OBJQ=Object.keys(mains).sort().map(function(k){
     return {f:mains[k].f, p:mains[k].p, name:mains[k].f.name, done:false}; });
-  if(!OBJQ.length){ dropMsg('Aucun fichier .obj, .dae ou .3ds parmi les elements deposes ('+files.length+' fichier(s)).'); return; }
+  if(!OBJQ.length){ dropMsg('Aucun fichier .obj, .dae ou .3ds parmi les éléments déposés ('+files.length+' fichier(s)).'); return; }
   renderObjList();
   loadEntry(0);
 }
@@ -1552,7 +1552,7 @@ function loadEntry(i){
   dropMsg('Lecture de '+main.name+'…');
   $('busy').style.display='block'; $('busytx').textContent='Lecture de '+main.name+'…';
   var rd=new FileReader();
-  rd.onerror=function(){ $('busy').style.display='none'; dropMsg('Echec de lecture de '+main.name+'.'); };
+  rd.onerror=function(){ $('busy').style.display='none'; dropMsg('Échec de lecture de '+main.name+'.'); };
   rd.onload=function(){ loadText(main.name, rd.result); };
   if(/\.3ds$/i.test(main.name))rd.readAsArrayBuffer(main.f);   /* format binaire */
   else rd.readAsText(main.f);
@@ -2356,7 +2356,7 @@ function loadText(name,text){
     var t0=performance.now();
     try{
       SRC=/\.3ds$/i.test(name)?parse3DS(text):(/\.dae$/i.test(name)?parseDAE(text):parseOBJ(text));
-    }catch(ex){ dropMsg('Echec d’analyse de '+name+' : '+ex); throw ex; }
+    }catch(ex){ dropMsg('Échec d’analyse de '+name+' : '+ex); throw ex; }
     SRC.name=name;
     if(SRC.kind==='obj'&&SRC.mtlLibs.length){
       var lib=SRC.mtlLibs[0].split(/[\\\/]/).pop();
@@ -2644,8 +2644,8 @@ function run(target,restreint,libelle,base){
       $('s-size').title='';
     } else {
       $('s-size').textContent='—';
-      $('s-size').title='Modele trop lourd pour peser l\u2019export a chaque moulinage '
-        +'(au-dela de '+fmtn(SEUIL_TAILLE)+' triangles) : la taille se lit au moment de l\u2019export.';
+      $('s-size').title='Modèle trop lourd pour peser l\u2019export à chaque moulinage '
+        +'(au-delà de '+fmtn(SEUIL_TAILLE)+' triangles) : la taille se lit au moment de l\u2019export.';
     }
     /* le modele allege a change : le poids annonce du .glb aussi. Contrairement
        a la ligne « Sortie » ci-dessus, cette estimation ne SERIALISE rien, elle
@@ -2896,7 +2896,7 @@ function dl(blob,name){ var a=document.createElement('a');
    1 277 octets. */
 function _gsm(){
   if(!window.BPO_GSM || !BPO_GSM.zip){
-    alert('Le module bpo-gsm.js n’est pas charge : les exports ArchiCAD et SketchUp sont indisponibles.');
+    alert('Le module bpo-gsm.js n’est pas chargé : les exports ArchiCAD et SketchUp sont indisponibles.');
     throw new Error('bpo-gsm.js absent');
   }
   return BPO_GSM;
@@ -2933,7 +2933,7 @@ function buildArchicadZip(){
      VIEW.up (l'axe vertical du modele charge) et _previewPNG() (qui tire
      tout le moteur WebGL). Le module ne les connait pas. */
   if(!window.BPO_GSM || !BPO_GSM.zip){
-    alert('Le module d’export ArchiCAD n’est pas charge (bpo-gsm.js).');
+    alert('Le module d’export ArchiCAD n’est pas chargé (bpo-gsm.js).');
     return Promise.resolve(null);
   }
   return BPO_GSM.zip(buildExport(), { up:VIEW.up, preview:_previewPNG() });
@@ -4317,9 +4317,9 @@ $('glb-org').addEventListener('change',function(){ GLB_ORIGINE=this.value; });
 $('glb-q').addEventListener('change',function(){ GLB_TEX_MAX=+this.value|0;
   try{ glbEstime(); }catch(e){ console.warn(e); } });
 $('b-glb').addEventListener('click',function(){ if(!OUT)return;
-  var b=$('b-glb'), tx=b.textContent; b.disabled=true; b.textContent='Preparation…';
+  var b=$('b-glb'), tx=b.textContent; b.disabled=true; b.textContent='Préparation…';
   Promise.resolve().then(buildGLB).catch(function(e){ console.error(e);
-    alert("L'export .glb a echoue : "+(e&&e.message?e.message:e)); })
+    alert("L'export .glb a échoué : "+(e&&e.message?e.message:e)); })
    .then(function(){ b.textContent=tx; b.disabled=false; });
 });
 $('uv-mode').addEventListener('change',function(){ if(!SRC)return;
@@ -4519,6 +4519,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 window.__moulFmts={ convertit:convertit, geoVersOBJ:geoVersOBJ, coreReady:coreReady };   /* poignée de banc */
 })();
 </script>
-<script src="moulinette-i18n.js?v=6" defer></script>
+<script src="bpo-i18n-plus.js?v=20261207a" defer></script>
+<script src="moulinette-i18n.js?v=20261207a" defer></script>
 </body>
 </html>

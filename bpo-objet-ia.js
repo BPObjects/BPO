@@ -210,8 +210,11 @@ function langue() {
 function T(fr) {
   const l = langue();
   if (l === 'fr') return fr;
-  const d = I18N[l] || I18N.en;
-  return (d && d[fr]) || I18N.en[fr] || fr;
+  const d = I18N[l];
+  if (d && d[fr]) return d[fr];
+  /* les 13 langues hors de I18N ci-dessus vivent dans data/i18n-plus/<langue>.js (07/12/2026) */
+  try { const t = window.trI18N ? window.trI18N(fr) : fr; if (t !== fr) return t; } catch (e) { /* repli anglais */ }
+  return I18N.en[fr] || fr;
 }
 /* gabarit à repères {0} {1}… */
 function fmt(s) {

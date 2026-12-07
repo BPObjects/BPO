@@ -646,7 +646,7 @@
     if (typeof glob.cfgFoldLoad !== 'function') return null;
     var folders = glob.cfgFoldLoad();
     if (!folders.some(function (f) { return f.id === IMP_FOLDER_ID; })) {
-      folders.unshift({ id: IMP_FOLDER_ID, name: 'Objets importes', parent: null, open: true });
+      folders.unshift({ id: IMP_FOLDER_ID, name: 'Objets importés', parent: null, open: true });
       glob.cfgFoldStore(folders);
     }
     return IMP_FOLDER_ID;
@@ -847,7 +847,7 @@
       idbGetAll().then(function (all) { if (IMP_REC[pid] !== R) return;   /* P1 : un curseur a refait l'objet entre-temps : sa géométrie n'est pas écrasée */
         var rec = all.filter(function (r) { return r.pid === pid; })[0]; if (rec) { rec.D = nD; rec.xform = xf; rec.orig = rec.orig || R.orig; rec.groups = rec.groups || R.groups; idbPut(rec); } });
       refreshImported(pid, !!cfg.ia);   /* P1 : un objet décrit garde sa colonne et ses curseurs */
-    }).catch(function (e) { glob.alert('Ajustement echoue : ' + (e && e.message || e)); });
+    }).catch(function (e) { glob.alert('Ajustement échoué : ' + (e && e.message || e)); });
   }
 
   function addToScene(cfg) {
@@ -862,7 +862,7 @@
   /* editeur de finitions (RAL + textures de l'app) reutilise buildProductMatPanel */
   function openFinishEditor(cfg) {
     var pid = cfg && cfg.prod; if (!pid) return;
-    if (typeof glob.buildProductMatPanel !== 'function') { glob.alert('Editeur de finitions indisponible dans cette version.'); return; }
+    if (typeof glob.buildProductMatPanel !== 'function') { glob.alert('Éditeur de finitions indisponible dans cette version.'); return; }
     var ex = doc.getElementById('impFinishOverlay'); if (ex && ex.parentNode) ex.parentNode.removeChild(ex);
     var ov = doc.createElement('div'); ov.id = 'impFinishOverlay';
     ov.style.cssText = 'position:fixed;top:0;right:0;width:330px;max-height:100vh;overflow:auto;z-index:100000;padding:12px;background:var(--pn,#1c1c1c);color:var(--tx,#eee);border-left:1px solid var(--ln,#444);box-shadow:-6px 0 20px rgba(0,0,0,.45);font-size:12px;';
@@ -889,7 +889,7 @@
       var inp = doc.createElement('input'); inp.type = 'number'; inp.value = val; inp.step = 'any'; inp.style.cssText = 'width:56px;font-size:11px;padding:3px;';
       wr.appendChild(inp); return { wrap: wr, inp: inp };
     }
-    var fx = field('X°', xf.rx, 'Rotation autour de X (deg)'), fy = field('Y°', xf.ry, 'Rotation autour de Y (deg)'), fz = field('Z°', xf.rz, 'Rotation autour de Z (deg)'), fs = field('Echelle %', xf.sc, 'Echelle en pourcent (100 = taille du fichier)');
+    var fx = field('X°', xf.rx, 'Rotation autour de X (deg)'), fy = field('Y°', xf.ry, 'Rotation autour de Y (deg)'), fz = field('Z°', xf.rz, 'Rotation autour de Z (deg)'), fs = field('Échelle %', xf.sc, 'Échelle en pourcentage (100 = taille du fichier)');
     function apply() { setTransform(cfg, { rx: parseFloat(fx.inp.value) || 0, ry: parseFloat(fy.inp.value) || 0, rz: parseFloat(fz.inp.value) || 0, sc: parseFloat(fs.inp.value) || 100 }); }
     [fx, fy, fz, fs].forEach(function (f) { f.inp.addEventListener('change', apply); f.inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') apply(); }); });
     wrap.appendChild(fx.wrap); wrap.appendChild(fy.wrap); wrap.appendChild(fz.wrap); wrap.appendChild(fs.wrap);
@@ -951,7 +951,7 @@
     if (typeof glob.setMEP === 'function') { try { glob.setMEP(false); } catch (e) {} }
     host.innerHTML = '';
     var wrap = doc.createElement('div'); wrap.className = 'fld';
-    var h = doc.createElement('div'); h.className = 'fh'; h.innerHTML = '<span>' + (cfg.ia ? 'Objet décrit - ' : 'Objet importe - ') + esc(cfg.name) + '</span>'; wrap.appendChild(h);
+    var h = doc.createElement('div'); h.className = 'fh'; h.innerHTML = '<span>' + (cfg.ia ? 'Objet décrit - ' : 'Objet importé - ') + esc(cfg.name) + '</span>'; wrap.appendChild(h);
     COL_TITRE = cfg.ia ? { pid: pid, n: h.firstChild } : null;   /* Q9 : le titre suit un renommage */
     if (cfg.ia && typeof cfg.ia.code === 'string' && cfg.ia.code) {
       var _pan = doc.getElementById('panel'); if (_pan) _pan.scrollTop = 0;   /* R4 : la section Réglages s'ouvre en haut de la colonne, même depuis une liste de la scène défilée */
@@ -959,7 +959,7 @@
       import('./bpo-objet-ia.js?v=20261107a').then(function (m) { if (doc.body.contains(_reg)) return m.reglagesDans(_reg, cfg, { enScene: enScene }); })
         .catch(function (e) { _reg.textContent = 'Réglages indisponibles (' + (e && e.message) + ')'; });
     }
-    var add = doc.createElement('button'); add.className = 'save-add'; add.textContent = '+ Ajouter a la scene'; add.style.margin = '2px 0 8px'; add.onclick = function () { addToScene(cfg); }; wrap.appendChild(add);
+    var add = doc.createElement('button'); add.className = 'save-add'; add.textContent = '+ Ajouter à la scène'; add.style.margin = '2px 0 8px'; add.onclick = function () { addToScene(cfg); }; wrap.appendChild(add);
     var _Dp = glob.TEX_OBJECTS && glob.TEX_OBJECTS[pid], _isTerr = !!((_Dp && _Dp.meta && _Dp.meta.tgrid) || (IMP_REC[pid] && IMP_REC[pid].orig && IMP_REC[pid].orig.meta && IMP_REC[pid].orig.meta.tgrid));
     if (_isTerr) { var _nt = doc.createElement('div'); _nt.className = 'exp-note'; _nt.textContent = 'Terrain figé : orientez-le et placez-le dans la scène (Rotation, Position) ; ses plateformes et son affichage se règlent sur l\'objet sélectionné en scène.'; wrap.appendChild(_nt);
       /* terrain tourné ou mis à l'échelle AVANT les plateformes : sa géométrie a perdu sa grille ; l'original l'a
@@ -973,7 +973,7 @@
           openImportPanel(cfg); };
         wrap.appendChild(_br); }
     }
-    else { var lblA = doc.createElement('div'); lblA.className = 'slbl'; lblA.textContent = 'Orientation & echelle'; wrap.appendChild(lblA);
+    else { var lblA = doc.createElement('div'); lblA.className = 'slbl'; lblA.textContent = 'Orientation et échelle'; wrap.appendChild(lblA);
       wrap.appendChild(buildAdjustControls(cfg)); }
     var lblF = doc.createElement('div'); lblF.className = 'slbl'; lblF.style.marginTop = '8px'; lblF.textContent = 'Finitions (RAL & textures)'; wrap.appendChild(lblF);
     var finHost = doc.createElement('div'); wrap.appendChild(finHost);
@@ -993,7 +993,7 @@
   function makeItemEl(cfg) {
     var d = doc.createElement('div'); d.className = 'save-item';
     d.innerHTML = '<span class="nm" title="' + esc(cfg.name) + '">[obj] ' + esc(cfg.name) + '</span>' +
-      '<span class="meta">' + (cfg.ia ? 'objet décrit' : 'objet importe') + ' - ' + esc(cfg.date || '') + '</span>';
+      '<span class="meta">' + (cfg.ia ? 'objet décrit' : 'objet importé') + ' - ' + esc(cfg.date || '') + '</span>';
     d.setAttribute('draggable', 'true');
     d.addEventListener('dragstart', function (e) { glob.SCN_DRAG_CFG = cfg; if (e.dataTransfer) { try { e.dataTransfer.setData('text/plain', cfg.id); } catch (_e) {} } });
     d.addEventListener('dragend', function () { setTimeout(function () { glob.SCN_DRAG_CFG = null; }, 60); });
@@ -1006,7 +1006,7 @@
       import('./bpo-objet-ia.js?v=20261107a').then(function (m) { m.ouvrir({ cfg: cfg }); })
         .catch(function (e) { glob.alert('Décrire un objet : module indisponible (' + (e && e.message) + ')'); });
     }));
-    row.appendChild(mk('+ Scene', 'Ajouter a la scene', function () { addToScene(cfg); }));
+    row.appendChild(mk('+ Scène', 'Ajouter à la scène', function () { addToScene(cfg); }));
     row.appendChild(mk('R', 'Renommer', function () { renameImport(cfg); }));
     row.appendChild(mk('X', 'Supprimer', function () { deleteImport(cfg); }));
     d.appendChild(row);
@@ -1015,7 +1015,7 @@
   }
 
   function renameImport(cfg) {
-    var nn = glob.prompt('Renommer l objet importe :', cfg.name); if (nn === null) return; nn = nn.trim() || cfg.name;
+    var nn = glob.prompt("Renommer l'objet importé :", cfg.name); if (nn === null) return; nn = nn.trim() || cfg.name;
     var list = glob.cfgLoad(); var it = list.filter(function (c) { return c.id === cfg.id; })[0]; if (it) { it.name = nn; glob.cfgStore(list); }
     IMP_NAMES[cfg.prod] = nn;
     if (COL_TITRE && COL_TITRE.pid === cfg.prod && doc.body.contains(COL_TITRE.n)) COL_TITRE.n.textContent = 'Objet décrit - ' + nn;   /* Q9 : un objet décrit, colonne ouverte */
@@ -1037,7 +1037,7 @@
     return null;
   }
   function deleteImport(cfg) {
-    if (!glob.confirm('Supprimer l objet importe ' + cfg.name + ' ? (les instances posees en scene seront aussi retirees)')) return;
+    if (!glob.confirm("Supprimer l'objet importé « " + cfg.name + " » ? (les instances posées en scène seront aussi retirées)")) return;
     retirer(cfg.prod);
   }
   /* « Décrire un objet » (02/11/2026) : retirer(pid) = la suppression sans confirmation, pour que le module défasse un objet qu'il
@@ -1171,12 +1171,12 @@
     doc.body.appendChild(inp); inp.click(); setTimeout(function () { if (inp.parentNode) inp.parentNode.removeChild(inp); }, 500);
   }
   function finishImport(name, geo) {
-    if (core.hasNaN(geo)) { glob.alert('Import annule : coordonnees invalides (NaN).'); return; }
-    if (!geo.idx.length) { glob.alert('Import annule : aucune face trouvee.'); return; }
+    if (core.hasNaN(geo)) { glob.alert('Import annulé : coordonnées invalides (NaN).'); return; }
+    if (!geo.idx.length) { glob.alert('Import annulé : aucune face trouvée.'); return; }
     addImport(name, geo).then(function () {
       var app = doc.getElementById('app'); if (app) app.classList.add('save-open');
-      glob.alert(name + ' importe (' + (geo.idx.length / 3) + ' triangles). Voir Mes configurations > Objets importes. Glissez-le dans la vue, puis Ajuster (X/Y/Z deg, echelle %) si besoin.');
-    }).catch(function (e) { glob.alert('Import echoue : ' + (e && e.message || e)); });
+      glob.alert('« ' + name + ' » importé (' + (geo.idx.length / 3) + ' triangles). Voir Mes configurations > Objets importés. Glissez-le dans la vue, puis ajustez-le si besoin (X/Y/Z en degrés, échelle en %).');
+    }).catch(function (e) { glob.alert('Import échoué : ' + (e && e.message || e)); });
   }
   function handleFile(file) {
     var name = file.name.replace(/\.[^.]+$/, '');
@@ -1184,13 +1184,13 @@
     if (ext === 'skp') {
       /* format PROPRIETAIRE SketchUp : aucun lecteur navigateur possible (SDK C++
          Trimble uniquement). On guide au lieu de rejeter sechement (14/08). */
-      glob.alert('Le .skp est le format proprietaire de SketchUp : il ne peut pas etre lu ici.\n\nDeux chemins :\n• dans SketchUp : Fichier > Exporter > Modele 3D > COLLADA (.dae), puis importez ce .dae ici ;\n• ou le plugin BPO pour SketchUp (page Mon compte), qui fait le pont directement.');
+      glob.alert('Le .skp est le format propriétaire de SketchUp : il ne peut pas être lu ici.\n\nDeux chemins :\n• dans SketchUp : Fichier > Exporter > Modèle 3D > COLLADA (.dae), puis importez ce .dae ici ;\n• ou le plugin BPO pour SketchUp (page Mon compte), qui fait le pont directement.');
       return;
     }
     if (['obj', 'stl', 'dae', 'ifc', 'gltf', 'glb', '3ds'].indexOf(ext) < 0) { glob.alert('Format non reconnu : .' + ext); return; }
     var opts = {};
     if (ext === 'obj' || ext === 'stl' || ext === '3ds') {
-      var unit = (glob.prompt('Unite du fichier ? (m / cm / mm)', ext === 'obj' ? 'm' : 'mm') || 'm').trim().toLowerCase();
+      var unit = (glob.prompt('Unité du fichier ? (m / cm / mm)', ext === 'obj' ? 'm' : 'mm') || 'm').trim().toLowerCase();
       opts = { scale: unit === 'mm' ? 0.001 : unit === 'cm' ? 0.01 : 1 };
       if (ext !== '3ds') {   /* le 3DS est TOUJOURS Z-vertical (le parseur le dit) */
         var upA = (glob.prompt('Axe vertical du fichier ? (Y = Blender/glTF, Z = ArchiCAD/AutoCAD/Revit)', 'Y') || 'Y').trim().toUpperCase();
@@ -1202,9 +1202,9 @@
     r.onload = function () {
       try {
         var input = binary ? new Uint8Array(r.result) : r.result;
-        if (ext === 'ifc') { parseIFC(input).then(function (geo) { finishImport(name, geo); }).catch(function (e) { glob.alert('Import IFC echoue : ' + (e && e.message || e)); }); return; }
+        if (ext === 'ifc') { parseIFC(input).then(function (geo) { finishImport(name, geo); }).catch(function (e) { glob.alert('Import IFC échoué : ' + (e && e.message || e)); }); return; }
         finishImport(name, core.parseByFormat(ext, input, opts));
-      } catch (e) { glob.alert('Lecture echouee : ' + (e && e.message || e)); }
+      } catch (e) { glob.alert('Lecture échouée : ' + (e && e.message || e)); }
     };
     if (binary) r.readAsArrayBuffer(file); else r.readAsText(file);
   }
@@ -1213,7 +1213,7 @@
     if (doc.getElementById('impObjBtn')) return;
     var listEl = doc.getElementById('saveList'); if (!listEl || !listEl.parentNode) return;
     var b = doc.createElement('button'); b.id = 'impObjBtn'; b.textContent = 'Importer un objet';
-    b.title = 'Importer un objet exterieur (OBJ, STL, DAE, IFC, glTF/glb, 3DS)';
+    b.title = 'Importer un objet extérieur (OBJ, STL, DAE, IFC, glTF/glb, 3DS)';
     b.style.cssText = 'width:100%;font-size:11px;padding:6px;margin:2px 0 6px;';
     b.onclick = openDialog;
     listEl.parentNode.insertBefore(b, listEl);
@@ -1311,7 +1311,7 @@
   }
   function walkStart() {
     var W = glob.WGL;
-    if (glob.MODE !== 'scene' || !W || !W.gActive || !W.camBasis) { glob.alert('Passez d abord en mode Scene.'); return; }
+    if (glob.MODE !== 'scene' || !W || !W.gActive || !W.camBasis) { glob.alert("Passez d'abord en mode Scène."); return; }
     var b = W.camBasis(), c = W.cam, r = c.r || 1;
     WALK.eye = [(c.tx || 0) - b.fwd[0] * r, (c.ty || 0) - b.fwd[1] * r, (c.tz || 0) - b.fwd[2] * r];
     WALK.r0 = r; c.r = 0.6;
