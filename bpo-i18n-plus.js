@@ -21,7 +21,7 @@
    ========================================================================== */
 (function (glob) {
   'use strict';
-  var VERSION = '20261207a';              /* à changer à CHAQUE réécriture d'un data/i18n-plus/*.js */
+  var VERSION = '20261207b';              /* à changer à CHAQUE réécriture d'un data/i18n-plus/*.js */
   var DICO = {}, ETAT = {}, ESSAIS = {}, CACHE = {}, MOTIFS = {}, FUSION = {}, NCACHE = 0;
   var POINT = { en: 1, zh: 1, ja: 1, hi: 1, ar: 1 };          /* séparateur décimal : point ; virgule ailleurs */
   var NOMBRE = /\d{1,3}(?:[   ]\d{3})+(?!\d)(?:,\d+)?|\d+(?:[.,]\d+)?/g;
@@ -121,7 +121,7 @@
   }
   function trad(texte, lg) {
     if (!lg || lg === 'fr' || !DICO[lg]) return null;
-    var s = propre(texte); if (s.length < 2 || !/[A-Za-zÀ-ÿ]{2}/.test(s)) return null;
+    var s = propre(texte); if (s.length < 2 || !/[A-Za-zÀ-ÿ]{2}|^R\+\d+$/.test(s)) return null;      /* « R+1 » : un niveau */
     var c = CACHE[lg] || (CACHE[lg] = {}); if (Object.prototype.hasOwnProperty.call(c, s)) return c[s];
     if (++NCACHE > 8000) { CACHE = {}; c = CACHE[lg] = {}; NCACHE = 1; }
     var r = null; try { r = cherche(s, lg, 0); } catch (e) {}

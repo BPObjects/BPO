@@ -220,6 +220,17 @@
     return a ? (a[i]||a[0]) : null;
   }
 
+  /* boîtes natives : leur message n'est pas dans la page. Seul le message change, jamais la réponse ni la valeur proposée. */
+  ["alert","confirm","prompt"].forEach(function(n){
+    var natif=window[n]; if(typeof natif!=="function") return;
+    window[n]=function(m){
+      var a=[].slice.call(arguments), t=null;
+      try{ if(m!=null) t=tr(norm(m)); }catch(e){}
+      if(t!=null) a[0]=t;
+      return natif.apply(window,a);
+    };
+  });
+
   function marche(nds){
     for(var i=0;i<nds.length;i++){ var t=nds[i];
       if(t.__fr===undefined) t.__fr=t.nodeValue;
@@ -231,10 +242,12 @@
     for(var a=0;a<att.length;a++){ var el=att[a];
       ["title","placeholder"].forEach(function(k){
         var raw=el.getAttribute(k); if(raw==null||raw==="") return;
-        if(el["__fr_"+k]===undefined) el["__fr_"+k]=raw;
+        /* vu = [source, rendu] du passage précédent : l'attribut a changé depuis, la page vient d'y écrire une nouvelle source */
+        var vu=el["__vu_"+k]; if(el["__fr_"+k]===undefined || (vu && vu[0]===el["__fr_"+k] && raw!==vu[1])) el["__fr_"+k]=raw;
         var tv = tr(norm(el["__fr_"+k]));
         var fin = (tv!=null) ? tv : el["__fr_"+k];
         if(raw!==fin) el.setAttribute(k,fin);
+        el["__vu_"+k]=[el["__fr_"+k],fin];
       });
     }
   }
