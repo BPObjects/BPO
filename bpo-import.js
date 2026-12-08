@@ -867,7 +867,7 @@
     var ov = doc.createElement('div'); ov.id = 'impFinishOverlay';
     ov.style.cssText = 'position:fixed;top:0;right:0;width:330px;max-height:100vh;overflow:auto;z-index:100000;padding:12px;background:var(--pn,#1c1c1c);color:var(--tx,#eee);border-left:1px solid var(--ln,#444);box-shadow:-6px 0 20px rgba(0,0,0,.45);font-size:12px;';
     var hdr = doc.createElement('div'); hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;';
-    var ttl = doc.createElement('b'); ttl.textContent = 'Finitions - ' + cfg.name; hdr.appendChild(ttl);
+    var ttl = doc.createElement('b'); ttl.textContent = 'Finitions - ' + cfg.name; ttl.setAttribute('data-nom', ''); hdr.appendChild(ttl);   /* data-nom (08/12/2026) : nom saisi, traduit en entier ou pas du tout (translateDOM) */
     var cl = doc.createElement('button'); cl.textContent = 'x Fermer'; cl.style.cssText = 'font-size:11px;padding:3px 8px;';
     hdr.appendChild(cl); ov.appendChild(hdr);
     var body = doc.createElement('div'); ov.appendChild(body); doc.body.appendChild(ov);
@@ -951,7 +951,7 @@
     if (typeof glob.setMEP === 'function') { try { glob.setMEP(false); } catch (e) {} }
     host.innerHTML = '';
     var wrap = doc.createElement('div'); wrap.className = 'fld';
-    var h = doc.createElement('div'); h.className = 'fh'; h.innerHTML = '<span>' + (cfg.ia ? 'Objet décrit - ' : 'Objet importé - ') + esc(cfg.name) + '</span>'; wrap.appendChild(h);
+    var h = doc.createElement('div'); h.className = 'fh'; h.innerHTML = '<span data-nom>' + (cfg.ia ? 'Objet décrit - ' : 'Objet importé - ') + esc(cfg.name) + '</span>'; wrap.appendChild(h);
     COL_TITRE = cfg.ia ? { pid: pid, n: h.firstChild } : null;   /* Q9 : le titre suit un renommage */
     if (cfg.ia && typeof cfg.ia.code === 'string' && cfg.ia.code) {
       var _pan = doc.getElementById('panel'); if (_pan) _pan.scrollTop = 0;   /* R4 : la section Réglages s'ouvre en haut de la colonne, même depuis une liste de la scène défilée */
@@ -992,7 +992,7 @@
 
   function makeItemEl(cfg) {
     var d = doc.createElement('div'); d.className = 'save-item';
-    d.innerHTML = '<span class="nm" title="' + esc(cfg.name) + '">[obj] ' + esc(cfg.name) + '</span>' +
+    d.innerHTML = '<span class="nm" data-nom title="' + esc(cfg.name) + '">[obj] ' + esc(cfg.name) + '</span>' +
       '<span class="meta">' + (cfg.ia ? 'objet décrit' : 'objet importé') + ' - ' + esc(cfg.date || '') + '</span>';
     d.setAttribute('draggable', 'true');
     d.addEventListener('dragstart', function (e) { glob.SCN_DRAG_CFG = cfg; if (e.dataTransfer) { try { e.dataTransfer.setData('text/plain', cfg.id); } catch (_e) {} } });

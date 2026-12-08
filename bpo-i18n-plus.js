@@ -16,6 +16,8 @@
       Entre b et c : les clés à repères de TEXTE. {t0} = un morceau qui doit lui-même
       se traduire (« Colonne de commande à {t0} ») ; {x0} = libre (nom, message d'erreur).
       Rend null si rien ne convient : le français reste, jamais un mélange.
+      BPO_TRAD(nom, langue, true) : un NOM saisi par l'utilisateur (élément data-nom). Connu en entier, ou null :
+      ni phrases, ni « · », ni « — », ni virgules.
    Même découpage côté fabrication : CODE/i18n/plus/ exécute CE fichier.
    Sans ce module ou sans le fichier de langue, l'app tourne comme avant.
    ========================================================================== */
@@ -119,13 +121,27 @@
     if ((r = morceaux(s, / +— +/, ' — ', lg, false, niv)) != null) return r;
     return s.indexOf(', ') > 0 ? morceaux(s, /, +/, ', ', lg, true, niv) : null;
   }
-  function trad(texte, lg) {
+  /* un nom saisi : lui-même, son numéro, son compte « (3) », la mention « (reçue…) » de l'app, ou le titre de sa fiche
+     (« Objet importé - <nom> », où le nom reste libre) */
+  function entier(s, lg, niv) {
+    var r = simple(s, lg), c, n; if (r != null || niv > 6) return r;
+    if ((c = /^(.*\S) \((\d+)\)$/.exec(s)) && (r = entier(c[1], lg, niv + 1)) != null) return r + ' (' + c[2] + ')';
+    if ((c = /^([\s\S]*\S) (\(reçue[^()]*\))$/.exec(s)) && (r = cherche('X ' + c[2], lg, niv + 1)) != null && r.indexOf('X') >= 0) {
+      n = entier(c[1], lg, niv + 1); return r.replace('X', function () { return n != null ? n : c[1]; });
+    }
+    if ((c = /^([^-]+ - )([\s\S]+)$/.exec(s)) && (r = exact(c[1] + '{t0}', lg)) != null) {
+      n = entier(c[2], lg, niv + 1); return r.replace('{t0}', function () { return n != null ? n : c[2]; });
+    }
+    if ((c = coeur(s)) && (r = entier(c[1], lg, niv + 1)) != null) return c[0] + r + c[2];
+    return null;
+  }
+  function trad(texte, lg, nom) {
     if (!lg || lg === 'fr' || !DICO[lg]) return null;
     var s = propre(texte); if (s.length < 2 || !/[A-Za-zÀ-ÿ]{2}|^R\+\d+$/.test(s)) return null;      /* « R+1 » : un niveau */
-    var c = CACHE[lg] || (CACHE[lg] = {}); if (Object.prototype.hasOwnProperty.call(c, s)) return c[s];
+    var c = CACHE[lg] || (CACHE[lg] = {}); var cle = nom ? '\u0004' + s : s; if (Object.prototype.hasOwnProperty.call(c, cle)) return c[cle];
     if (++NCACHE > 8000) { CACHE = {}; c = CACHE[lg] = {}; NCACHE = 1; }
-    var r = null; try { r = cherche(s, lg, 0); } catch (e) {}
-    return (c[s] = r);
+    var r = null; try { r = nom ? entier(s, lg, 0) : cherche(s, lg, 0); } catch (e) {}
+    return (c[cle] = r);
   }
 
   /* --- chargement : la langue active, et elle seule -------------------------------------------- */
