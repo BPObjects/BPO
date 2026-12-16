@@ -2266,7 +2266,13 @@ function decimate(mesh,target,restreint){
         var key=p<r?p*4294967296+r:r*4294967296+p;
         if(!seen.has(key)){ seen.add(key); push(p,r,0,0); } } } }
   seed();
-  var roundC=0;
+  var roundC=0, relacher=false;
+  /* RELACHE_AVANT_CHER (10/12/2026) : erreur RMS au-dela de laquelle on relache
+     l'epinglage d'un cran AVANT d'accepter l'effondrement, en fraction de la
+     diagonale de la piece. Sans elle, chaque etage finissait en vidant le tas,
+     plus chers compris : pointes de 10 cm sur un fauteuil tapisse de 385 000 triangles,
+     alors que l'etage suivant atteignait la cible a cout quasi nul. */
+  var RELACHE_AVANT_CHER=2e-3;
   for(;;){
     while(alive>target&&heap.length){
       var h=hpop();
@@ -2275,6 +2281,12 @@ function decimate(mesh,target,restreint){
       if(h.va!==version[a3]||h.vb!==version[b3])continue;
       /* plancher par piece : une roue ne descend pas sous son budget */
       if(cAlive[comp[a3]]<=cFloor[comp[a3]])continue;
+      /* trop cher alors qu'il reste un cran d'epinglage a relacher : on relache d'abord.
+         evalQ / trace des quadriques = distance moyenne au carre aux plans absorbes. */
+      if(epsEpingle>0.004||socleActif){ var _ka=a3*10,_kb=b3*10,
+        _tr=Q[_ka]+Q[_ka+4]+Q[_ka+7]+Q[_kb]+Q[_kb+4]+Q[_kb+7];
+        if(_tr>0&&evalQ(a3,b3,h.x,h.y,h.z)>RELACHE_AVANT_CHER*RELACHE_AVANT_CHER*_tr*cD2[comp[a3]]){
+          hpush(h); relacher=true; break; } }
       /* anti-retournement */
       var reject=false;
       for(var side=0;side<2&&!reject;side++){
@@ -2323,7 +2335,7 @@ function decimate(mesh,target,restreint){
       roundC++;
     }
     if(alive<=target)break;
-    if(roundC===0){
+    if(roundC===0||relacher){ relacher=false; roundC=0;
       /* plus aucun effondrement legal et la cible n'est pas atteinte : la
          protection etrangle (CAO dense). On divise le rayon d'epinglage par
          2 — plancher 4 mm — et on ressaie : protection maximale que le
