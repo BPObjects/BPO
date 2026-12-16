@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>BPO — Qui voit quelle marque</title>
+<!-- RÉGLAGES DE MARQUES EN LIGNE (16/12/2026) — page du seul compte propriétaire.
+     Écrit dans la table Supabase `marques_reglages` (écriture vérifiée par la BASE, pas par cette page) ;
+     app.html lit la table et l'applique par-dessus data/fabricants.js. Sources : CODE/marques-reglages/. -->
+<style>
+:root{--fond:#12151c;--carte:#1a1f29;--bord:rgba(255,255,255,.10);--txt:#e8ecf4;--doux:#8a93a8;--orange:#ff8a3d;--vert:#3ecf8e;--rouge:#ff6b6b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--txt);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:rgba(18,21,28,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--bord)}
+.barre{max-width:1100px;margin:0 auto;padding:14px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+h1{font-size:18px;margin:0;font-weight:700;letter-spacing:-.01em}
+h1 small{display:block;font-size:12px;font-weight:400;color:var(--doux);margin-top:2px}
+.esp{flex:1}
+a{color:var(--orange)}
+.qui{font-size:12px;color:var(--doux);text-align:right}
+main{max-width:1100px;margin:0 auto;padding:16px 18px 60px}
+.bilan{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 14px}
+.bilan span{background:var(--carte);border:1px solid var(--bord);border-radius:999px;padding:5px 12px;font-size:13px}
+.bilan b{font-weight:700}
+.outils{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.outils input{flex:1;min-width:200px;padding:9px 12px;border-radius:9px;border:1px solid var(--bord);background:rgba(255,255,255,.04);color:var(--txt);font:inherit}
+.puce{padding:7px 12px;border-radius:999px;border:1px solid var(--bord);background:transparent;color:var(--doux);font:inherit;font-size:13px;cursor:pointer}
+.puce.on{border-color:var(--orange);color:var(--orange)}
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.carte{background:var(--carte);border:1px solid var(--bord);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.carte.publique{border-color:rgba(62,207,142,.45)}
+.tete{display:flex;gap:10px;align-items:flex-start}
+.nom{font-weight:700;font-size:15px}
+.nb{color:var(--doux);font-size:12px}
+.etat{margin-left:auto;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:3px 8px;border-radius:6px;white-space:nowrap}
+.etat.pub{background:rgba(62,207,142,.15);color:var(--vert)}
+.etat.priv{background:rgba(255,255,255,.07);color:var(--doux)}
+.etat.lien{background:rgba(255,138,61,.15);color:var(--orange)}
+.bascule{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--bord);border-radius:9px;overflow:hidden}
+.bascule button{padding:9px 6px;border:0;background:transparent;color:var(--doux);font:inherit;font-weight:600;cursor:pointer}
+.bascule button.on.b-priv{background:rgba(255,255,255,.10);color:var(--txt)}
+.bascule button.on.b-pub{background:rgba(62,207,142,.18);color:var(--vert)}
+.bascule button:disabled{cursor:default}
+.lien{display:flex;flex-direction:column;gap:6px}
+.lien .url{width:100%;padding:7px 9px;border-radius:7px;border:1px solid var(--bord);background:rgba(0,0,0,.25);color:var(--txt);font:12px ui-monospace,Consolas,monospace}
+.lien .rang{display:flex;gap:6px;flex-wrap:wrap}
+.btn{padding:7px 11px;border-radius:8px;border:1px solid var(--bord);background:rgba(255,255,255,.05);color:var(--txt);font:inherit;font-size:13px;cursor:pointer;text-decoration:none;display:inline-block}
+.btn:hover{border-color:var(--orange)}
+.btn.prim{background:var(--orange);border-color:var(--orange);color:#1a1d23;font-weight:700}
+.btn.danger{color:var(--rouge)}
+.note{font-size:12px;color:var(--doux)}
+.reglee{font-size:11px;color:var(--doux);display:flex;gap:8px;align-items:center}
+.reglee button{background:none;border:0;color:var(--doux);text-decoration:underline;cursor:pointer;font:inherit;padding:0}
+.occupe{opacity:.55;pointer-events:none}
+.bandeau{border-radius:10px;padding:14px 16px;margin:10px 0 16px;border:1px solid var(--bord);background:var(--carte)}
+.bandeau.alerte{border-color:rgba(255,138,61,.5)}
+.bandeau.erreur{border-color:rgba(255,107,107,.6)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#232a36;border:1px solid var(--bord);border-radius:10px;padding:10px 16px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw}
+#toast.on{opacity:1}
+#toast.err{border-color:var(--rouge);color:#ffd0d0}
+pre{white-space:pre-wrap;background:rgba(0,0,0,.3);padding:10px;border-radius:8px;font-size:12px}
+</style>
+</head>
+<body>
+<header><div class="barre">
+  <h1>Qui voit quelle marque<small>BPO — catalogue des fabricants</small></h1>
+  <div class="esp"></div>
+  <div class="qui" id="qui">…</div>
+  <a class="btn" href="app.html">Ouvrir l'app</a>
+</div></header>
+<main>
+  <div id="bandeau"></div>
+  <div id="corps" hidden>
+    <div class="bilan" id="bilan"></div>
+    <div class="outils">
+      <input id="cherche" type="search" placeholder="Chercher une marque…" autocomplete="off">
+      <button class="puce on" data-filtre="toutes">Toutes</button>
+      <button class="puce" data-filtre="pub">Visibles de tous</button>
+      <button class="puce" data-filtre="priv">Privées</button>
+      <button class="puce" data-filtre="lien">Avec lien</button>
+    </div>
+    <div class="grille" id="grille"></div>
+    <p class="note" style="margin-top:22px">Un changement vaut pour toute page ouverte <b>après</b> lui (un visiteur déjà sur le site le voit à son prochain chargement).
+    Un lien d'aperçu montre la marque à qui l'ouvre, sans compte, même privée ; « Nouveau lien » ou « Révoquer » rend l'ancien inopérant.
+    C'est de la discrétion, pas un coffre-fort : les fichiers des produits restent publics pour qui connaît leur adresse.</p>
+  </div>
+</main>
+<div id="toast"></div>
+<script type="module">
+import { createClient } from "./vendor/supabase-js-2.110.7.js";
+import { SUPABASE_URL, SUPABASE_ANON, OWNER_EMAILS } from "./bpo-config.js";
+
+const sb = window.__BANC_SB || createClient(SUPABASE_URL, SUPABASE_ANON);
+const TABLE = 'marques_reglages';
+const CLE_OK = /^[0-9a-f]{12}$/;
+const $ = id => document.getElementById(id);
+let MARQUES = [], REG = {}, PROPRIO = false, FILTRE = 'toutes';
+
+/* MÊME RÈGLE que bpoReglagesMarques() d'app.html (patch-marques-reglages.py) : une ligne de la table
+   prime sur le fichier ; une marque `locked` n'est jamais touchée. Bancs communs. */
+function etat(c){
+  const r = REG[c.id];
+  let prive = c.prive, apercu = c.apercu;
+  if (r && !c.locked) {
+    prive = r.publique === true ? undefined : (c.prive || 'compte');
+    apercu = (typeof r.apercu === 'string' && CLE_OK.test(r.apercu)) ? r.apercu : undefined;
+  }
+  return { publique: !prive, apercu: apercu || null, reglee: !!(r && !c.locked) };
+}
+const lienDe = (c, k) => location.origin + '/app.html?marque=' + c.id + '&cle=' + k;
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+function toast(msg, err) {
+  const t = $('toast'); t.textContent = msg; t.className = 'on' + (err ? ' err' : '');
+  clearTimeout(toast._t); toast._t = setTimeout(() => { t.className = ''; }, err ? 6000 : 2600);
+}
+function bandeau(html, cls) { $('bandeau').innerHTML = html ? '<div class="bandeau ' + (cls || '') + '">' + html + '</div>' : ''; }
+
+function chargeFabricants() {
+  return new Promise((ok, ko) => {
+    const s = document.createElement('script');
+    s.src = 'data/fabricants.js?t=' + Date.now();
+    s.onload = () => (typeof FABRICANTS_DB !== 'undefined' ? ok(FABRICANTS_DB) : ko(new Error('FABRICANTS_DB absent')));
+    s.onerror = () => ko(new Error('data/fabricants.js introuvable'));
+    document.head.appendChild(s);
+  });
+}
+
+function nouvelleCle() {
+  const prises = new Set(MARQUES.map(c => etat(c).apercu).filter(Boolean));
+  for (;;) {
+    const b = crypto.getRandomValues(new Uint8Array(6));
+    const k = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+    if (!prises.has(k)) return k;
+  }
+}
+
+async function ecrit(c, publique, apercu, quoi) {
+  const carte = document.querySelector('.carte[data-id="' + c.id + '"]');
+  if (carte) carte.classList.add('occupe');
+  const ligne = { id: c.id, publique: !!publique, apercu: apercu || null };
+  const { error } = await sb.from(TABLE).upsert(ligne, { onConflict: 'id' });
+  if (carte) carte.classList.remove('occupe');
+  if (error) { toast('Refusé : ' + (error.message || error.code || 'erreur') + ' — rien n’a changé.', true); return false; }
+  REG[c.id] = ligne; rendu(); toast(quoi); return true;
+}
+async function revientFichier(c) {
+  const { error } = await sb.from(TABLE).delete().eq('id', c.id);
+  if (error) { toast('Refusé : ' + (error.message || error.code || 'erreur'), true); return; }
+  delete REG[c.id]; rendu(); toast(c.label + ' : retour à l’état du fichier.');
+}
+async function copie(txt) {
+  try { await navigator.clipboard.writeText(txt); return true; }
+  catch (e) {
+    const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} t.remove(); return ok;
+  }
+}
+
+function carteHTML(c) {
+  const e = etat(c), n = (c.subs || []).length;
+  const badge = e.publique ? '<span class="etat pub">Visible de tous</span>'
+    : (e.apercu ? '<span class="etat lien">Privée · lien</span>' : '<span class="etat priv">Privée</span>');
+  const dis = PROPRIO ? '' : ' disabled';
+  let lien = '';
+  if (e.publique) {
+    lien = '<div class="note">Pas besoin de lien : tout le monde la voit.' + (e.apercu ? ' (Son lien reste prêt si tu la repasses en privée.)' : '') + '</div>';
+  } else if (e.apercu) {
+    const u = lienDe(c, e.apercu);
+    lien = '<div class="lien"><input class="url" readonly value="' + esc(u) + '">'
+      + '<div class="rang"><button class="btn prim" data-act="copier"' + dis + '>Copier le lien</button>'
+      + '<a class="btn" href="' + esc(u) + '" target="_blank" rel="noopener">Ouvrir</a>'
+      + '<button class="btn" data-act="nouveau"' + dis + '>Nouveau lien</button>'
+      + '<button class="btn danger" data-act="revoquer"' + dis + '>Révoquer</button></div></div>';
+  } else {
+    lien = '<div class="lien"><div class="rang"><button class="btn" data-act="creer"' + dis + '>Créer un lien d’aperçu</button></div>'
+      + '<div class="note">Pour la montrer à quelqu’un sans la rendre publique.</div></div>';
+  }
+  return '<div class="carte' + (e.publique ? ' publique' : '') + '" data-id="' + esc(c.id) + '">'
+    + '<div class="tete"><div><div class="nom">' + esc(c.label) + '</div><div class="nb">' + n + ' produit' + (n > 1 ? 's' : '') + '</div></div>' + badge + '</div>'
+    + '<div class="bascule"><button class="b-priv' + (e.publique ? '' : ' on') + '" data-act="priv"' + dis + '>Privée</button>'
+    + '<button class="b-pub' + (e.publique ? ' on' : '') + '" data-act="pub"' + dis + '>Visible de tous</button></div>'
+    + lien
+    + (e.reglee ? '<div class="reglee">Réglée ici' + (PROPRIO ? ' · <button data-act="fichier">revenir à l’état du fichier</button>' : '') + '</div>' : '')
+    + '</div>';
+}
+
+function rendu() {
+  const q = ($('cherche').value || '').trim().toLowerCase();
+  const E = MARQUES.map(c => [c, etat(c)]);
+  const nPub = E.filter(x => x[1].publique).length, nLien = E.filter(x => !x[1].publique && x[1].apercu).length;
+  $('bilan').innerHTML = '<span><b>' + nPub + '</b> visibles de tous</span><span><b>' + (E.length - nPub) + '</b> privées</span>'
+    + '<span><b>' + nLien + '</b> lien' + (nLien > 1 ? 's' : '') + ' d’aperçu actif' + (nLien > 1 ? 's' : '') + '</span>';
+  const vis = E.filter(([c, e]) => (!q || (c.label + ' ' + c.id).toLowerCase().includes(q))
+    && (FILTRE === 'toutes' || (FILTRE === 'pub' && e.publique) || (FILTRE === 'priv' && !e.publique) || (FILTRE === 'lien' && !e.publique && e.apercu)));
+  $('grille').innerHTML = vis.map(([c]) => carteHTML(c)).join('') || '<p class="note">Aucune marque ne correspond.</p>';
+}
+
+$('grille').addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const id = b.closest('.carte').dataset.id, c = MARQUES.find(m => m.id === id); if (!c) return;
+  const e = etat(c), act = b.dataset.act;
+  if (act === 'pub' && !e.publique) await ecrit(c, true, e.apercu, c.label + ' : visible de tous.');
+  else if (act === 'priv' && e.publique) await ecrit(c, false, e.apercu, c.label + ' : privée.');
+  else if (act === 'creer' || act === 'nouveau') {
+    const k = nouvelleCle();
+    if (await ecrit(c, e.publique, k, c.label + ' : ' + (act === 'creer' ? 'lien créé' : 'nouveau lien (l’ancien ne marche plus)') + ' — copié.')) copie(lienDe(c, k));
+  }
+  else if (act === 'revoquer') { if (confirm('Révoquer le lien de ' + c.label + ' ? Ceux qui l’ont ne verront plus la marque.')) await ecrit(c, e.publique, null, c.label + ' : lien révoqué.'); }
+  else if (act === 'copier') { toast((await copie(lienDe(c, e.apercu))) ? 'Lien copié.' : 'Copie impossible : sélectionne le lien à la main.', false); }
+  else if (act === 'fichier') { if (confirm('Rendre ' + c.label + ' à l’état écrit dans fabricants.js ?')) await revientFichier(c); }
+});
+$('cherche').addEventListener('input', rendu);
+document.querySelectorAll('.puce').forEach(p => p.addEventListener('click', () => {
+  document.querySelectorAll('.puce').forEach(x => x.classList.toggle('on', x === p)); FILTRE = p.dataset.filtre; rendu();
+}));
+
+(async () => {
+  try {
+    const db = await chargeFabricants();
+    MARQUES = db.filter(c => !c.locked);
+    const { data: { session } } = await sb.auth.getSession();
+    const u = session && session.user, mail = ((u && u.email) || '').trim().toLowerCase();
+    PROPRIO = !!(u && !u.is_anonymous && (OWNER_EMAILS || []).some(m => String(m).trim().toLowerCase() === mail));
+    $('qui').innerHTML = PROPRIO ? 'Connecté : <b>' + esc(mail) + '</b>' : (mail ? esc(mail) : 'Non connecté');
+    const { data, error } = await sb.from(TABLE).select('id,publique,apercu');
+    if (error) {
+      const absente = /PGRST205|42P01|does not exist|schema cache|Could not find/i.test((error.code || '') + ' ' + (error.message || ''));
+      bandeau(absente
+        ? '<b>La table des réglages n’existe pas encore.</b> Joue une fois le script <code>CODE/marques-reglages/001-marques-reglages.sql</code> dans Supabase → SQL Editor, puis recharge cette page. En attendant, l’app suit data/fabricants.js.'
+        : '<b>Lecture des réglages impossible</b> : ' + esc(error.message || error.code || 'erreur') + '. L’app suit data/fabricants.js.', 'alerte');
+      if (absente) { PROPRIO = false; }
+    }
+    (data || []).forEach(r => { if (r && typeof r.id === 'string') REG[r.id] = r; });
+    if (!PROPRIO && !error) bandeau('Lecture seule : cette page sert au <b>compte propriétaire</b>. <a href="compte.html">Se connecter</a>, puis revenir ici.', 'alerte');
+    $('corps').hidden = false; rendu();
+    window.__MARQUES_PRETE = true;
+  } catch (e) {
+    bandeau('<b>Erreur</b> : ' + esc(e.message || e), 'erreur'); window.__MARQUES_PRETE = true;
+  }
+})();
+</script>
+</body>
+</html>
