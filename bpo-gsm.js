@@ -29,6 +29,9 @@
        opts.guid         MainGUID de l'element de bibliotheque ; defaut : un GUID
                          NEUF a chaque paquet, pour qu'ArchiCAD voie des elements
                          distincts et non des versions d'un meme element (30/10)
+       opts.credits      [lignes] : notice des donnees de tiers (credits, 16/12/2026),
+                         ajoutee a la fin de LISEZMOI.txt ; absente ou vide : paquet
+                         inchange (moulinette.html ne la passe pas)
 
    Le dialecte GDL est celui de l'importateur SKP d'ArchiCAD (specimen
    72_HWX_INSERT), valide dans AC28 le 28/07. On n'y touche pas sans un temoin.
@@ -342,6 +345,17 @@ function gsmZip(ex, opts){
     +'echo \"OK : '+gsmNom+'.gsm cree a cote de ce script.\"\n'
     +'echo \"Ajoutez CE DOSSIER comme bibliotheque liee dans Archicad.\"\n';
   var lisez='Paquet ArchiCAD \u2014 '+name+'\r\n\r\n1) Windows : double-cliquez CONVERTIR EN GSM.bat\r\n   macOS   : dans le Terminal, chmod +x \\\"CONVERTIR EN GSM.command\\\" puis lancez-le\r\n   (Archicad 26 a 29 doit etre installe : la conversion est faite par LUI).\r\n2) Ajoutez le dossier dezippe comme bibliotheque liee dans ArchiCAD\r\n   (le .gsm et le dossier textures\\ doivent rester ensemble).\r\n3) L\u2019objet est etirable via ses parametres A / B / Hauteur.\r\n\r\nGenere par BPO Moulinette (QEM).\r\n';
+  /* CREDITS DES DONNEES DE TIERS (16/12/2026) : la notice fournie par l'app finit le LISEZMOI ;
+     rien d'autre ne change dans le paquet. */
+  if(opts.credits && opts.credits.length){
+    try{
+      var crL=[];
+      for(var ci=0; ci<opts.credits.length; ci++){
+        String(opts.credits[ci]==null?'':opts.credits[ci]).split(/\r\n|\r|\n/).forEach(function(x){ crL.push(x); });
+      }
+      lisez+='\r\n'+crL.join('\r\n')+'\r\n';
+    }catch(eCr){}
+  }
   var enc=new TextEncoder();
   var entries=[
     {name:H+'libpartdata.xml',data:_bom(libpartdata)},

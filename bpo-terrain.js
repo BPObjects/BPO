@@ -109,6 +109,7 @@
     MINSTEP = Math.max(0.5, Math.ceil(Math.max(xmax - xmin, ymax - ymin) / 940 * 10) / 10);   /* 940² < 900 000 mailles */
     SITE_LOCAL = { x: -(xmin + xmax) / 2, y: -(ymin + ymax) / 2,   /* l'adresse est en (0,0) des points ; le maillage est centré sur la grille */
       lat: (geo && geo.lat != null) ? +geo.lat : null, lon: (geo && geo.lon != null) ? +geo.lon : null };
+    try { SITE_LOCAL.sources = srcNettoie(geo && geo.sources); } catch (e) {}   /* CRÉDITS DES DONNÉES (16/12/2026) : provenance envoyée par app.html (siteDemToTerrain) ; setDXF l'oublie avec SITE_LOCAL */
     PTERR.smooth = 0; PTERR.drapeLayers = null;
     return RAW.length;
   }
@@ -804,6 +805,71 @@
   /* ADRESSE du relief (30/11/2026) : {lat, lon}, ou null pour un DXF, une forme créée ou un relief chargé avant ce lot — les
      bâtiments OSM d'app.html (ctxTerrainRep) ne se posent que sur le relief de leur adresse */
   function geo() { return (PTERR.src !== 'shape' && SITE_LOCAL && SITE_LOCAL.lat != null && SITE_LOCAL.lon != null) ? { lat: SITE_LOCAL.lat, lon: SITE_LOCAL.lon } : null; }
+  /* ============================================================================
+     CRÉDITS DES DONNÉES (16/12/2026) — provenance du terrain, en ids du registre des crédits d'app.html :
+     'esri' | 'osm-tuiles' (photo ou plan drapé), 'ign-alti' | 'terrarium' (relief), 'osm' (bâtiments, routes).
+     setGrid reçoit d'app.html geo.sources = {carte, relief, le} et le garde dans SITE_LOCAL.sources ;
+     sources() dit ce que montre le terrain VIVANT (mode Terrain) ; freeze() écrit ce qu'il cuit dans
+     meta.tparams.sources et meta.tparams.sourcesLe ('AAAA-MM-JJ') : tparams passe la liste blanche d'addImport
+     (bpo-import.js), « Appliquer » (frozenParams, rebakeFrozen), le compte et le partage.
+     ============================================================================ */
+  function srcJour() { try { var d = new Date(), m = d.getMonth() + 1, j = d.getDate(); return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (j < 10 ? '0' : '') + j; } catch (e) { return ''; } }
+  function srcNettoie(s) {
+    if (!s || typeof s !== 'object') return null;
+    function id(v) { return (typeof v === 'string' && /^[a-z0-9-]{1,40}$/.test(v)) ? v : null; }
+    return { carte: id(s.carte), relief: id(s.relief), le: (typeof s.le === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.le)) ? s.le : '' };
+  }
+  /* bâtiments ou routes OSM posés par app.html sur le relief affiché (build : addContext, ctxRoutesFC ; mêmes tests) */
+  function osmVif() {
+    var g = geo(), C = glob.CTX, R = glob.CTXR, meme = glob.ctxMemeSite;
+    if (!(g && meshGrid() && typeof meme === 'function')) return false;
+    if (C && C.on && C.buildings && C.buildings.length && meme(C, g) && C._nT !== 0) return true;
+    return !!(R && R.on && R.voies && R.voies.length && meme(R, g) && R.nP !== 0);
+  }
+  /* ids du terrain VIVANT affiché : [] hors du mode Terrain, sans maillage, ou sans provenance transmise. Léger. */
+  function sources() {
+    var ids = [];
+    try {
+      if (glob.MODE !== 'terrain') return [];
+      var shape = (PTERR.src === 'shape'), s = SITE_LOCAL && SITE_LOCAL.sources;
+      if ((!shape && !hasData()) || !MESH || MESH.tooBig) return [];
+      if (s && s.carte && mapOn()) ids.push(s.carte);
+      if (s && s.relief && REG && !shape) ids.push(s.relief);
+    } catch (e) { return []; }
+    try { if (osmVif()) ids.push('osm'); } catch (e) {}
+    return ids;
+  }
+  /* au figeage, ce qui est RÉELLEMENT cuit : la carte si elle est drapée (même sur une forme créée, si elle y est restée),
+     le relief si la grille vient d'une adresse, osm si des bâtiments ou des routes entrent dans l'objet. [] pour un DXF
+     ou une forme créée ; null (clé non écrite : le lecteur déduit, comme pour un terrain ancien) quand la provenance
+     d'une carte cuite ou d'un relief n'a pas été transmise. */
+  function srcFige(mapped, bats, rts) {
+    var s = SITE_LOCAL && SITE_LOCAL.sources, ids = [];
+    if (mapped) { if (!(s && s.carte)) return null; ids.push(s.carte); }
+    if (REG && PTERR.src !== 'shape') { if (!(s && s.relief)) return null; ids.push(s.relief); }
+    if (bats || rts) ids.push('osm');
+    return { ids: ids, le: (s && s.le) ? s.le : srcJour() };
+  }
+  /* (21/12/2026) « Appliquer » sur un terrain figé (rebakeFrozen) : les sources refaites sur ce qui est RECUIT, d'après la liste du
+     figeage : la photo ou le plan drapé seulement si la carte l'est encore, osm seulement si des bâtiments ou des routes le sont ; le
+     relief reste. Liste changée : celle du figeage est gardée dans tparams.sourcesFige, et revient quand tout est remis. Sans liste
+     (terrain d'avant les sources) : rien. */
+  function srcNonVide(x) { if (!x) return false; if (Array.isArray(x) || typeof x === 'string') return x.length > 0; if (typeof x === 'object') { for (var k in x) if (Object.prototype.hasOwnProperty.call(x, k)) return true; } return false; }
+  function srcRebake(tp, mapped, osm) {
+    if (!tp || typeof tp !== 'object') return;
+    var o = Array.isArray(tp.sourcesFige) ? tp.sourcesFige : (Array.isArray(tp.sources) ? tp.sources : null), ids = [], i, id, meme;
+    if (!o) return;
+    for (i = 0; i < o.length; i++) {
+      id = o[i];
+      if (id === 'esri' || id === 'osm-tuiles' || id === 'ign-ortho' || id === 'nyc' || id === 'naip') { if (mapped) ids.push(id); }
+      else if (id === 'osm') { if (osm) ids.push(id); }
+      else ids.push(id);
+    }
+    meme = (ids.length === o.length);
+    for (i = 0; meme && i < o.length; i++) if (ids[i] !== o[i]) meme = false;
+    if (meme) { tp.sources = o.slice(0); try { delete tp.sourcesFige; } catch (e) {} }
+    else { tp.sourcesFige = o.slice(0); tp.sources = ids; }
+  }
   /* paramètres d'affichage qui voyagent avec l'objet figé */
   function packParams(vol, g) {
     /* les altitudes visées des plateformes passent dans le repère de l'OBJET (base, exagération), comme la grille figée */
@@ -839,6 +905,7 @@
     _extra.tparams = packParams(MESH.vol, MESH.grid);           /* couleur, courbes, maille, socle, plateformes, volumes : le panneau de scène les relit */
     if (_bats) { _extra.tparams.bats = _bats; _extra.tparams.batShow = 1; }   /* gardés dans l'objet : « Appliquer » les refabrique sur le relief modifié */
     if (_rts) { _extra.tparams.routes = _rts; _extra.tparams.routeShow = 1; }   /* de même les routes : « Appliquer » les redrape */
+    try { var _srcF = srcFige(_mappedF, _bats, _rts); if (_srcF) { _extra.tparams.sources = _srcF.ids; _extra.tparams.sourcesLe = _srcF.le; } } catch (e) {}   /* CRÉDITS DES DONNÉES (16/12/2026) : ce qui est réellement cuit ; [] = rien à créditer (DXF, forme créée) */
     if (_mappedF) {   /* UV inversées en V : WGL.makeTex charge les data-URL avec UNPACK_FLIP_Y, contrairement aux pixels bruts du mode Terrain ;
                          clé « b » distincte de la texture vivante (deux conventions, deux entrées TEX_IMAGES) */
       _extra.uv = _parts.uv; _extra.tex = {}; _extra.tex[MAP.key + 'b'] = MAP.dataURL;
@@ -1006,6 +1073,7 @@
     P.vol = vol;
     var snap = JSON.stringify(P);   /* instantané : les éditions faites PENDANT la refabrication survivent — le tampon n'est libéré que s'il n'a pas bougé */
     var extra = { tgrid: gridPack(g, g.GZ), tparams: JSON.parse(snap) };
+    try { srcRebake(extra.tparams, !!map, (P.batShow !== 0 && srcNonVide(P.bats)) || (P.routeShow !== 0 && srcNonVide(P.routes))); } catch (e) {}   /* CRÉDITS DES DONNÉES (21/12/2026) : la carte et le décor OSM réellement recuits (mêmes tests que bakeParts ci-dessus) */
     if (P.plats.length) extra.tgridNat = gridPack(g, g.GZN);
     if (parts.uv) extra.uv = parts.uv;
     return glob.BPO_import.rebake(pid, parts.pos, parts.idx, parts.groups, extra).then(function () { if (FZ[pid] === P && JSON.stringify(P) === snap) FZ[pid] = null; return vol; });
@@ -1375,4 +1443,5 @@
   }
 
   glob.BPO_terrain = { PTERR: PTERR, setDXF: setDXF, setGrid: setGrid, geo: geo, meshGrid: meshGrid, frozenBuf: frozenBuf, frozenApply: frozenApply, frozenBusy: function (pid) { return !!BUSY[pid]; }, buildFrozenUI: buildFrozenUI, rebakeFrozen: rebakeFrozen, platApply: platApply, platGeo: platGeo, routeGeo: routeGeo, surfY: surfY, recoverFrozen: recoverFrozen, projectNear: projectNear, buildFC: buildFC, buildUI: buildUI, hasData: hasData, ctrlHandles: ctrlHandles, setCtrlCm: setCtrlCm, footHandles: footHandles, setFoot: setFoot, insertFoot: insertFoot, removeFoot: removeFoot, platRayGrid: platRayGrid, platDraft: platDraft, platNewPlat: platNewPlat, platPickGrid: platPickGrid, gridZAt: gridZAt, gridSnap: gridSnap, _parse: parseDXFall };
+  try { glob.BPO_terrain.sources = sources; } catch (e) {}   /* CRÉDITS DES DONNÉES (16/12/2026) : ids du terrain vivant affiché, [] sinon */
 })();

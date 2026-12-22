@@ -42,8 +42,21 @@
     return jget(WFS + '?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=' + encodeURIComponent(tn) + '&SRSNAME=EPSG:4326&OUTPUTFORMAT=application/json&COUNT=500&BBOX=' + encodeURIComponent(bbox)).then(function (j) { return (j && j.features) || []; });
   }
 
+  /* CRÉDITS DES DONNÉES (16/12/2026) : la provenance d'un fond voyage dans meta.tparams = {sources: [ids du registre des
+     crédits d'app.html], sourcesLe: 'AAAA-MM-JJ'}, seule clé libre de la liste blanche d'addImport (bpo-import.js) ; les
+     lecteurs des terrains figés exigent d'abord meta.tgrid, qu'un fond n'a pas. Vecteur officiel (WFS IGN, Parcellaire
+     Express) : ['ign-cadastre']. Extrait PDF de cadastre.gouv.fr (plan de la DGFiP, sous les conditions du site et non
+     sous la Licence Ouverte) : ['dgfip-cadastre'] (21/12/2026). Un fond d'avant, sans provenance, n'est crédité que par une
+     mention neutre qui nomme les deux producteurs. */
+  function cadSrcExtra(ids) {
+    try {
+      if (!(ids && ids.length)) return undefined;
+      var d = new Date(), m = d.getMonth() + 1, j = d.getDate();
+      return { tparams: { sources: ids.slice(0), sourcesLe: d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (j < 10 ? '0' : '') + j } };
+    } catch (e) { return undefined; }
+  }
   /* ---------- bake d'un fond de plan (rings locaux en m ; y = northing) ---------- */
-  function bakeFond(name, ringsParc, ringsBati, note) {
+  function bakeFond(name, ringsParc, ringsBati, note, srcIds) {
     if (!(glob.BPO_import && glob.BPO_import.bake)) { glob.alert('Module d\'import indisponible.'); return Promise.reject(); }
     var pos = [], idx = [], groups = [];
     function ribbons(rings, w, y) {
@@ -61,7 +74,7 @@
     var cP = ribbons(ringsParc, 0.12, 0.02); groups.push({ start: 0, count: cP, col: [70, 74, 82], tex: null, name: 'Parcelles' });
     if (ringsBati && ringsBati.length) { var s2 = idx.length, cB = ribbons(ringsBati, 0.16, 0.05); groups.push({ start: s2, count: cB, col: [188, 150, 96], tex: null, name: 'Bâti' }); }
     if (!pos.length) return Promise.reject(new Error('Rien à vectoriser (grille/seuils ?).'));
-    return glob.BPO_import.bake(name, Float32Array.from(pos), Uint32Array.from(idx), groups).then(function () {
+    return glob.BPO_import.bake(name, Float32Array.from(pos), Uint32Array.from(idx), groups, cadSrcExtra(srcIds)).then(function () {
       glob.alert('Fond de plan « ' + name + ' » importé — Ma bibliothèque › Objets importés.' + (note ? ('\n' + note) : ''));
     });
   }
@@ -84,7 +97,7 @@
       return Promise.all(jobs).then(function (rr) {
         var parc = rr[0] || [], bati = rr[1] || [];
         if (!parc.length) throw new Error('Aucune parcelle à cette position.');
-        return bakeFond(o.name || 'Cadastre', ringsFrom(parc), ringsFrom(bati), 'RGF93CC zone ' + zone + ' · origine ' + Math.round(ORX) + ' / ' + Math.round(ORY) + ' m').then(function () { return { parc: parc.length, bati: bati.length }; });
+        return bakeFond(o.name || 'Cadastre', ringsFrom(parc), ringsFrom(bati), 'RGF93CC zone ' + zone + ' · origine ' + Math.round(ORX) + ' / ' + Math.round(ORY) + ' m', ['ign-cadastre']).then(function () { return { parc: parc.length, bati: bati.length }; });
       });
     });
   }
@@ -183,7 +196,7 @@
       if (o.bati) march(mk.yel, im.W, im.H, 3, bx).forEach(function (s) { ringsBati.push({ pts: [loc(s[0], s[1]), loc(s[2], s[3])] }); });
       if (o.trace) { var clean = cleanInk(mk.ink, mk.yel, im.W, im.H, gr); march(clean, im.W, im.H, 2, bx).forEach(function (s) { ringsParc.push({ pts: [loc(s[0], s[1]), loc(s[2], s[3])] }); }); }
       var site = ((gr.xR - gr.xL) * mPerPx).toFixed(1) + ' × ' + ((gr.yB - gr.yT) * mPerPx).toFixed(1) + ' m';
-      return bakeFond(o.name || 'Cadastre PDF', ringsParc, ringsBati, 'Échelle ' + mPerPx.toFixed(4) + ' m/px · emprise ' + site + ' · grille ' + gr.spacing + ' px = ' + (o.interval || 20) + ' m').then(function () { return { site: site }; });
+      return bakeFond(o.name || 'Cadastre PDF', ringsParc, ringsBati, 'Échelle ' + mPerPx.toFixed(4) + ' m/px · emprise ' + site + ' · grille ' + gr.spacing + ' px = ' + (o.interval || 20) + ' m', ['dgfip-cadastre']).then(function () { return { site: site }; });
     });
   }
 

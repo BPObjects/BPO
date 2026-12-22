@@ -237,6 +237,7 @@
   }
   function extractScene() {
     var faces = gatherFaces();
+    if (CRED_PRISE) { CRED_FACES = faces; CRED_PRISE = false; }   /* CRÉDITS DES DONNÉES (21/12/2026) : au lancement seulement (IM2) */
     var tris = [], mats = [], matMap = {};
     var vegLayers = {}, vegList = [], tuileS = 0;   /* tuile -> couche du tableau de textures */
     /* VEINAGE DES MURS AU RENDU (06/09, demande AL). Une face qui porte `tex`
@@ -494,6 +495,99 @@
   var renderer = null, overlay = null, panel = null, host = null;
 
   function tr(s) { try { return (typeof I18N !== 'undefined' && typeof LANG !== 'undefined' && I18N[LANG] && I18N[LANG][s]) || s; } catch (e) { return s; } }
+  /* ---- CRÉDITS DES DONNÉES DE TIERS (16/12/2026 ; corrigé le 21/12/2026) ----
+     L'image exportée (« Exporter PNG ») cite les données de tiers que montre la vue rendue : photo aérienne, fond de carte,
+     relief, bâtiments OSM, terrains importés. La mention est calculée au lancement du rendu sur les faces que le rendu reçoit
+     (gatherFaces, notées par extractScene : CRED_PRISE, CRED_FACES), par bpoSourcesExport et dans la forme des supports
+     imprimés (bpoSourcesImprime : adresse de la licence, date des données IGN), fonctions d'app.html appelées sous garde
+     (CRED_TXT) ; puis dessinée en bas à droite de l'image même de l'export d'avant (renderer.toPNG(), décodée), à la taille du
+     rendu : 11 px pour 1 000 px de large, blanc à 85 % cerné d'un fin contour sombre, sur une ombre noire. Rien à citer,
+     fonctions absentes ou moindre échec : le téléchargement d'avant, à l'identique. */
+  var CRED_TXT = '', CRED_PRISE = false, CRED_FACES = null;
+  function credTexte(faces) {
+    try {
+      var w = window, r = null, t = '';
+      if (faces && typeof w.bpoSourcesExport === 'function') r = w.bpoSourcesExport(faces);
+      else if (typeof w.bpoSourcesVue === 'function') r = w.bpoSourcesVue();   /* faces non notées : ce que montre la vue */
+      if (!r || typeof r !== 'object') return '';
+      if (typeof w.bpoSourcesVide === 'function' && w.bpoSourcesVide(r)) return '';
+      if (typeof w.bpoSourcesImprime === 'function') t = w.bpoSourcesImprime(r);
+      else if (typeof w.bpoSourcesCourt === 'function') t = w.bpoSourcesCourt(r);
+      return (typeof t === 'string') ? t.trim() : '';
+    } catch (e) { return ''; }
+  }
+  /* découpe txt en lignes d'au plus maxW px : aux « · » d'abord, puis aux espaces */
+  function credCoupe(g, txt, maxW) {
+    var parts = String(txt).split(' · '), out = [], fin = [], cur = '', i, k, e2, mots, l;
+    for (i = 0; i < parts.length; i++) {
+      e2 = cur ? (cur + ' · ' + parts[i]) : parts[i];
+      if (!cur || g.measureText(e2).width <= maxW) cur = e2; else { out.push(cur); cur = parts[i]; }
+    }
+    if (cur) out.push(cur);
+    for (i = 0; i < out.length; i++) {
+      if (g.measureText(out[i]).width <= maxW) { fin.push(out[i]); continue; }
+      mots = out[i].split(' '); l = '';
+      for (k = 0; k < mots.length; k++) {
+        e2 = l ? (l + ' ' + mots[k]) : mots[k];
+        if (!l || g.measureText(e2).width <= maxW) l = e2; else { fin.push(l); l = mots[k]; }
+      }
+      if (l) fin.push(l);
+    }
+    return fin;
+  }
+  /* dessine la mention txt en bas à droite du contexte 2D g (image de w × h px) ; true si elle est dessinée */
+  function credDessine(g, w, h, txt) {
+    txt = String(txt || '').trim();
+    if (!g || !txt || !(w > 0) || !(h > 0)) return false;
+    var fs = Math.max(8, Math.round(w * 0.011)), fsMin = Math.max(7, Math.round(fs * 0.75));
+    var marge = Math.max(4, Math.round(fs * 0.8)), maxW = Math.max(10, w - 2 * marge);
+    var police = function (n) { return n + 'px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; };
+    var lignes, lh, x, y, i, lw, f2;
+    g.save();
+    try {
+      g.font = police(fs);
+      lw = g.measureText(txt).width;
+      /* trop longue : un peu plus petite (jusqu'aux trois quarts), puis sur plusieurs lignes, six au plus */
+      if (lw > maxW) { f2 = Math.max(fsMin, Math.floor(fs * maxW / lw)); if (f2 < fs) { fs = f2; g.font = police(fs); } }
+      lignes = credCoupe(g, txt, maxW);
+      if (lignes.length > 6) lignes = lignes.slice(0, 6);
+      lh = Math.round(fs * 1.25); x = w - marge; y = h - marge - (lignes.length - 1) * lh;
+      try { g.direction = 'ltr'; } catch (e1) {}
+      g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+      g.lineJoin = 'round'; g.lineWidth = Math.max(1, fs / 6); g.strokeStyle = 'rgba(0,0,0,0.55)';
+      g.shadowColor = 'rgba(0,0,0,0.9)'; g.shadowBlur = Math.max(2, Math.round(fs * 0.35));
+      g.shadowOffsetX = 0; g.shadowOffsetY = Math.max(1, Math.round(fs * 0.08));
+      g.fillStyle = 'rgba(255,255,255,0.85)';
+      for (i = 0; i < lignes.length; i++) { g.strokeText(lignes[i], x, y + i * lh); g.fillText(lignes[i], x, y + i * lh); }
+    } finally { g.restore(); }
+    return true;
+  }
+  /* l'image du rendu avec la mention : fini(data-URL PNG), ou fini(null) s'il n'y a rien à citer ou au moindre échec ; une seule
+     réponse. (21/12/2026, essai sur le vrai moteur WebGPU) la copie part de renderer.toPNG(), l'export d'avant, décodée dans une
+     image : un drawImage direct du canevas WebGPU, hors de l'image en cours (clic), le lit transparent (Chromium) */
+  function credPNG(fini) {
+    var fait = false;
+    function rend(u) { if (fait) return; fait = true; try { fini(u); } catch (e) {} }
+    try {
+      if (!CRED_TXT || !renderer || typeof renderer.toPNG !== 'function') return rend(null);
+      var src = renderer.toPNG();
+      if (typeof src !== 'string' || src.indexOf('data:image/') !== 0) return rend(null);
+      var im = new Image();
+      im.onload = function () {
+        try {
+          var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+          if (!(w > 0 && h > 0)) return rend(null);
+          var c = document.createElement('canvas'); c.width = w; c.height = h;
+          var g = c.getContext('2d'); if (!g) return rend(null);
+          g.drawImage(im, 0, 0);
+          if (!credDessine(g, w, h, CRED_TXT)) return rend(null);
+          rend(c.toDataURL('image/png'));
+        } catch (e) { rend(null); }
+      };
+      im.onerror = function () { rend(null); };
+      im.src = src;
+    } catch (e) { rend(null); }
+  }
 
   /* S'assurer que les maillages fabricants / objets importes sont decodes (FAB_CACHE)
      AVANT l'extraction : la scene WebGL les rend via un autre cache, donc sans ca
@@ -652,8 +746,12 @@
       function _tick(nom) { var t = performance.now(); _TL.push(nom + ' ' + Math.round(t - _T0) + 'ms'); _T0 = t; }
       try { await ensureMeshesDecoded(); } catch (e) {}
       _tick('decodage');
+      CRED_PRISE = true; CRED_FACES = null;   /* crédits des données : extractScene note les faces qu'elle rend (IM4) */
       var sc = extractScene();
       _tick('extraction+herbe');
+      CRED_PRISE = false;
+      try { CRED_TXT = credTexte(CRED_FACES); } catch (eCred) { CRED_TXT = ''; }   /* crédits des données : ce que montre la vue rendue */
+      CRED_FACES = null;
       if (!sc.triangles.length) { alert('Aucune géométrie à rendre.'); close(); return; }
       renderer.setScene({ triangles: sc.triangles, materials: sc.materials });
       _tick('setScene/BVH');
@@ -915,6 +1013,19 @@
     menu.appendChild(sAmb);
     renderer.onProgress(function (n) { lbl.textContent = n + ' ' + tr('échantillons'); });
     bPng.onclick = function () { var a = document.createElement('a'); a.download = 'BPO-rendu.png'; a.href = renderer.toPNG(); a.click(); };
+    /* CRÉDITS DES DONNÉES (16/12/2026 ; 21/12/2026) : l'image téléchargée porte la mention notée au lancement (credPNG, qui
+       répond une fois l'image décodée) ; sans mention, ou si la copie échoue, le téléchargement d'avant, à l'identique (dl0) */
+    (function () {
+      var dl0 = bPng.onclick;
+      bPng.onclick = function () {
+        var moi = this, args = arguments;
+        if (!CRED_TXT) return dl0.apply(moi, args);
+        credPNG(function (u) {
+          if (!u) { dl0.apply(moi, args); return; }
+          var a = document.createElement('a'); a.download = 'BPO-rendu.png'; a.href = u; a.click();
+        });
+      };
+    })();
     bClose.onclick = close;
     /* ---- POINT DE VUE ajustable depuis le rendu (26/08, demande AL) ----
        Memes gestes que le viewer : glisser = orbite, clic droit / Maj = pan,
