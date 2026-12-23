@@ -23,7 +23,7 @@
    ========================================================================== */
 (function (glob) {
   'use strict';
-  var VERSION = '20261223a';              /* à changer à CHAQUE réécriture d'un data/i18n-plus/*.js */
+  var VERSION = '20261223b';              /* à changer à CHAQUE réécriture d'un data/i18n-plus/*.js */
   var DICO = {}, ETAT = {}, ESSAIS = {}, CACHE = {}, MOTIFS = {}, FUSION = {}, NCACHE = 0;
   var POINT = { en: 1, zh: 1, ja: 1, hi: 1, ar: 1 };          /* séparateur décimal : point ; virgule ailleurs */
   var NOMBRE = /\d{1,3}(?:[   ]\d{3})+(?!\d)(?:,\d+)?|\d+(?:[.,]\d+)?/g;
