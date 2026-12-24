@@ -26,22 +26,28 @@ function poignee(x, y) { const r = $('gizov').getBoundingClientRect(), mx = x-r.
   try { if (!best && PLAT_GIZ && PLAT_GIZ.ctx === 'scene' && platGizHitAt({ x: mx, y: my })) best = [x, y]; } catch (e) {} return best; }
 const deux = t => ({ x: (t[0].clientX+t[1].clientX)/2, y: (t[0].clientY+t[1].clientY)/2, d: Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY) || 1 });
 const enGL = c => { try { return (c === $('gizov') && MODE === 'scene' || c === $('glcv')) && (WGL.gActive || WGL.txActive); } catch (e) { return false; } };
+/* bilan « Surfaces de plancher » : dessiné dans #cv, où BPO annule les clics au doigt. Un appui bref sur son titre le replie. */
+let ap = null; const CLE_SDP = 'bpo_bilan_ouvert';
+function appuiBilan(x, y) { try { const r = $('cv').getBoundingClientRect(), mx = x-r.left, my = y-r.top; for (const h of SDP_HITS) if (mx >= h.x-12 && mx <= h.x+h.w+12 && my >= h.y-10 && my <= h.y+h.h+14) { SDP_OPEN = !SDP_OPEN; DIRTY = true; try { localStorage.setItem(CLE_SDP, SDP_OPEN ? '1' : '0'); } catch (e) {} return true; } } catch (e) {} return false; }
 function touche(e) {
+  ap = e.target === $('cv') && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null;
   if (!enGL(e.target)) return; const T = e.touches, sc = e.target === $('gizov');
-  if (T.length === 2) { if (G && G.m === 'poignee') souris('mouseup', G.x, G.y, window); G = Object.assign({ m: 'deux' }, deux(T)); e.preventDefault(); return; }
+  if (T.length === 2) { if (G && G.m === 'poignee') souris('mouseup', G.x, G.y, window); G = Object.assign({ m: 'deux', natif: !sc }, deux(T)); /* #glcv gère déjà son pincement */ e.preventDefault(); return; }
   if (T.length !== 1 || !sc) return; e.preventDefault(); const x = T[0].clientX, y = T[0].clientY, p = poignee(x, y);
   if (p) { G = { m: 'poignee', dx: p[0]-x, dy: p[1]-y, x: p[0], y: p[1] }; souris('mousedown', p[0], p[1], $('gizov')); return; }
   G = { m: 'orbite', x0: x, y0: y, x, y, t: e.timeStamp, bouge: false };
 }
 function glisse(e) {
+  if (ap && Math.hypot(e.touches[0].clientX-ap[0], e.touches[0].clientY-ap[1]) > 8) ap = null;
   if (!G) return; const T = e.touches; e.preventDefault();
-  if (G.m === 'deux' && T.length >= 2) { const n = deux(T), c = WGL.cam, h = ($('vp').clientHeight || 600); c.r = Math.max(.05, Math.min(4000, c.r*G.d/n.d)); WGL.pan(n.x-G.x, n.y-G.y, h); G.x = n.x; G.y = n.y; G.d = n.d; redessine(); return; }
+  if (G.m === 'deux' && T.length >= 2) { if (G.natif) return; const n = deux(T), c = WGL.cam, h = ($('vp').clientHeight || 600); c.r = Math.max(.05, Math.min(4000, c.r*G.d/n.d)); WGL.pan(n.x-G.x, n.y-G.y, h); G.x = n.x; G.y = n.y; G.d = n.d; redessine(); return; }
   if (T.length !== 1) return; const x = T[0].clientX, y = T[0].clientY;
   if (G.m === 'poignee') { G.x = x+G.dx; G.y = y+G.dy; souris('mousemove', G.x, G.y, window); return; }
   if (G.m !== 'orbite') return; if (!G.bouge && Math.hypot(x-G.x0, y-G.y0) < 7) return; if (!G.bouge) { G.bouge = true; G.x = x; G.y = y; return; }
   const c = WGL.cam; c.th -= (x-G.x)*.0075; c.ph = Math.max(.15, Math.min(2.9, c.ph-(y-G.y)*.0065)); G.x = x; G.y = y; redessine();
 }
 function leve(e) {
+  if (ap && e.type === 'touchend' && !e.touches.length) appuiBilan(ap[0], ap[1]); ap = null;
   if (!G) return;
   if (G.m === 'poignee') souris('mouseup', G.x, G.y, window);
   else if (G.m === 'orbite' && !G.bouge && e.type === 'touchend' && e.timeStamp-G.t > 550) $('gizov').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, view: window, clientX: G.x0, clientY: G.y0, button: 2 }));
@@ -127,7 +133,7 @@ function construit() { if (pret) return; pret = true; const st = document.create
 function menuPlus() { const q = $('telPlus'), L = [['Rendu photo', () => { ferme(); window.BPO_photoRender ? BPO_photoRender() : $('bpo-pt-btn').click(); }, 1], ['Demander à BPO', () => { ferme(); R.classList.add('dem'); const i = document.querySelector('#bpoPromptBar input'); i && i.focus(); }], ['Mise en page', () => ouvre('mep')], ['Quatre vues', () => { ferme(); $('layoutBtn').click(); }], ['Thème clair ou sombre', () => $('themeBtn').click()], ['Préférences', () => { ferme(); $('prefsBtn').click(); }], ['Tutoriels', () => { ferme(); $('tutoBtn').click(); }], ['Moulinette 3D', () => $('moulLink').click()], ['Mon compte', () => $('acctLink').click()], ['À propos', () => { ferme(); $('aboutBtn').click(); }]];
   const s = $('langsel'); if (s && !langAv) langAv = [s.parentNode, s.nextSibling]; s && s.remove(); q.innerHTML = ''; for (const [t, f, fort] of L) { const b = document.createElement('button'); b.type = 'button'; b.textContent = tr(t); if (fort) b.className = 'fort'; b.onclick = f; q.appendChild(b); } if (s) { const l = document.createElement('label'); l.append(tr('Langue'), s); q.appendChild(l); } }
 const mq = [matchMedia('(max-width:760px) and (orientation:portrait)'), matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:500px)')];
-function regle() { const v = mq.some(m => m.matches); if (v === tel() && (pret || !v)) { if (v && cour) haut(paysage() ? hMax() : Math.min(hMax(), hMi || Math.round(innerHeight*.42)), 1); return; } if (v) { construit(); R.classList.add('tel'); menuPlus(); ferme(); const m = document.querySelector('meta[name=viewport]'); m && (m.content = 'width=device-width,initial-scale=1,viewport-fit=cover'); }
+function regle() { const v = mq.some(m => m.matches); if (v === tel() && (pret || !v)) { if (v && cour) haut(paysage() ? hMax() : Math.min(hMax(), hMi || Math.round(innerHeight*.42)), 1); return; } if (v) { construit(); try { SDP_OPEN = localStorage.getItem(CLE_SDP) === '1'; DIRTY = true; } catch (e) {} /* bilan replié au départ, choix mémorisé */ R.classList.add('tel'); menuPlus(); ferme(); const m = document.querySelector('meta[name=viewport]'); m && (m.content = 'width=device-width,initial-scale=1,viewport-fit=cover'); }
   else if (pret) { ferme(); R.classList.remove('tel', 'dem'); const s = $('langsel'); if (s && langAv) { langAv[0].insertBefore(s, langAv[1]); langAv = null; } } cale(); }
 function init() { if (!$('vp') || !$('panel')) return; gestes(); regle(); mq.forEach(m => m.addEventListener ? m.addEventListener('change', () => setTimeout(regle, 60)) : m.addListener(regle)); document.addEventListener('bpo-lang', () => setTimeout(() => { if (tel()) { menuPlus(); marque(); } }, 50)); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
