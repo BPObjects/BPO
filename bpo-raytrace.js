@@ -20,7 +20,7 @@
 (function () {
   'use strict';
   const RT = {};
-  RT.VERSION = '20260712f';   /* marqueur : vérifier avec BPO_RT.VERSION dans la console */
+  RT.VERSION = '20261224a';   /* marqueur : vérifier avec BPO_RT.VERSION dans la console */
   RT.available = function () { return !!(typeof navigator !== 'undefined' && navigator.gpu); };
 
   /* ---------- petits utilitaires vectoriels (CPU) ---------- */
@@ -30,107 +30,72 @@
     max: (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.max(a[2], b[2])]
   };
 
-  /* ---------- BVH (median split sur l'axe le plus large) ----------
-     Sortie : nodes = Float32Array, 8 floats/nœud :
-       [minx,miny,minz, leftFirst, maxx,maxy,maxz, count]
-       count>0  -> feuille : leftFirst = 1er triangle (dans l'ordre trié)
-       count==0 -> interne : leftFirst = index enfant gauche (droit = +1)
-     order = Uint32Array : indices de triangles réordonnés. */
-  function buildBVH(tris) {
-    const n = tris.length;
-    const cen = new Array(n), bmin = new Array(n), bmax = new Array(n);
-    for (let i = 0; i < n; i++) {
-      const t = tris[i];
-      const lo = V.min(V.min(t.a, t.b), t.c);
-      const hi = V.max(V.max(t.a, t.b), t.c);
-      bmin[i] = lo; bmax[i] = hi;
-      cen[i] = [(lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5, (lo[2] + hi[2]) * 0.5];
+  /* ---------- BVH (découpe médiane sur l'axe le plus large) ----------
+     P = Float32Array, 9 flottants par triangle. Sortie : nodes = 8 flottants/nœud
+       [minx,miny,minz, leftFirst, maxx,maxy,maxz, count]   (count>0 : feuille)
+     order = triangles réordonnés ; rightIdx = enfant droit (le gauche suit son père).
+     24/12/2026 : tableaux plats et sélection du médian au lieu d'un tri par nœud,
+     le décor de la scène amène plus d'un million de triangles. */
+  function buildBVH(P, n) {
+    const LEAF = 4, cen = new Float32Array(n * 3), order = new Uint32Array(n);
+    for (let i = 0; i < n; i++) { order[i] = i; const o = i * 9;
+      for (let k = 0; k < 3; k++) cen[i * 3 + k] = (Math.min(P[o + k], P[o + 3 + k], P[o + 6 + k]) + Math.max(P[o + k], P[o + 3 + k], P[o + 6 + k])) * 0.5; }
+    let cap = Math.max(4, n), nodes = new Float32Array(cap * 8), rightIdx = new Int32Array(cap), nc = 0;
+    function make(start, count) {
+      const self = nc++;
+      if (nc > cap) { cap *= 2; const a = new Float32Array(cap * 8); a.set(nodes); nodes = a; const b = new Int32Array(cap); b.set(rightIdx); rightIdx = b; }
+      let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+      for (let i = start; i < start + count; i++) { const o = order[i] * 9;
+        for (let q = o; q < o + 9; q += 3) { const x = P[q], y = P[q + 1], z = P[q + 2];
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; } }
+      const w = self * 8; nodes[w] = x0; nodes[w + 1] = y0; nodes[w + 2] = z0; nodes[w + 4] = x1; nodes[w + 5] = y1; nodes[w + 6] = z1;
+      rightIdx[self] = -1;
+      if (count <= LEAF) { nodes[w + 3] = start; nodes[w + 7] = count; return self; }
+      const ex = x1 - x0, ey = y1 - y0, ez = z1 - z0; let ax = 0; if (ey > ex) ax = 1; if (ez > (ax ? ey : ex)) ax = 2;
+      const mid = start + (count >> 1); let lo = start, hi = start + count - 1;      // médian en place
+      while (lo < hi) { const pv = cen[order[(lo + hi) >> 1] * 3 + ax]; let i = lo, j = hi;
+        while (i <= j) { while (cen[order[i] * 3 + ax] < pv) i++; while (cen[order[j] * 3 + ax] > pv) j--; if (i <= j) { const t = order[i]; order[i] = order[j]; order[j] = t; i++; j--; } }
+        if (mid <= j) hi = j; else if (mid >= i) lo = i; else break; }
+      const li = make(start, count >> 1), ri = make(mid, count - (count >> 1));
+      nodes[w + 3] = li; nodes[w + 7] = 0; rightIdx[self] = ri; return self;
     }
-    const order = new Uint32Array(n);
-    for (let i = 0; i < n; i++) order[i] = i;
-    const nodesArr = [];               // chaque nœud = {min,max,left,count}
-    const LEAF = 4;                    // triangles max par feuille
-
-    function makeNode(start, count) {
-      const idx = nodesArr.length;
-      const nd = { min: [1e30, 1e30, 1e30], max: [-1e30, -1e30, -1e30], left: 0, count: 0 };
-      nodesArr.push(nd);
-      for (let i = start; i < start + count; i++) {
-        const ti = order[i];
-        nd.min = V.min(nd.min, bmin[ti]); nd.max = V.max(nd.max, bmax[ti]);
-      }
-      if (count <= LEAF) { nd.left = start; nd.count = count; return idx; }
-      // axe le plus large
-      const ext = [nd.max[0] - nd.min[0], nd.max[1] - nd.min[1], nd.max[2] - nd.min[2]];
-      let axis = 0; if (ext[1] > ext[axis]) axis = 1; if (ext[2] > ext[axis]) axis = 2;
-      // tri partiel par centroïde sur l'axe
-      const seg = Array.from(order.slice(start, start + count));
-      seg.sort((x, y) => cen[x][axis] - cen[y][axis]);
-      for (let i = 0; i < count; i++) order[start + i] = seg[i];
-      const mid = count >> 1;
-      const li = makeNode(start, mid);
-      const ri = makeNode(start + mid, count - mid);
-      nodesArr[idx].left = li;          // (ri == li+... pas garanti) on stocke les 2
-      nodesArr[idx].right = ri;
-      nodesArr[idx].count = 0;
-      return idx;
-    }
-    if (n > 0) makeNode(0, n);
-
-    // aplatir en s'assurant que l'enfant droit suit le gauche (réindexation DFS)
-    const flat = [];
-    const remap = new Int32Array(nodesArr.length).fill(-1);
-    (function emit(i) {
-      const nd = nodesArr[i];
-      const self = flat.length; remap[i] = self; flat.push(nd);
-      if (nd.count === 0) { emit(nd.left); emit(nd.right); }
-    })(0);
-    // convertir en Float32Array avec left = index enfant gauche remappé
-    const nodes = new Float32Array(flat.length * 8);
-    for (let i = 0; i < flat.length; i++) {
-      const nd = flat[i], o = i * 8;
-      nodes[o] = nd.min[0]; nodes[o + 1] = nd.min[1]; nodes[o + 2] = nd.min[2];
-      nodes[o + 4] = nd.max[0]; nodes[o + 5] = nd.max[1]; nodes[o + 6] = nd.max[2];
-      if (nd.count > 0) { nodes[o + 3] = nd.left; nodes[o + 7] = nd.count; }   // feuille
-      else { nodes[o + 3] = remap[nd.left]; nodes[o + 7] = 0; }                // interne : enfant gauche (droit = +?)
-    }
-    // NB : après ce DFS, l'enfant gauche remappé est à self+1 ; on stocke quand même
-    // l'index explicite pour rester robuste. Le shader lit left ; right = left calculé par count DFS.
-    // Pour simplifier la traversée, on recale : enfant gauche = i+1, enfant droit = stocké.
-    // -> on réémet les deux indices : left (o+3) = gauche, on met droit dans un buffer séparé.
-    const rightIdx = new Int32Array(flat.length).fill(-1);
-    for (let i = 0; i < flat.length; i++) if (flat[i].count === 0) rightIdx[i] = remap[flat[i].right];
-    return { nodes: nodes, order: order, rightIdx: rightIdx, nodeCount: flat.length };
+    if (n > 0) make(0, n);
+    return { nodes: nodes.slice(0, Math.max(1, nc) * 8), order: order, rightIdx: rightIdx.slice(0, Math.max(1, nc)), nodeCount: nc };
   }
 
-  /* ---------- empaquetage GPU des buffers de scène ---------- */
+  /* ---------- empaquetage GPU des buffers de scène ----------
+     scene.triangles : objets { a, b, c, mat, uv?, vn? }
+     scene.bulk      : lots compacts { n, p:9/tri, vn?:9/tri, uv?:6/tri, col?:3/tri (linéaire), mat:indice } */
   function packScene(scene) {
-    const tris = scene.triangles, mats = scene.materials;
-    const bvh = buildBVH(tris);
-    const nT = tris.length;
+    const tris = scene.triangles, mats = scene.materials, bulk = scene.bulk || [];
+    const n0 = tris.length; let nT = n0; for (const b of bulk) nT += b.n;
+    const P = new Float32Array(nT * 9);
+    for (let i = 0; i < n0; i++) { const t = tris[i], o = i * 9; for (let k = 0; k < 3; k++) { P[o + k] = t.a[k]; P[o + 3 + k] = t.b[k]; P[o + 6 + k] = t.c[k]; } }
+    { let o = n0 * 9; for (const b of bulk) { P.set(b.p.subarray(0, b.n * 9), o); o += b.n * 9; } }
+    const bvh = buildBVH(P, nT);
+    const lotDe = new Uint8Array(nT), rang0 = []; { let o = n0; bulk.forEach((b, k) => { rang0.push(o); lotDe.fill(k + 1, o, o + b.n); o += b.n; }); }
     // triangles réordonnés : 3 vec4 chacun (xyz + matIndex dans .w du 1er)
     // + buffer d'UV PARALLÈLE (3 vec2 par triangle, même ordre BVH) pour les feuillages
     const triBuf = new Float32Array(nT * 12);
     const uvBuf = new Float32Array(nT * 6);
     /* NORMALES DE SOMMET : 3 vec4 par triangle, meme ordre BVH que triBuf.
        vec4 et non vec3 : en WGSL un array<vec3f> a un pas de 16 octets, pas 12
-       — lire 9 flottants par triangle en vec3f decalerait tout en silence. */
+       — lire 9 flottants par triangle en vec3f decalerait tout en silence.
+       Les trois .w portent la COULEUR propre du triangle (lots compacts). */
     const nrmBuf = new Float32Array(nT * 12);
     for (let i = 0; i < nT; i++) {
-      const t = tris[bvh.order[i]], o = i * 12;
-      triBuf[o] = t.a[0]; triBuf[o + 1] = t.a[1]; triBuf[o + 2] = t.a[2]; triBuf[o + 3] = t.mat + 0.5;
-      triBuf[o + 4] = t.b[0]; triBuf[o + 5] = t.b[1]; triBuf[o + 6] = t.b[2]; triBuf[o + 7] = 0;
-      triBuf[o + 8] = t.c[0]; triBuf[o + 9] = t.c[1]; triBuf[o + 10] = t.c[2]; triBuf[o + 11] = 0;
-      if (t.vn) { const w = i * 12;
-        for (let s = 0; s < 3; s++) {
-          const v = t.vn[s] || [0, 0, 0];
-          nrmBuf[w + s * 4] = v[0]; nrmBuf[w + s * 4 + 1] = v[1]; nrmBuf[w + s * 4 + 2] = v[2];
-        }
-      }
-      if (t.uv) { const q = i * 6;
-        uvBuf[q] = t.uv[0][0]; uvBuf[q + 1] = t.uv[0][1];
-        uvBuf[q + 2] = t.uv[1][0]; uvBuf[q + 3] = t.uv[1][1];
-        uvBuf[q + 4] = t.uv[2][0]; uvBuf[q + 5] = t.uv[2][1]; }
+      const src = bvh.order[i], o = i * 12, r = src * 9, q = i * 6;
+      for (let k = 0; k < 3; k++) { triBuf[o + k] = P[r + k]; triBuf[o + 4 + k] = P[r + 3 + k]; triBuf[o + 8 + k] = P[r + 6 + k]; }
+      const l = lotDe[src];
+      if (l) { const b = bulk[l - 1], e = src - rang0[l - 1];
+        triBuf[o + 3] = b.mat + 0.5;
+        if (b.vn) for (let v = 0; v < 3; v++) for (let k = 0; k < 3; k++) nrmBuf[o + v * 4 + k] = b.vn[e * 9 + v * 3 + k];
+        if (b.col) for (let k = 0; k < 3; k++) nrmBuf[o + k * 4 + 3] = b.col[e * 3 + k];
+        if (b.uv) for (let k = 0; k < 6; k++) uvBuf[q + k] = b.uv[e * 6 + k];
+        continue; }
+      const t = tris[src]; triBuf[o + 3] = t.mat + 0.5;
+      if (t.vn) for (let v = 0; v < 3; v++) { const w = t.vn[v] || [0, 0, 0]; for (let k = 0; k < 3; k++) nrmBuf[o + v * 4 + k] = w[k]; }
+      if (t.uv) for (let v = 0; v < 3; v++) { uvBuf[q + v * 2] = t.uv[v][0]; uvBuf[q + v * 2 + 1] = t.uv[v][1]; }
     }
     // matériaux : 3 vec4 chacun
     const nM = mats.length;
@@ -140,7 +105,7 @@
       matBuf[o] = m.albedo[0]; matBuf[o + 1] = m.albedo[1]; matBuf[o + 2] = m.albedo[2]; matBuf[o + 3] = m.metal || 0;
       matBuf[o + 4] = (m.rough == null ? 0.5 : m.rough); matBuf[o + 5] = (m.alpha == null ? 1 : m.alpha);
       /* mode surface : 0 aplat, 1 herbe procédurale, 2 béton, 3 gazon mappé, 4 feuillage */
-      matBuf[o + 6] = m.ior || 1.5; matBuf[o + 7] = (m.leaf === 2) ? 5 : (m.leaf ? 4 : (m.grass || 0));
+      matBuf[o + 6] = m.ior || 1.5; matBuf[o + 7] = (m.mode != null) ? m.mode : (m.leaf === 2) ? 5 : (m.leaf ? 4 : (m.grass || 0));
       matBuf[o + 8] = e[0]; matBuf[o + 9] = e[1]; matBuf[o + 10] = e[2];
       matBuf[o + 11] = m.leafLayer || 0;   /* mode 4 : couche de la tuile de feuilles + 1 (0 = sans tuile) */
     }
@@ -165,7 +130,11 @@ struct Uniforms {
   skyTop : vec4f,
   skyHor : vec4f,
   skyGround : vec4f,       // rgb + skyIntensity
-  lightN : vec4f,          // x = nombre de lampes ponctuelles
+  lightN : vec4f,          // x = nombre de lampes ponctuelles, y = décor de la scène, z = éclairage du soir, w = sol percé
+  glow : vec4f,            // décor : halo du soleil + temps du vent
+  eau : vec4f,             // décor : temps de l'eau, agitation, rayon plat, numéro du décor
+  cen : vec4f,             // décor : centre de la scène
+  trou : vec4f,            // décor : emprise du masque des percements (x, z, largeur, profondeur)
 };
 @group(0) @binding(0) var<uniform> U : Uniforms;
 @group(0) @binding(1) var<storage, read> tris : array<vec4f>;
@@ -321,6 +290,7 @@ fn skyColor(d : vec3f) -> vec3f {
      vrai soleil — un seul soleil a l'ecran. textureSampleLevel (niveau
      explicite) est legal sous controle de flux non uniforme, contrairement a
      textureSample. Conversion sRGB -> lineaire, puis skyInt comme le degrade. */
+  if (decor()) { let dc = normalize(d); return ambBase(normalize(vec3f(dc.x, max(dc.y, 0.0005), dc.z))); }
   if (U.skyTop.w > 0.5) {
     let dn = normalize(d);
     let uS = fract((atan2(dn.x, dn.z) - U.skyHor.w) / 6.2831853 + 0.5);
@@ -337,6 +307,115 @@ fn skyColor(d : vec3f) -> vec3f {
     c = mix(U.skyHor.rgb, U.skyGround.rgb, clamp(-d.y * 2.5, 0.0, 1.0));
   }
   return c * U.skyGround.w;
+}
+
+/* ==== DECOR DE LA SCENE (24/12/2026) : memes formules que bpo-ambiance.js, pour
+   que le rendu photo montre le ciel, le sol, l'eau et la vegetation de la vue.
+   Modes de matiere : 6 feuillage teinte, 7 brin d'herbe, 8 terrain, 9 ecorce,
+   10 facade, 11 toit, 12 uni, 13 eau du bassin, 14 mer. (PAS DE BACKTICK ICI.) */
+fn decor() -> bool { return U.lightN.y > 0.5; }
+fn fbm4(pp : vec2f) -> f32 { var a = 0.5; var s = 0.0; var p = pp; for (var i = 0; i < 4; i = i + 1) { s = s + a * vnoise(p); p = mat2x2f(1.6, 1.2, -1.2, 1.6) * p; a = a * 0.5; } return s; }
+fn ambBase(dd : vec3f) -> vec3f {
+  let d = dd; let y = max(d.y, 0.0); let sd = U.sun.xyz; let mu = max(dot(d, sd), 0.0);
+  let az = dot(normalize(d.xz + 1e-5), normalize(sd.xz + 1e-5)) * 0.5 + 0.5;
+  var c = mix(U.skyHor.rgb * mix(vec3f(0.62, 0.84, 1.28), vec3f(1.0), az), U.skyTop.rgb, 1.0 - exp(-y * 3.9));
+  c = c + U.glow.rgb * (exp(-y * 6.0) * az * az * az * 0.62 + pow(mu, 7.0) * 0.26 + pow(mu, 48.0) * 0.45);
+  return c;
+}
+fn ambSky(dd : vec3f) -> vec3f {
+  let d = normalize(vec3f(dd.x, max(dd.y, 0.0005), dd.z)); var c = ambBase(d); let mu = max(dot(d, U.sun.xyz), 0.0);
+  let sc = U.sunCol.rgb * U.sunCol.w;
+  if (d.y > 0.01) {
+    let p = d.xz / (d.y + 0.16);
+    let n = fbm4(p * vec2f(0.55, 1.5) + vec2f(U.glow.w * 0.011, 2.0)); let m = fbm4(p * vec2f(2.2, 5.0) + 7.0);
+    let k = smoothstep(0.50, 0.84, n * 0.78 + m * 0.26) * smoothstep(0.01, 0.16, d.y);
+    let lit = U.skyHor.rgb * 0.55 + sc * 0.055 * smoothstep(0.2, 0.6, U.sun.y) + U.glow.rgb * (0.30 + 1.2 * pow(mu, 4.0)) * vec3f(1.0, 0.86, 0.72) + sc * 0.02;
+    c = mix(c, lit, k * 0.55);
+  }
+  c = c + U.glow.rgb * pow(mu, 700.0) * 5.0 + sc * smoothstep(0.99988, 0.99996, mu) * 26.0 * smoothstep(-0.01, 0.01, d.y);
+  return c;
+}
+fn brumeF(w : vec3f, d : vec3f, t : f32) -> f32 {
+  let mu = max(dot(d, U.sun.xyz), 0.0);
+  return max(1.0 - exp(-t * 0.0017 * exp(-max(w.y, 0.0) * 0.004)), (1.0 - exp(-t * 0.011)) * pow(mu, 6.0) * 0.20);
+}
+fn ambHaut() -> vec3f { return U.skyTop.rgb * 0.95 + U.skyHor.rgb * 0.35 + (U.skyHor.rgb * 0.22 + U.glow.rgb * 0.30) * 0.47; }
+fn ambSol(n : vec3f) -> vec3f {                 // ambient(n) de la vue
+  let s = normalize(vec3f(U.sun.x, 0.12, U.sun.z)); let sc = U.sunCol.rgb * U.sunCol.w;
+  let up = U.skyTop.rgb * 0.95 + U.skyHor.rgb * 0.35; let dn = U.skyHor.rgb * 0.16 + sc * max(U.sun.y, 0.0) * vec3f(0.09, 0.08, 0.05);
+  return mix(dn, up, n.y * 0.5 + 0.5) + (U.skyHor.rgb * 0.22 + U.glow.rgb * 0.30) * max(dot(n, s) * 0.6 + 0.4, 0.0); }
+fn cote(q : vec2f) -> f32 { return dot(q, vec2f(-0.80, -0.60)) - (U.eau.z - 4.0) + (vnoise(q * 0.045 + 3.0) - 0.5) * 9.0; }
+fn percee(p : vec3f) -> bool {
+  if (U.lightN.w < 0.5) { return false; }
+  let h = (p.xz - U.trou.xy) / U.trou.zw;
+  if (h.x <= 0.0 || h.y <= 0.0 || h.x >= 1.0 || h.y >= 1.0) { return false; }
+  return textureSampleLevel(gtex, gsamp, h, 0.0).r > 0.5;
+}
+fn pixel(p : vec3f) -> f32 { return length(p - U.camPos.xyz) * 2.0 * U.camPos.w / max(1.0, U.dims.y); }
+fn solDecor(w : vec3f, N : vec3f) -> vec3f {
+  let q = w.xz - U.cen.xy; let R0 = U.eau.z; let D = i32(U.eau.w + 0.5);
+  let r = max(length(q) - R0 + 16.0, 0.0); let n1 = fbm4(w.xz * 0.35); let n2 = fbm4(w.xz * 3.1); let n3 = fbm4(w.xz * 0.021);
+  var g = mix(vec3f(0.050, 0.085, 0.018), vec3f(0.13, 0.15, 0.040), n1); g = g * (0.55 + 0.8 * n2);
+  let dry = mix(vec3f(0.27, 0.20, 0.085), vec3f(0.15, 0.14, 0.05), n3);
+  let sec = select(1.0, 0.0, D == 5 || D == 6);
+  var a = mix(g, dry * (0.7 + 0.6 * n2), smoothstep(24.0, 60.0, r + n1 * 14.0) * sec);
+  a = mix(a, vec3f(0.035, 0.050, 0.022) * (0.7 + 0.6 * n1), smoothstep(0.47, 0.56, n3 + 0.10 * n1) * smoothstep(55.0, 120.0, r) * (1.0 - 0.75 * smoothstep(250.0, 600.0, r)));
+  let gr = 0.92 + 0.16 * n2;
+  if (D == 2 || D == 3) {
+    let aq = abs(q); let k = max(aq.x, aq.y) - (R0 - 14.0); let lon = select(q.x, q.y, aq.x > aq.y); let ww = pixel(w) + 0.01;
+    let r0 = select(8.0, 9.0, D == 3); let r1 = select(14.0, 18.0, D == 3);
+    let asph = vec3f(0.060, 0.062, 0.066) * (0.8 + 0.4 * n2); var trot = vec3f(0.36, 0.35, 0.33) * gr;
+    let t = fract(w.xz / 1.2) - 0.5; let jo = smoothstep(0.485 - pixel(w), 0.49, max(abs(t.x), abs(t.y))); trot = trot * (1.0 - 0.28 * jo * exp(-length(U.camPos.xyz - w) * 0.03));
+    if (D == 3) { a = mix(vec3f(0.40, 0.385, 0.36) * gr, trot, smoothstep(0.0, 0.2, k + R0 - 14.0)); }
+    if (k > r0 - 2.2) { a = trot; } if (k > r0) { a = asph; }
+    let mid = abs(k - (r0 + r1) * 0.5); if (k > r0 && k < r1 && mid < 0.07 + ww * 0.5 && fract(lon / 6.0) < 0.5) { a = mix(a, vec3f(0.62), 0.75); }
+    if (k > r1) { a = trot; } if (k > r1 + select(2.0, 200.0, D == 3)) { a = g; }
+    if (D == 3 && k > r1 + 3.0) { a = mix(asph, trot, step(0.35, fract(k / 46.0))); }
+    if (abs(k - r0) < 0.08 || abs(k - r1) < 0.08) { a = vec3f(0.42); }
+  } else if (D == 4) {
+    let s = cote(q); let sable = vec3f(0.52, 0.42, 0.28) * (0.86 + 0.22 * n2 + 0.10 * vnoise(w.xz * vec2f(9.0, 3.0)));
+    a = mix(a, sable, smoothstep(-9.0, -3.0, s + n1 * 5.0)); let hu = 1.0 - smoothstep(-1.25, -0.55, w.y); a = mix(a, sable * vec3f(0.50, 0.48, 0.46), hu);
+  } else if (D == 5) {
+    let al = smoothstep(60.0, 240.0, w.y + n3 * 90.0); let pe = 1.0 - smoothstep(0.62, 0.86, N.y);
+    let roc = vec3f(0.21, 0.20, 0.20) * (0.6 + 0.8 * fbm4(w.xz * 0.03 + w.y * 0.02));
+    let alp = mix(vec3f(0.06, 0.10, 0.028), vec3f(0.030, 0.052, 0.026), smoothstep(40.0, 110.0, r) * smoothstep(0.40, 0.55, n3 + 0.2 * n1));
+    a = mix(a, alp * (0.7 + 0.6 * n2), smoothstep(20.0, 50.0, r)); a = mix(a, roc, max(al, pe * smoothstep(120.0, 260.0, r)));
+    a = mix(a, vec3f(0.86, 0.89, 0.95), smoothstep(185.0, 275.0, w.y + n3 * 120.0 - pe * 110.0));
+  } else if (D == 6) {
+    a = mix(a, mix(vec3f(0.10, 0.075, 0.042), vec3f(0.045, 0.065, 0.022), n1) * (0.6 + 0.8 * n2), smoothstep(16.0, 24.0, r + n1 * 6.0));
+  } else if (D == 7) {
+    let v = smoothstep(R0 - 10.0, R0 - 7.0, length(q)); let te = vec3f(0.235, 0.150, 0.090) * (0.7 + 0.6 * n2);
+    a = mix(a, mix(te, g, 0.35 * smoothstep(0.45, 0.6, n1)), v * (1.0 - smoothstep(120.0, 190.0, r)));
+  }
+  return max(a, vec3f(0.0));
+}
+fn caus(p : vec2f) -> f32 {
+  let te = U.eau.x; var r = 0.0;
+  for (var i = 0; i < 2; i = i + 1) {
+    let fi = f32(i); var q = p * (2.3 + fi * 0.9) + vec2f(te * 0.22, -te * 0.17) * (fi * 1.6 - 0.6);
+    q = q + 0.55 * vec2f(vnoise(q * 0.9 + te * 0.25), vnoise(q * 0.9 + 4.0 - te * 0.2));
+    let c = floor(q); var m = 9.0;
+    for (var y = -1; y <= 1; y = y + 1) { for (var x = -1; x <= 1; x = x + 1) {
+      let g = c + vec2f(f32(x), f32(y)); let e = g + vec2f(hash12(g), hash12(g + 7.0)) * 0.8 + 0.1 - q; m = min(m, dot(e, e)); } }
+    r = r + pow(m, 1.7) * 1.9;
+  }
+  return r;
+}
+fn ridesBassin(p : vec2f) -> vec2f {
+  let te = U.eau.x; let ea = U.eau.y; var g = vec2f(0.0);
+  for (var i = 0; i < 5; i = i + 1) { let f = f32(i); let a = f * 2.1 + 0.6; let k = 2.1 * pow(1.62, f); let d = vec2f(cos(a), sin(a));
+    let q = p + 0.25 * vec2f(vnoise(p * 1.3 + f), vnoise(p * 1.3 + f + 8.0)); g = g + d * cos(dot(q, d) * k + te * (0.7 + 0.32 * f)) * 0.012; }
+  g = g + vec2f(0.8, 0.6) * cos(dot(p, vec2f(0.8, 0.6)) * 1.15 + te * 0.95) * 0.011 + vec2f(-0.5, 0.86) * cos(dot(p, vec2f(-0.5, 0.86)) * 0.8 - te * 0.7) * 0.009;
+  return (g + (vec2f(vnoise(p * 9.0 + te * 0.9), vnoise(p * 9.0 + 5.0 - te * 0.8)) - 0.5) * 0.022) * (0.12 + ea * (1.6 + 2.6 * ea));
+}
+fn lampesEn(p : vec3f, n : vec3f) -> vec3f {
+  var c = vec3f(0.0); let nL = u32(U.lightN.x + 0.5);
+  for (var li = 0u; li < nL; li = li + 1u) {
+    let La = lights[li * 2u]; let Lb = lights[li * 2u + 1u]; let toL = La.xyz - p; let dist = length(toL);
+    if (dist > 1e-4) { let l2 = toL / dist; let nd = dot(n, l2);
+      if (nd > 0.0) { let sh = traverse(p, l2, dist - 1e-2, true); if (!sh.hit) { c = c + nd * Lb.rgb * Lb.w / (dist * dist + La.w * La.w) / PI; } } }
+  }
+  return c;
 }
 
 struct Hit { t : f32, p : vec3f, n : vec3f, mat : i32, hit : bool, bary : vec2f, tri : i32 };
@@ -385,7 +464,10 @@ fn traverse(ro : vec3f, rd : vec3f, tmax : f32, occ : bool) -> Hit {
              tuile — testé à l'alpha du point d'impact, pour la CAMÉRA comme
              pour les OMBRES (rnd stochastique : converge en douceur). */
           var trou = false;
-          if (mats[u32(mi) * 3u + 1u].w > 3.5) {
+          let mdT = mats[u32(mi) * 3u + 1u].w;
+          if (mdT > 7.5 && mdT < 8.5) { trou = percee(ro + rd * r.x); }                          // terrain percé (bassins)
+          else if (mdT > 13.5) { trou = cote((ro + rd * r.x).xz - U.cen.xy) < 1.0; }             // mer : rien sur la terre ferme
+          else if (mdT > 3.5) {
             let layer = i32(mats[u32(mi) * 3u + 2u].w + 0.5) - 1;
             if (layer >= 0) {
               let uvh = uvAt(u32(first + k), r.zw);
@@ -396,6 +478,7 @@ fn traverse(ro : vec3f, rd : vec3f, tmax : f32, occ : bool) -> Hit {
               trou = (rnd() > aH);
             }
           }
+          if (occ && decor() && mats[u32(mi) * 3u + 1u].y < 0.999) { trou = true; }              // vitrages et eau laissent passer le soleil, comme dans la vue
           if (!trou) {
             h.hit = true; h.t = r.x; h.mat = mi;
             if (occ) { return h; }
@@ -465,11 +548,13 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
   var thr = vec3f(1.0); var L = vec3f(0.0);
   var spec = true;                              // le rayon précédent était-il spéculaire ?
   let bounces = i32(U.dims.w + 0.5);
+  let amb = decor(); var sousEau = false; var yEau = 0.0; var gain = 1.0;   // gain : ambiance de la vue (plus claire a l'ombre qu'un ciel strict)
   for (var b = 0; b < bounces; b = b + 1) {
     let h = traverse(ro, rd, INF, false);
     if (!h.hit) {
       var sky = skyColor(rd);
-      if (spec) { sky = sky + sunDisk(rd); }    // soleil visible seulement pour les rayons spéculaires (évite le double comptage du NEE)
+      if (amb) { if (spec) { sky = ambSky(rd); if (b > 0) { sky = min(sky, vec3f(14.0)); } } else { sky = mix(sky, vec3f(dot(sky, vec3f(0.3, 0.59, 0.11))), 0.25 * step(1.05, gain)) * gain; } }
+      else if (spec) { sky = sky + sunDisk(rd); }    // soleil visible seulement pour les rayons spéculaires (évite le double comptage du NEE)
       L = L + thr * sky; break;
     }
     let ng = h.n;
@@ -486,6 +571,83 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
     var n = ns; if (dot(n, rd) > 0.0) { n = -n; }
     let m0 = mats[u32(h.mat) * 3u]; let m1 = mats[u32(h.mat) * 3u + 1u]; let m2 = mats[u32(h.mat) * 3u + 2u];
     var albedo = m0.rgb; let metal = m0.w; let rough = m1.x; let alpha = m1.y; let ior = m1.z;
+    if (amb) {
+      if (sousEau) {                                   // trajet dans l'eau : absorption
+        let ab = exp(-h.t * vec3f(0.34, 0.075, 0.045)); L = L + thr * (1.0 - ab) * ambHaut() * vec3f(0.02, 0.075, 0.085); thr = thr * ab;
+      } else if (spec) {                               // brume
+        let f = brumeF(h.p, rd, h.t); L = L + thr * f * ambBase(normalize(vec3f(rd.x, max(rd.y, 0.015), rd.z))) * 0.92; thr = thr * (1.0 - f);
+      }
+      let sc = U.sunCol.rgb * U.sunCol.w; let sol = U.sun.xyz; let jour = (sc.r + sc.g + sc.b) > 1e-4;
+      let md = m1.w; let vc = vec3f(nrms[u32(h.tri) * 3u].w, nrms[u32(h.tri) * 3u + 1u].w, nrms[u32(h.tri) * 3u + 2u].w);
+      if (md > 5.5 && md < 7.5) {                      // FEUILLAGE teinté (6) et BRINS d'herbe (7)
+        let nR = nrmAt(u32(h.tri), h.bary); let brin = md > 6.5; var al = vc; let ly = i32(m2.w + 0.5) - 1;
+        if (ly >= 0) { let ld = lodAt(u32(h.tri), h.p, ng, rd, f32(textureDimensions(vtex).x)); al = al * (0.34 + textureSampleLevel(vtex, gsamp, uvAt(u32(h.tri), h.bary), ly, ld).r); }
+        let ecart = select(0.12, 0.015, brin); let po = h.p + nR * ecart;
+        if (jour) {
+          let ld = sampleSun(); let mu = max(dot(rd, sol), 0.0); var k = vec3f(0.0);
+          if (brin) { k = vec3f(max(dot(nR, sol), 0.0) / PI) + vec3f(1.05, 0.95, 0.4) * (0.035 + pow(mu, 3.0) * 0.20) * 0.6; }
+          else { k = vec3f(max(dot(nR, sol) * 0.7 + 0.3, 0.0) / PI * 1.15) + vec3f(1.1, 0.95, 0.35) * (pow(mu, 5.0) * 0.55 + 0.07) * 0.7; }
+          let sh = traverse(po + ld * 0.01, ld, INF, true); if (!sh.hit) { L = L + thr * al * sc * k; }
+        }
+        L = L + thr * al * lampesEn(po, nR);
+        thr = thr * al; rd = cosineDir(nR); ro = po; spec = false; if (gain < 1.05) { gain = 1.5; }
+        if (b > 2) { let q = clamp(max(thr.x, max(thr.y, thr.z)), 0.05, 0.95); if (rnd() > q) { break; } thr = thr / q; }
+        continue;
+      }
+      if (md > 12.5 && md < 13.5) {                    // EAU du bassin
+        if (rd.y > 0.0) { sousEau = false; ro = h.p + rd * 1e-3; spec = false; continue; }
+        let far = length(U.camPos.xyz - h.p); let gE = ridesBassin(h.p.xz) / (1.0 + far * 0.016); let nE = normalize(vec3f(-gE.x, 1.0, -gE.y));
+        let F = 0.02 + 0.98 * pow(1.0 - max(dot(nE, -rd), 0.0), 5.0);
+        if (rnd() < F) { var rr = reflect(rd, nE); rr.y = abs(rr.y); rd = normalize(rr); ro = h.p + vec3f(0.0, 1e-3, 0.0); }
+        else { rd = normalize(refract(rd, nE, 0.75)); ro = h.p - vec3f(0.0, 1e-3, 0.0); sousEau = true; yEau = h.p.y; }
+        spec = true; continue;
+      }
+      if (md > 13.5) {                                 // MER
+        let te = U.eau.x; let ea = U.eau.y; let q = h.p.xz - U.cen.xy; let s = cote(q); let far = length(U.camPos.xyz - h.p); var g = vec2f(0.0);
+        for (var i = 0; i < 6; i = i + 1) { let f = f32(i); let a = f * 1.9 + 0.4; let k = 0.32 * pow(1.75, f); let d = normalize(vec2f(cos(a), sin(a)) * 0.8 + vec2f(0.80, 0.60));
+          g = g + d * cos(dot(h.p.xz + 2.0 * vnoise(h.p.xz * 0.11 + f), d) * k + te * (0.75 + 0.4 * f)) * 0.036 * exp(-far * k * 0.0022); }
+        g = (g + (vec2f(vnoise(h.p.xz * 2.3 + te * 0.8), vnoise(h.p.xz * 2.3 + 9.0 - te * 0.7)) - 0.5) * 0.10 * exp(-far * 0.02)) * (0.35 + ea * 1.5);
+        let nM = normalize(vec3f(-g.x, 1.0, -g.y)); let pr = clamp((s - 1.0) * 0.055, 0.0, 1.0); let fr = min(0.02 + 0.98 * pow(1.0 - max(dot(nM, -rd), 0.0), 5.0), 0.78);
+        let am = ambHaut() + sc * max(sol.y, 0.0) * 0.28; var fond = mix(vec3f(0.10, 0.36, 0.34), vec3f(0.010, 0.062, 0.105), smoothstep(0.0, 0.8, pr)) * am; fond = mix(vec3f(0.46, 0.40, 0.28) * am, fond, smoothstep(0.0, 0.14, pr));
+        let va = s - 3.0 - 2.2 * sin(te * 0.42 + vnoise(q * 0.06) * 5.0) * (0.5 + 0.6 * ea); let nE = fbm4(h.p.xz * 1.7 + te * 0.12);
+        let ec = clamp((1.0 - smoothstep(0.0, 0.9, abs(va))) * smoothstep(0.32, 0.62, nE + 0.18) + (1.0 - smoothstep(0.0, 1.6, abs(s - 13.0 - 3.0 * sin(te * 0.3 + q.x * 0.03)))) * smoothstep(0.55, 0.75, nE) * ea, 0.0, 1.0) * 0.85;
+        L = L + thr * (mix(fond * (1.0 - fr), vec3f(0.86, 0.90, 0.92) * am, ec) + (1.0 - ec) * sc * pow(max(dot(nM, normalize(sol - rd)), 0.0), 260.0) * 1.6 * (fr + 0.08));
+        thr = thr * fr * (1.0 - ec); var rm = reflect(rd, nM); rm.y = abs(rm.y) + 0.02; rd = normalize(rm); ro = h.p + vec3f(0.0, 0.01, 0.0); spec = false; continue;
+      }
+      if (md > 7.5 || sousEau) {                       // TERRAIN, ECORCE, BATI, et tout ce qui est sous l'eau : diffus
+        var al = albedo; var em = vec3f(0.0);
+        if (md < 5.5) {                                // objet immergé : couleur de sa tuile s'il en a une
+          let ly = i32(m2.w + 0.5) - 1; if (md > 3.5 && ly >= 0) { let ld = lodAt(u32(h.tri), h.p, ng, rd, f32(textureDimensions(vtex).x)); al = pow(textureSampleLevel(vtex, gsamp, uvAt(u32(h.tri), h.bary), ly, ld).rgb, vec3f(2.2)); }
+        }
+        else if (md < 8.5) { al = solDecor(h.p, n); }
+        else if (md < 9.5) { al = vc * (0.45 + 0.95 * (fbm4(vec2f(atan2(n.z, n.x) * 5.0, h.p.y * 2.6)) + 0.3 * vnoise(h.p.xy * 17.0))); }
+        else if (md < 10.5) {
+          let hh = select(h.p.x, h.p.z, abs(n.x) > abs(n.z)); let gf = vec2f(hh / 2.7, (h.p.y - 0.25) / 3.05); let id = floor(gf); let f = fract(gf); let w = clamp(pixel(h.p), 0.0, 0.4);
+          al = vc * (0.90 + 0.14 * fbm4(vec2f(hh, h.p.y) * 0.7));
+          let e = smoothstep(vec2f(0.24 - w * 0.4, 0.20 - w * 0.3), vec2f(0.26 + w * 0.4, 0.22 + w * 0.3), f) * smoothstep(vec2f(0.24 - w * 0.4, 0.17 - w * 0.3), vec2f(0.26 + w * 0.4, 0.19 + w * 0.3), 1.0 - f);
+          let ou = e.x * e.y; al = al * (1.0 - 0.22 * smoothstep(0.94, 0.97, f.y));
+          var rf = reflect(rd, n); rf.y = abs(rf.y) + 0.05; let fr = 0.12 + 0.8 * pow(1.0 - max(dot(n, -rd), 0.0), 4.0);
+          em = ou * (ambBase(normalize(rf)) * fr + vec3f(0.010, 0.012, 0.016) + vec3f(1.0, 0.60, 0.28) * step(0.52, hash12(id + floor(pow(vc.rg, vec2f(0.4545)) * 97.0))) * U.lightN.z * (0.55 + 0.7 * hash12(id + 3.0)));
+          al = al * (1.0 - ou);
+        }
+        else if (md < 11.5) { let u = select(h.p.x, h.p.z, abs(n.x) > abs(n.z)); al = vc * ((0.72 + 0.42 * vnoise(vec2f(u * 5.0, h.p.y * 7.0))) * (0.80 + 0.20 * smoothstep(0.1, 0.5, abs(fract(u * 4.5) - 0.5)))); }
+        else { al = vc; }
+        let po = h.p + n * 2e-3; L = L + thr * em;
+        if (sousEau) {                                 // caustiques, éclairage du bassin le soir
+          let dep = max(yEau - h.p.y, 0.0); let cs = caus(h.p.xz + h.p.y * 0.2); let el = max(sol.y, 0.0);
+          if (jour && el > 0.0) { let Ls = refract(-sol, vec3f(0.0, 1.0, 0.0), 0.75); let up = h.p - Ls * (dep / max(-Ls.y, 0.05)); let sh = traverse(vec3f(up.x, yEau + 0.02, up.z), sampleSun(), INF, true);
+            if (!sh.hit) { L = L + thr * al * sc * max(dot(n, -Ls), 0.0) * (1.0 - pow(1.0 - el, 5.0) * 0.9) * sqrt(el) * (0.35 + 1.5 * cs) * 0.42; } }
+          L = L + thr * al * U.lightN.z * vec3f(0.70, 0.95, 1.0) * (0.55 + 0.5 * cs) * 0.34;
+          thr = thr * exp(-dep * 0.6 * vec3f(0.34, 0.075, 0.045)); L = L + thr * al * ambHaut() * 0.85 * exp(-dep * 0.16); break;   // fond du bassin : meme formule que la vue
+        } else if (jour) {
+          let ld = sampleSun(); let nd = dot(n, ld); if (nd > 0.0) { let sh = traverse(po, ld, INF, true); if (!sh.hit) { L = L + thr * al * sc * nd / PI; } }
+        }
+        L = L + thr * al * lampesEn(po, n);
+        thr = thr * al; rd = cosineDir(n); ro = po; spec = false; if (gain < 1.05) { if (md > 8.5) { L = L + thr * ambSol(n) * 0.35; } gain = select(1.2, 1.35, md > 8.5 || md < 5.5); }
+        if (b > 2) { let q = clamp(max(thr.x, max(thr.y, thr.z)), 0.05, 0.95); if (rnd() > q) { break; } thr = thr / q; }
+        continue;
+      }
+    }
     if (m1.w > 3.5) {                    // DECOUPE ALPHA : couleur lue dans la tuile
       // (la decoupe aux trous de la tuile est deja faite dans traverse, dont le
       //  test porte sur > 3.5 : les modes 4 et 5 en heritent tous les deux)
@@ -587,6 +749,7 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
     if ((m1.w > 0.5 && m1.w < 1.5) || (m1.w > 2.5 && m1.w < 3.5)) {
       Fr = mix(F0v, Fr, 0.12);
     }
+    if (amb && metal < 0.1) { Fr = mix(F0v, Fr, 0.5) * (1.0 - rough * 0.75); }   // meme eclat que la vue : une terrasse n'est pas un miroir
     let pSpec = clamp((Fr.x + Fr.y + Fr.z) / 3.0, 0.05, 0.95);
     if (rnd() < pSpec) {
       let refl = reflect(rd, n);
@@ -595,7 +758,7 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
       thr = thr * Fr / pSpec; spec = true; ro = p;
     } else {
       rd = cosineDir(n);
-      thr = thr * albedo * (1.0 - metal) / (1.0 - pSpec); spec = false; ro = p;
+      thr = thr * albedo * (1.0 - metal) / (1.0 - pSpec); spec = false; ro = p; if (gain < 1.05) { if (amb) { L = L + thr * ambSol(n) * 0.40; } gain = 1.35; }
     }
     // roulette russe
     if (b > 2) {
@@ -640,10 +803,21 @@ fn main(@builtin(global_invocation_id) gid : vec3u) {
 `;
 
   const WGSL_PRESENT = /* wgsl */`
-struct PU { dims : vec4f, grade : vec4f };   // grade: expo, warm, 0,0
+struct PU { dims : vec4f, grade : vec4f, sol : vec4f };   // dims.zw : décor, exposition du décor ; sol : soleil à l'écran, force des rayons
+//   // grade: expo, warm, 0,0
 @group(0) @binding(0) var<uniform> P : PU;
 @group(0) @binding(1) var<storage, read> accum : array<vec4f>;
 
+@group(0) @binding(2) var<storage, read> halo : array<vec4f>;
+fn hz(x : i32, y : i32) -> vec3f { let w = i32(ceil(P.dims.x / 8.0)); let h = i32(ceil(P.dims.y / 8.0)); return halo[clamp(y, 0, h - 1) * w + clamp(x, 0, w - 1)].rgb; }
+fn haloEn(v : vec2f) -> vec3f { let q = v * P.dims.xy / 8.0 - 0.5; let i = vec2i(floor(q)); let f = fract(q);
+  return mix(mix(hz(i.x, i.y), hz(i.x + 1, i.y), f.x), mix(hz(i.x, i.y + 1), hz(i.x + 1, i.y + 1), f.x), f.y); }
+fn bruit(p : vec2f) -> f32 { var q = fract(vec3f(p.x, p.y, p.x) * 0.1031); q = q + dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+fn tone(xx : vec3f) -> vec3f {
+  let A = mat3x3f(0.59719, 0.076, 0.0284, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
+  let B = mat3x3f(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
+  var x = A * xx; x = (x * (x + 0.0245786) - 0.000090537) / (x * (0.983729 * x + 0.432951) + 0.238081); return clamp(B * x, vec3f(0.0), vec3f(1.0));
+}
 @vertex
 fn vs(@builtin(vertex_index) vi : u32) -> @builtin(position) vec4f {
   var p = array<vec2f,3>(vec2f(-1.0,-1.0), vec2f(3.0,-1.0), vec2f(-1.0,3.0));
@@ -658,6 +832,17 @@ fn fs(@builtin(position) fc : vec4f) -> @location(0) vec4f {
   let x = u32(fc.x); let y = u32(fc.y);
   let a = accum[y * W + x];
   var c = a.rgb / max(a.w, 1.0);
+  if (P.dims.z > 0.5) {                               // DECOR DE LA SCENE : étalonnage de la vue
+    let v = fc.xy / P.dims.xy; c = c * P.dims.w * P.grade.x;
+    var bl = vec3f(0.0); for (var i = 0; i < 40; i = i + 1) { let r = 0.13 * (f32(i) + 0.5) / 40.0; let a2 = f32(i) * 2.39996; bl = bl + haloEn(v + vec2f(cos(a2) * P.dims.y / P.dims.x, sin(a2)) * r); }
+    c = c + bl / 40.0 * 0.45;
+    if (P.sol.z > 0.0) { let e = (P.sol.xy - v) / 28.0 * 0.85; var q = v + e * bruit(fc.xy); var sr = vec3f(0.0); var w = 1.0; var t = 0.0;
+      for (var i = 0; i < 28; i = i + 1) { sr = sr + min(haloEn(clamp(q, vec2f(0.0), vec2f(1.0))), vec3f(3.0)) * w; t = t + w; w = w * 0.955; q = q + e; } c = c + sr / t * P.sol.z * 0.34; }
+    c = tone(c * 1.45); let lu = dot(c, vec3f(0.3, 0.6, 0.1)); c = mix(vec3f(lu), c, 1.08); c = c + vec3f(-0.006, 0.0, 0.012) * (1.0 - smoothstep(0.0, 0.35, lu));
+    c = mix(c, c * mix(vec3f(0.95, 0.97, 1.05), vec3f(1.06, 1.0, 0.92), lu), P.grade.y);
+    c = pow(max(c, vec3f(0.0)), vec3f(1.0 / 2.2)); let vq = v - 0.5; c = c * (1.0 - dot(vq, vq) * 0.42);
+    return vec4f(c, 1.0);
+  }
   c = c * P.grade.x;                                  // exposition
   // teinte chaude/froide simple pilotée par la luminance
   let l = clamp((c.r + c.g + c.b) / 3.0, 0.0, 1.0);
@@ -669,12 +854,33 @@ fn fs(@builtin(position) fc : vec4f) -> @location(0) vec4f {
 }
 `;
 
+  /* halo : hautes lumières moyennées par blocs de 8 pixels, lues par la présentation */
+  const WGSL_HALO = /* wgsl */`
+struct PU { dims : vec4f, grade : vec4f, sol : vec4f };
+@group(0) @binding(0) var<uniform> P : PU;
+@group(0) @binding(1) var<storage, read> accum : array<vec4f>;
+@group(0) @binding(2) var<storage, read_write> halo : array<vec4f>;
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) g : vec3u) {
+  let W = u32(P.dims.x); let H = u32(P.dims.y); let w = (W + 7u) / 8u; let h = (H + 7u) / 8u;
+  if (g.x >= w || g.y >= h) { return; }
+  var s = vec3f(0.0);
+  for (var y = 0u; y < 8u; y = y + 2u) { for (var x = 0u; x < 8u; x = x + 2u) {
+    let a = accum[min(g.y * 8u + y, H - 1u) * W + min(g.x * 8u + x, W - 1u)];
+    let c = min(a.rgb / max(a.w, 1.0) * P.dims.w * P.grade.x, vec3f(24.0)); let l = max(c.r, max(c.g, c.b));
+    s = s + c * smoothstep(0.75, 2.2, l) / (1.0 + l * 0.12); } }
+  halo[g.y * w + g.x] = vec4f(s / 16.0, 1.0);
+}
+`;
+
   /* ---------- Renderer ---------- */
   RT.create = async function (canvas) {
     if (!RT.available()) throw new Error('WebGPU indisponible');
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
     if (!adapter) throw new Error('Aucun adaptateur WebGPU');
-    const device = await adapter.requestDevice();
+    /* le décor amène de gros tampons : on demande la taille que la carte sait donner */
+    let device; try { const L = adapter.limits; device = await adapter.requestDevice({ requiredLimits: { maxStorageBufferBindingSize: Math.min(L.maxStorageBufferBindingSize, 1073741824), maxBufferSize: Math.min(L.maxBufferSize, 1073741824) } }); }
+    catch (e) { device = await (await navigator.gpu.requestAdapter()).requestDevice(); }
     const ctx = canvas.getContext('webgpu');
     const format = navigator.gpu.getPreferredCanvasFormat();
     ctx.configure({ device, format, alphaMode: 'opaque' });
@@ -698,8 +904,9 @@ fn fs(@builtin(position) fc : vec4f) -> @location(0) vec4f {
       primitive: { topology: 'triangle-list' }
     });
 
-    R.uni = device.createBuffer({ size: 11 * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    R.puni = device.createBuffer({ size: 2 * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    R.haloPipe = device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code: WGSL_HALO }), entryPoint: 'main' } });
+    R.uni = device.createBuffer({ size: 15 * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    R.puni = device.createBuffer({ size: 3 * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
 
     function mkStorage(arr, extraUsage) {
       const b = device.createBuffer({ size: Math.max(16, arr.byteLength), usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | (extraUsage || 0) });
@@ -842,6 +1049,7 @@ fn fs(@builtin(position) fc : vec4f) -> @location(0) vec4f {
         if (R.buffers.tris) { R._makeBinds(); R.reset(); }
       } catch (e) { console.warn('setSkyTex:', e); }
     };
+    /* en décor de scène, la même liaison porte le masque des percements du terrain (canvas) */
     R.setGroundTex = function (bmp) {
       try {
         var t = device.createTexture({ size: [bmp.width, bmp.height], format: 'rgba8unorm',
@@ -856,6 +1064,7 @@ fn fs(@builtin(position) fc : vec4f) -> @location(0) vec4f {
     R.setScene = function (scene) {
       const P = packScene(scene);
       R.scenePacked = P;
+      for (const k of ['tris', 'mats', 'nodes', 'rights', 'uvs', 'nrms']) if (R.buffers[k]) { try { R.buffers[k].destroy(); } catch (e) {} }
       R.buffers.tris = mkStorage(P.triBuf);
       R.buffers.mats = mkStorage(P.matBuf);
       R.buffers.nodes = mkStorage(P.nodeBuf);
@@ -871,6 +1080,8 @@ fn fs(@builtin(position) fc : vec4f) -> @location(0) vec4f {
       const px = R.W * R.H;
       if (R.buffers.accum) R.buffers.accum.destroy();
       R.buffers.accum = device.createBuffer({ size: px * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC });
+      if (R.buffers.halo) R.buffers.halo.destroy();
+      R.buffers.halo = device.createBuffer({ size: Math.ceil(R.W / 8) * Math.ceil(R.H / 8) * 16, usage: GPUBufferUsage.STORAGE });
     };
 
     R._makeBinds = function () {
@@ -896,9 +1107,12 @@ fn fs(@builtin(position) fc : vec4f) -> @location(0) vec4f {
         layout: R.present.getBindGroupLayout(0),
         entries: [
           { binding: 0, resource: { buffer: R.puni } },
-          { binding: 1, resource: { buffer: R.buffers.accum } }
+          { binding: 1, resource: { buffer: R.buffers.accum } },
+          { binding: 2, resource: { buffer: R.buffers.halo } }
         ]
       });
+      R.hbind = device.createBindGroup({ layout: R.haloPipe.getBindGroupLayout(0), entries: [
+        { binding: 0, resource: { buffer: R.puni } }, { binding: 1, resource: { buffer: R.buffers.accum } }, { binding: 2, resource: { buffer: R.buffers.halo } }] });
     };
 
     R.setCamera = function (c) { R.cam = c; R.reset(); };
@@ -935,7 +1149,7 @@ fn fs(@builtin(position) fc : vec4f) -> @location(0) vec4f {
       const right = norm(cross(fwd, c.up || [0, 1, 0]));
       const up = cross(right, fwd);
       const tan = Math.tan((c.fovY || 0.95) * 0.5);
-      const u = new Float32Array(44);
+      const u = new Float32Array(60), A = e.amb || null;
       u.set([c.origin[0], c.origin[1], c.origin[2], tan], 0);
       u.set([right[0], right[1], right[2], c.aspect || (R.W / R.H)], 4);
       u.set([up[0], up[1], up[2], c.aperture || 0], 8);      /* rayon d'ouverture (m) — 0 = sans DoF */
@@ -950,10 +1164,14 @@ fn fs(@builtin(position) fc : vec4f) -> @location(0) vec4f {
       u.set([e.skyTop[0], e.skyTop[1], e.skyTop[2], R.useSky ? 1 : 0], 28);
       u.set([e.skyHor[0], e.skyHor[1], e.skyHor[2], Math.atan2(sd[0], sd[2])], 32);   /* azimut du soleil : la voute photo tourne avec lui */
       u.set([e.skyGround[0], e.skyGround[1], e.skyGround[2], e.skyInt == null ? 1.0 : e.skyInt], 36);
-      u.set([R.nLights || 0, 0, 0, 0], 40);
+      u.set([R.nLights || 0, A ? 1 : 0, A ? A.lamp : 0, A && A.trou ? 1 : 0], 40);
+      if (A) { u.set([A.glow[0], A.glow[1], A.glow[2], A.tv], 44); u.set([A.te, A.eau, A.flat, A.dec], 48); u.set([A.cen[0], A.cen[1], 0, 0], 52); if (A.trou) u.set(A.trou, 56); }
       device.queue.writeBuffer(R.uni, 0, u);
-      const pu = new Float32Array(8);
-      pu.set([R.W, R.H, 0, 0], 0);
+      const pu = new Float32Array(12);
+      pu.set([R.W, R.H, A ? 1 : 0, A ? A.ex : 1], 0);
+      if (A) { const z = sd[0] * fwd[0] + sd[1] * fwd[1] + sd[2] * fwd[2];                    /* soleil à l'écran, pour les rayons */
+        if (z > 0.001) { const X = 0.5 + 0.5 * (sd[0] * right[0] + sd[1] * right[1] + sd[2] * right[2]) / (z * tan * (c.aspect || (R.W / R.H))), Y = 0.5 - 0.5 * (sd[0] * up[0] + sd[1] * up[1] + sd[2] * up[2]) / (z * tan);
+          const off = Math.max(Math.abs(X - 0.5), Math.abs(Y - 0.5)); pu.set([X, Y, Math.max(0, 1 - Math.max(0, off - 0.4) * 1.7), 0], 8); } }
       pu.set([e.expo == null ? 1.0 : e.expo, e.warm == null ? 0.5 : e.warm, 0, 0], 4);
       device.queue.writeBuffer(R.puni, 0, pu);
     };
@@ -965,6 +1183,7 @@ fn fs(@builtin(position) fc : vec4f) -> @location(0) vec4f {
       const cp = enc.beginComputePass();
       cp.setPipeline(R.pipe); cp.setBindGroup(0, R.bind);
       cp.dispatchWorkgroups(Math.ceil(R.W / 8), Math.ceil(R.H / 8));
+      if (R.env.amb) { cp.setPipeline(R.haloPipe); cp.setBindGroup(0, R.hbind); cp.dispatchWorkgroups(Math.ceil(R.W / 64), Math.ceil(R.H / 64)); }
       cp.end();
       const rp = enc.beginRenderPass({ colorAttachments: [{ view: R.ctx.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 1 } }] });
       rp.setPipeline(R.present); rp.setBindGroup(0, R.pbind); rp.draw(3);

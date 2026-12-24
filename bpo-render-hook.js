@@ -25,13 +25,118 @@
           typeof instanceFaces === 'function') {
         var out = [];
         for (var i = 0; i < SCENE.instances.length; i++) {
-          var fs; try { fs = instanceFaces(SCENE.instances[i]); } catch (e) { fs = null; }
+          var in1 = DECOR ? sansPlantes(SCENE.instances[i]) : SCENE.instances[i]; if (!in1) continue;   /* décor : les plantes viennent du lot de feuillage */
+          var fs; try { fs = instanceFaces(in1); } catch (e) { fs = null; }
           if (fs) for (var k = 0; k < fs.length; k++) out.push(fs[k]);
         }
-        if (out.length) return out;
+        if (out.length || DECOR) return out;
       }
     } catch (e) {}
+    if (DECOR) return [];                                      /* plante vue seule : elle est dans le lot */
     return (typeof FC !== 'undefined' && FC) ? FC : [];
+  }
+
+  /* ==== DÉCOR DE LA SCÈNE (24/12/2026, demande AL : « on a changé la scène et la végétation, render ne suit pas ») ====
+     bpo-ambiance.js donne ce que montre la vue (BPO_ambiance.rendu) : soleil, ciel, terrain, bâtiments, plantes,
+     percements, eau. On en fait des lots compacts pour le moteur. DECOR = null : rendu classique, inchangé. */
+  var DECOR = null, DECOR_NON = false, CIEL_ATTENTE = null, TUILES_VEG = null;
+  function lin3(r, g, b) { return [Math.pow(Math.max(0, r), 2.2), Math.pow(Math.max(0, g), 2.2), Math.pow(Math.max(0, b), 2.2)]; }
+  /* les 8 cases de l'atlas (rouge = découpe, vert = nuance) -> tuiles 512, nuance en couleur et découpe en alpha */
+  function tuilesVeg() {
+    if (TUILES_VEG) return TUILES_VEG;
+    var at = window.BPO_vegetation.atlas(), out = [];
+    for (var k = 0; k < 8; k++) {
+      var c = document.createElement('canvas'); c.width = c.height = 512; var g = c.getContext('2d', { willReadFrequently: true });
+      if (k < 7) g.drawImage(at, (k % 4) * 256, (k >> 2) * 256, 256, 256, 0, 0, 512, 512); else { g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512); }
+      var im = g.getImageData(0, 0, 512, 512), d = im.data;
+      for (var i = 0; i < d.length; i += 4) { var a = d[i], v = a > 8 ? Math.min(255, d[i + 1] * 255 / a) : 0; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = a > 150 ? 255 : a < 64 ? 0 : (a - 64) * 255 / 86; }
+      out.push({ data: d, w: 512, h: 512 });
+    }
+    return (TUILES_VEG = out);
+  }
+  function sansPlantes(i) {
+    if (!i) return null; if (i.mode === 'vegetation') return null;
+    if (!(i.group && i.children)) return i;
+    var ch = i.children.map(sansPlantes).filter(Boolean); if (!ch.length) return null;
+    return (ch.length === i.children.length && ch.every(function (c, k) { return c === i.children[k]; })) ? i : Object.assign({}, i, { children: ch });
+  }
+  function lot(n, mat, avec) { return { n: n, mat: mat, p: new Float32Array(n * 9), vn: avec.vn ? new Float32Array(n * 9) : null, uv: avec.uv ? new Float32Array(n * 6) : null, col: avec.col ? new Float32Array(n * 3) : null }; }
+  function smooth(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
+  /* lots du décor ; mats reçoit les matières (mode = numéro lu par le shader), couche0 = première couche des tuiles de feuillage */
+  function lotsDecor(D, mats, couche0) {
+    var B = [], g = 4242, rnd = function () { g = (g * 1664525 + 1013904223) >>> 0; return g / 4294967296; };
+    var mat = function (mode, opt) { mats.push(Object.assign({ albedo: [0.2, 0.2, 0.2], metal: 0, rough: 0.9, alpha: 1, ior: 1.5, emissive: [0, 0, 0], mode: mode }, opt || {})); return mats.length - 1; };
+    /* maillages du décor : 11 flottants par sommet (position, normale, couleur, matière, occlusion) */
+    var MODE = { 5: 8, 6: 9, 7: 10, 8: 11, 9: 12 }, idM = {};
+    D.mailles.forEach(function (d) {
+      var par = {}, i; for (i = 0; i + 32 < d.length; i += 33) { var m = MODE[Math.round(d[i + 9])] || 12; (par[m] = par[m] || []).push(i); }
+      Object.keys(par).forEach(function (m) {
+        if (idM[m] == null) idM[m] = mat(+m, +m === 8 ? { alpha: 0.9 } : null); /* le relief ne porte pas d'ombre, comme dans la vue */ var L = par[m], b = lot(L.length, idM[m], { vn: 1, col: 1 });
+        L.forEach(function (o, t) { for (var v = 0; v < 3; v++) for (var k = 0; k < 3; k++) { b.p[t * 9 + v * 3 + k] = d[o + v * 11 + k]; b.vn[t * 9 + v * 3 + k] = d[o + v * 11 + 3 + k]; } b.col.set(lin3(d[o + 6], d[o + 7], d[o + 8]), t * 3); });
+        B.push(b);
+      });
+    });
+    if (D.mer.length) { var bm = lot(D.mer.length / 9, mat(14), {}); bm.p.set(D.mer); B.push(bm); }
+    /* plantes : cartes de feuillage, plus ou moins nombreuses selon la distance, comme dans la vue */
+    var LOD = [1, 0.55, 0.22], MAX = 300000, tot = 0, L2 = [], nT = 0, o = D.oeil;
+    D.plantes.forEach(function (P) { P.l.forEach(function (a) {
+      var d = Math.hypot(a[0] - o[0], a[1] + a[6] * 0.5 - o[1], a[2] - o[2]) / Math.max(1.5, a[6]), q = LOD[d < 4.5 ? 0 : d < 12 ? 1 : 2];
+      tot += P.cartes.length * q; nT += P.tronc.length / 33; L2.push([P, a, q]); }); });
+    var part = Math.min(1, MAX / Math.max(1, tot)), nF = D.feu.length / 12, nC = nF;
+    L2.forEach(function (e) { e[2] = Math.max(e[0].entier ? 0.3 : 0.02, e[2] * part); e[3] = Math.max(1, Math.round(e[0].cartes.length * e[2])); nC += e[3]; });
+    if (idM[9] == null) idM[9] = mat(9);
+    var bt = lot(nT, idM[9], { vn: 1, col: 1 }), it = 0, par = []; for (var t0 = 0; t0 < 8; t0++) par.push([]);
+    /* une carte : centre, demi-taille, normale d'ensemble, rotation, couleur, type. Tournée à moitié vers l'œil, à moitié au hasard. */
+    function carte(x, y, z, t, nx, ny, nz, r, cr, cg, cb, ty) {
+      var fx, fy, fz;
+      if (ty === 4) { var aa = rnd() * 6.2832; fx = Math.cos(aa); fy = 0.06; fz = Math.sin(aa); }
+      else { var ex = o[0] - x, ey = o[1] - y, ez = o[2] - z, le = Math.hypot(ex, ey, ez) || 1; fx = ex / le * 0.9 + nx * 0.3 + (rnd() - 0.5) * 1.3; fy = ey / le * 0.9 + ny * 0.3 + (rnd() - 0.5) * 1.1; fz = ez / le * 0.9 + nz * 0.3 + (rnd() - 0.5) * 1.3; }
+      var lf = Math.hypot(fx, fy, fz) || 1; fx /= lf; fy /= lf; fz /= lf;
+      var ux = fz, uz = -fx, lu = Math.hypot(ux, uz) || 1; ux /= lu; uz /= lu;              /* u = Y x f */
+      var vx = fy * uz, vy = fz * ux - fx * uz, vz = -fy * ux, c = Math.cos(r) * t, s2 = Math.sin(r) * t;   /* v = f x u */
+      par[ty].push(x, y, z, ux * c + vx * s2, vy * s2, uz * c + vz * s2, vx * c - ux * s2, vy * c, vz * c - uz * s2, nx, ny, nz, cr, cg, cb);
+    }
+    L2.forEach(function (e) {
+      var P = e[0], a = e[1], n = e[3], k = Math.abs(a[3]), c = a[4], s2 = a[5], G = Math.pow(e[2], -0.42), T = P.tronc, i, v;
+      for (i = 0; i < n; i++) { var q = P.cartes[i], x = q[0] * k, z = q[2] * k, ty = Math.floor(q[11]), w = Math.pow(q[8], 2.2), w1 = Math.pow(q[9], 2.2), w2 = Math.pow(q[10], 2.2);
+        carte(a[0] + c * x + s2 * z, a[1] + q[1] * k, a[2] - s2 * x + c * z, q[3] * k * G, c * q[4] + s2 * q[6], q[5], -s2 * q[4] + c * q[6], q[7], w, w1, w2, ty); }
+      for (i = 0; i + 32 < T.length; i += 33, it++) { for (v = 0; v < 3; v++) { var h = i + v * 11, j = it * 9 + v * 3;
+          bt.p[j] = (c * T[h] + s2 * T[h + 2]) * k + a[0]; bt.p[j + 1] = T[h + 1] * k + a[1]; bt.p[j + 2] = (-s2 * T[h] + c * T[h + 2]) * k + a[2];
+          bt.vn[j] = c * T[h + 3] + s2 * T[h + 5]; bt.vn[j + 1] = T[h + 4]; bt.vn[j + 2] = -s2 * T[h + 3] + c * T[h + 5]; }
+        bt.col.set(lin3(T[i + 6], T[i + 7], T[i + 8]), it * 3); }
+    });
+    for (var f = 0; f < nF; f++) { var F = D.feu, h2 = f * 12, cc = lin3(F[h2 + 8], F[h2 + 9], F[h2 + 10]); carte(F[h2], F[h2 + 1], F[h2 + 2], F[h2 + 3], F[h2 + 4], F[h2 + 5], F[h2 + 6], F[h2 + 7], cc[0], cc[1], cc[2], F[h2 + 11] < 1 ? 0 : 2); }
+    if (it) { bt.n = it; B.push(bt); }
+    var UV = [0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0], CO = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]];
+    par.forEach(function (d, ty) { var n = d.length / 15; if (!n) return; var b = lot(n * 2, mat(6, { leafLayer: couche0 + ty + 1 }), { vn: 1, uv: 1, col: 1 });
+      for (var i = 0; i < n; i++) { var q = i * 15, w = i * 18; for (var v = 0; v < 6; v++) for (var k = 0; k < 3; k++) { b.p[w + v * 3 + k] = d[q + k] + CO[v][0] * d[q + 3 + k] + CO[v][1] * d[q + 6 + k]; b.vn[w + v * 3 + k] = d[q + 9 + k]; }
+        b.uv.set(UV, i * 12); b.col[i * 6] = b.col[i * 6 + 3] = d[q + 12]; b.col[i * 6 + 1] = b.col[i * 6 + 4] = d[q + 13]; b.col[i * 6 + 2] = b.col[i * 6 + 5] = d[q + 14]; }
+      B.push(b); });
+    /* herbe : mêmes brins que la vue, semés plus loin ; rien dans l'emprise des objets, les bassins, la rue ou la plage */
+    var RG = RENDER_GRASS_R / 3.4;
+    if (RG > 0 && D.dec !== 3 && o[1] < 40 && !(window.PREFS && PREFS.grass === 0)) {
+      var px = function (m) { if (!m) return null; var W = m.c.width, d = m.g.getImageData(0, 0, W, W).data, b = m.bb; return function (x, z) { var u = (x - b[0]) / b[2], v = (z - b[1]) / b[3]; return u > 0 && v > 0 && u < 1 && v < 1 && d[((v * W | 0) * W + (u * W | 0)) * 4] > 76; }; };
+      var surPied = px(D.pied), surTrou = px(D.trou), k0 = Math.max(0, 1 - 12 / Math.max(12, Math.hypot(o[0] - D.cible[0], o[1] - D.cible[1], o[2] - D.cible[2]))) * 0.9, X0 = D.cible[0] + (o[0] - D.cible[0]) * k0, Z0 = D.cible[2] + (o[2] - D.cible[2]) * k0;
+      var nb = Math.min(170000, Math.round(Math.PI * RG * RG * 78)), bh = lot(nb * 3, mat(7, { alpha: 0.9 }), { vn: 1, col: 1 }), w3 = 0;
+      for (var ib = 0; ib < nb; ib++) {
+        var ra = Math.sqrt(rnd()) * RG, an = rnd() * 6.2832, x = X0 + Math.cos(an) * ra, z = Z0 + Math.sin(an) * ra, H = (0.05 + 0.075 * rnd()) * (1 - smooth(0.6 * RG, RG, ra)), av = rnd() * 6.2832, pe = 0.2 + 0.7 * rnd(), to = rnd(), qx = x - D.cen[0], qz = z - D.cen[1];
+        if (H < 0.006 || (surPied && surPied(x, z)) || (surTrou && surTrou(x, z))) continue;
+        if (D.dec === 2 && Math.max(Math.abs(qx), Math.abs(qz)) - (D.flat - 14) > 5.6) continue;
+        if (D.dec === 4 && D.cote(qx, qz) > -7) continue;
+        if (D.dec > 5 && Math.hypot(qx, qz) > D.flat - (D.dec === 7 ? 8 : -6)) continue;
+        var y = D.relief(x, z) - 0.03, dx = Math.cos(av), dz = Math.sin(av), W1 = 0.0065 * (1 + Math.hypot(o[0] - x, o[1] - y, o[2] - z) * 0.16), lx = dx * pe * H + 0.05 * H, lz = dz * pe * H + 0.03 * H;
+        var pt = function (k, c2) { var w4 = c2 * W1 * (1 - k * 0.92); return [x + lx * k * k - dz * w4, y + H * k * (1 - 0.22 * k * pe), z + lz * k * k + dx * w4]; }, p0 = pt(0, -1), p1 = pt(0, 1), p2 = pt(0.6, -1), p3 = pt(0.6, 1), p4 = pt(1, 0), nl = 1 / Math.hypot(dx * 0.45, 1, dz * 0.45), N3 = [dx * 0.45 * nl, nl, dz * 0.45 * nl];
+        [[p0, p1, p3], [p0, p3, p2], [p2, p3, p4]].forEach(function (T3) { for (var v = 0; v < 3; v++) { bh.p.set(T3[v], w3 * 9 + v * 3); bh.vn.set(N3, w3 * 9 + v * 3); } bh.col[w3 * 3] = 0.075 + 0.060 * to; bh.col[w3 * 3 + 1] = 0.115 + 0.050 * to; bh.col[w3 * 3 + 2] = 0.024 + 0.018 * to; w3++; });
+      }
+      if (w3) { bh.n = w3; B.push(bh); }
+    }
+    return B;
+  }
+  /* lumière du décor : soleil (direction, couleur), ciel, étalonnage. force = curseur ☀ (1 = comme la vue) */
+  function envDecor(D) {
+    var C = D.ciel, t = D.trou;
+    return { sunDir: D.dir.slice(), sunColor: C.sun, sunIntensity: 1, sunAngle: 0.008, skyTop: C.zen, skyHor: C.hor, skyGround: [0, 0, 0], skyInt: 1, expo: 1, warm: 0,
+      amb: { glow: C.glow, ex: C.ex, lamp: C.lamp, tv: D.tv, te: D.te, eau: D.eau, flat: D.flat, dec: D.dec, cen: D.cen, trou: t ? t.bb : null } };
   }
 
   /* ---- extraction de la scène (triangles + matériaux) ---- */
@@ -269,8 +374,19 @@
       return out;
     }
     var bb = [1e30, 1e30, 1e30, -1e30, -1e30, -1e30];
+    if (DECOR) for (var kv = 0; kv < 8; kv++) { vegLayers['__decor' + kv] = kv; vegList.push('__decor' + kv); }
+    /* teintes posées sur un pan de plus de 1,5 m2 : c'est un enduit ou une peinture, pas de l'inox (la façade reflétait le jardin) */
+    var peinte = {};
+    if (DECOR) faces.forEach(function (f) {
+      var V = f.verts, c = f.col; if (!V || V.length < 3 || !c || f.tex || (f.n && Math.abs(f.n[1]) > 0.5)) return;
+      var x = 0, y = 0, z = 0; for (var q = 0; q < V.length; q++) { var A = V[q], B = V[(q + 1) % V.length]; x += A[1] * B[2] - A[2] * B[1]; y += A[2] * B[0] - A[0] * B[2]; z += A[0] * B[1] - A[1] * B[0]; }
+      if (Math.hypot(x, y, z) > 3) peinte[(c[0] | 0) + '_' + (c[1] | 0) + '_' + (c[2] | 0)] = 1;
+    });
+    /* eau d'un bassin : même critère que bpo-ambiance.js */
+    function estEau(f) { if (!DECOR || f.al == null || f.al >= 0.98 || !f.n || f.n[1] <= 0.9 || !f.col || f.col[2] <= f.col[0] + 8) return false; for (var q = 0; q < f.verts.length; q++) if (f.verts[q][1] < 0.3) return true; return false; }
     function matIndex(f) {
       var col = f.col, al = f.al, tex = f.tex || '';
+      if (estEau(f)) { if (matMap.__eau == null) { matMap.__eau = mats.length; mats.push({ albedo: [0.5, 0.7, 0.8], metal: 0, rough: 0.05, alpha: 0.25, ior: 1.33, emissive: [0, 0, 0], mode: 13 }); } return matMap.__eau; }
       /* carte de FEUILLAGE (veg:1 posé par le volet paysager) : un matériau par
          tuile — découpe stochastique + translucidité côté moteur (mode 4).
          MAILLAGE TEXTURÉ opq:1 (24/08, humains) : même canal, en mode 5 —
@@ -315,7 +431,7 @@
       }
       var r = (col && col[0]) | 0, g = (col && col[1]) | 0, b = (col && col[2]) | 0;
       var glass = (al != null && al < 0.98);
-      var key = r + '_' + g + '_' + b + '_' + (glass ? 'v' : 'o') + (tex ? ('_t' + tex) : '');
+      var key = r + '_' + g + '_' + b + '_' + (glass ? 'v' : 'o') + (tex ? ('_t' + tex) : '') + (DECOR && f.n && Math.abs(f.n[1]) > 0.5 ? '_h' : '');   /* dessus d'une dalle : sans le métal de ses chants */
       if (matMap[key] != null) return matMap[key];
       /* Face TEXTURÉE (16/08) : le rendu photo ne sait pas encore échantillonner
          les textures — on prend au moins leur TEINTE MOYENNE (TEX_AVGCOL) plutôt
@@ -330,14 +446,15 @@
       var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
       var sat = mx > 0 ? (mx - mn) / mx : 0;
       var horiz = !!(f.n && Math.abs(f.n[1]) > 0.5);
-      var metallic = (!glass && !tex && !horiz && mx > 150 && sat < 0.14) ? 0.75 : 0.0;
+      var metallic = (!glass && !tex && !horiz && mx > 150 && sat < 0.14 && !(DECOR && (mx >= 226 || peinte[r + '_' + g + '_' + b]))) ? 0.75 : 0.0;
       var m = { albedo: alb, metal: metallic, rough: metallic > 0 ? 0.22 : 0.62,
                 alpha: glass ? 0.25 : 1.0, ior: 1.5, emissive: [0, 0, 0] };
-      if (/gazon|grass/i.test(String(tex))) m.grass = 3;   /* gazon au sol : tuile photo mappée au rendu */
+      if (/gazon|grass/i.test(String(tex))) m.grass = DECOR ? 1 : 3;   /* gazon au sol : tuile photo mappée au rendu */
       var idx = mats.length; mats.push(m); matMap[key] = idx; return idx;
     }
     for (var i = 0; i < faces.length; i++) {
       var f = faces[i], vs = f.verts; if (!vs || vs.length < 3) continue;
+      if (DECOR && f.tex === 'staff_ombre') continue;
       var mi = matIndex(f);
       var _uv = f.uv;
       if (!(_uv && _uv.length === vs.length) && tuileMur(f)) { try { _uv = uvPlan(f); } catch (e) { _uv = null; } }
@@ -365,6 +482,12 @@
         bb[0] = Math.min(bb[0], p[0]); bb[1] = Math.min(bb[1], p[1]); bb[2] = Math.min(bb[2], p[2]);
         bb[3] = Math.max(bb[3], p[0]); bb[4] = Math.max(bb[4], p[1]); bb[5] = Math.max(bb[5], p[2]);
       }
+    }
+    if (DECOR) {
+      var lots = lotsDecor(DECOR, mats, 0), nb = 0; lots.forEach(function (b) { nb += b.n; });
+      if (bb[0] > bb[3]) bb = [-1, 0, -1, 1, 1, 1];
+      try { window.__RTSCENE = { nTris: tris.length, nMats: mats.length, bulk: nb, vegTiles: vegList.slice() }; } catch (_e) {}
+      return { triangles: tris, materials: mats, bb: bb, vegTiles: vegList, bulk: lots, total: tris.length + nb };
     }
     // Sol : plan d'herbe à y = 0, EXACTEMENT comme le plancher du viewer WebGL
     // (WGL.floorBuf est un quad à Y=0). L'ancien `min(0, bb[1])` suivait le point
@@ -722,14 +845,18 @@
       } };
     vp.appendChild(host);
 
+    /* le décor affiché dans la vue (null en Classique, en vue orthographique, sans WebGL 2, ou ciel choisi à la main) */
+    DECOR = null; if (!DECOR_NON) try { DECOR = (window.BPO_ambiance && BPO_ambiance.rendu) ? BPO_ambiance.rendu() : null; } catch (e) { console.warn('[rendu] décor de la scène indisponible :', e && e.message); }
+    window.BPO_RENDU_OUVERT = 1;                               /* la vue, cachée dessous, laisse la carte graphique au rendu */
     try {
       renderer = await BPO_RT.create(overlay);
     } catch (e) { alert('Init WebGPU échouée : ' + e.message); close(); return; }
 
-    var env = getEnv();
+    var env = DECOR ? envDecor(DECOR) : getEnv();
     /* les DERNIERS réglages de l'utilisateur priment sur les défauts */
     var RP = rpLoad();
-    if (RP) {
+    if (RP && DECOR) { if (RP.interior != null) INTERIOR_ON = !!RP.interior; if (RP.grassR != null) RENDER_GRASS_R = RP.grassR; }
+    else if (RP) {
       if (RP.sun != null) env.sunIntensity = RP.sun;
       if (RP.warm != null) env.warm = RP.warm;
       if (RP.expo != null) env.expo = RP.expo;
@@ -753,8 +880,8 @@
       CRED_PRISE = false;
       try { CRED_TXT = credTexte(CRED_FACES); } catch (eCred) { CRED_TXT = ''; }   /* crédits des données : ce que montre la vue rendue */
       CRED_FACES = null;
-      if (!sc.triangles.length) { alert('Aucune géométrie à rendre.'); close(); return; }
-      renderer.setScene({ triangles: sc.triangles, materials: sc.materials });
+      if (!sc.triangles.length && !sc.bulk) { alert('Aucune géométrie à rendre.'); close(); return; }
+      renderer.setScene({ triangles: sc.triangles, materials: sc.materials, bulk: sc.bulk });
       _tick('setScene/BVH');
       /* tuiles de feuillage -> tableau de textures du moteur (ordre = couches) */
       if (sc.vegTiles && sc.vegTiles.length && renderer.setVegTiles) {
@@ -762,6 +889,7 @@
            la premiere tuile) : les tuiles humains (1024/256) et staffage (512)
            cohabitent -> recalibrage canvas des discordantes, memoise. */
         var _tl = sc.vegTiles.map(function (n) {
+          if (n.indexOf('__decor') === 0) return tuilesVeg()[+n.slice(7)];
           var T = (window.TEX_IMAGES && TEX_IMAGES[n]); return (T && T.data) ? T : null;
         });
         /* 512 FIXE : prendre la taille de la premiere tuile faisait gonfler
@@ -794,20 +922,22 @@
       }
       renderer.setCamera(getCamera(W / H));
       renderer.setEnv(env);
-      renderer.setOpts({ bounces: 5 });
-      console.log('[rendu] demarrage :', _TL.join(' | '), '| tris=' + sc.triangles.length);
+      if (DECOR && DECOR.trou) renderer.setGroundTex(await createImageBitmap(DECOR.trou.c));   /* masque des bassins */
+      renderer.setOpts({ bounces: DECOR ? 7 : 5 });
+      console.log('[rendu] demarrage :', _TL.join(' | '), '| tris=' + (sc.total || sc.triangles.length));
     } catch (e) { console.error('Rendu photo :', e); alert('Rendu photo — erreur : ' + e.message); close(); return; }
     /* Curseurs. Ceux qui changent la LUMIÈRE (soleil, direction) vident
        l'accumulateur via setEnv/reset ; exposition et ambiance sont du
        post-traitement, instantanés (pas de reset). */
     var ae = azElFromDir(env.sunDir), az = ae[0], el = ae[1];
     /* soleil mémorisé — sauf si la scène impose le sien (SUN.on) */
-    if (RP && RP.az != null && !(window.SUN && SUN.on)) { az = RP.az; el = RP.el != null ? RP.el : el;
+    if (!DECOR && RP && RP.az != null && !(window.SUN && SUN.on)) { az = RP.az; el = RP.el != null ? RP.el : el;
       env.sunDir = dirFromAzEl(az, el); env.sunColor = sunTint(el); renderer.setEnv(env); }
     function rpSnap() {
       /* PARTIR de l'objet memorise : px/py (position de la palette), focal et
          rw/rh y vivent aussi — un objet neuf les perdrait */
       var o = rpLoad() || {};
+      if (DECOR) { o.interior = INTERIOR_ON; o.grassR = RENDER_GRASS_R; o.focal = FOCAL_MM; o.rw = RW_SET; o.rh = RH_SET; o.fmt = FMT; o.apN = APERTURE_N; rpSave(o); return; }   /* les réglages du ciel classique restent les siens */
       o.sun = env.sunIntensity; o.warm = env.warm; o.expo = env.expo; o.az = az; o.el = el;
       o.skyTop = env.skyTop; o.skyHor = env.skyHor; o.skyGround = env.skyGround; o.skyInt = env.skyInt;
       o.sunAngle = env.sunAngle; o.ground = GROUND_MODE; o.interior = INTERIOR_ON; o.photoSky = PHOTO_SKY;
@@ -816,7 +946,8 @@
     }
     function applySun() {
       env.sunDir = dirFromAzEl(az, el);
-      env.sunColor = sunTint(el);
+      if (DECOR) { var C = BPO_ambiance.ciel(el); env.sunColor = C.sun; env.skyTop = C.zen; env.skyHor = C.hor; env.amb.glow = C.glow; env.amb.ex = C.ex; env.amb.lamp = C.lamp; applyLights(); }
+      else env.sunColor = sunTint(el);
       renderer.setEnv(env);                 // recharge les uniformes + reset
     }
     /* ---- Image : focale + dimensions du rendu (26/08, demande AL) ---- */
@@ -949,20 +1080,20 @@
     dimRow.appendChild(bDimOk); dimRow.appendChild(bDimAuto);
     menu.insertBefore(dimRow, bPng);
     var sSun = mkSlider('☀', 0, 6, 0.1, env.sunIntensity, function (v) { env.sunIntensity = v; renderer.setEnv(env); rpSnap(); });
-    var sEl  = mkSlider('↕', 4, 85, 1, el, function (v) { el = v; applySun(); rpSnap(); });      // hauteur
+    var sEl  = mkSlider('↕', DECOR ? -9 : 4, 85, 1, el, function (v) { el = v; applySun(); rpSnap(); });      // hauteur
     var sAmb = mkSlider(tr('Amb'), 0, 1, 0.05, env.warm, function (v) { env.warm = v; rpSnap(); });
     /* Sélecteur de SOL : change le mode du matériau sol et recharge la scène
        (rebuild BVH + reset accumulateur). herbe / béton / aplat. */
     var groundMat = null; for (var _gi = 0; _gi < sc.materials.length; _gi++) { if (sc.materials[_gi]._ground) groundMat = sc.materials[_gi]; }
     /* herbe = tuile photo mappée dès qu'elle est chargée (repli : procédurale) */
     function solEffectif(mode) { return (mode === 1 && GAZON_BMP) ? 3 : mode; }
-    menu.appendChild(mkGroundSelect(function (mode) {
+    if (!DECOR) menu.appendChild(mkGroundSelect(function (mode) {
       GROUND_MODE = mode;
-      if (groundMat) { groundMat.grass = solEffectif(mode); renderer.setScene({ triangles: sc.triangles, materials: sc.materials }); }
+      if (groundMat) { groundMat.grass = solEffectif(mode); renderer.setScene({ triangles: sc.triangles, materials: sc.materials, bulk: sc.bulk }); }
       rpSnap();
     }));
     var bHerbe = mkBtn('');
-    function updHerbe() { bHerbe.textContent = (RENDER_GRASS_R === 0) ? 'Sans herbe' : ('Herbe ' + RENDER_GRASS_R + ' m'); }
+    function updHerbe() { bHerbe.textContent = (RENDER_GRASS_R === 0) ? 'Sans herbe' : ('Herbe ' + (DECOR ? Math.round(RENDER_GRASS_R / 3.4) : RENDER_GRASS_R) + ' m'); }
     updHerbe();
     bHerbe.title = 'Herbe 3D au rendu : 90 m (finale) / 45 m (brouillon, demarrage bien plus court) / sans';
     bHerbe.onclick = function () {
@@ -972,15 +1103,19 @@
       groundMat = null;
       for (var gi2 = 0; gi2 < sc.materials.length; gi2++) { if (sc.materials[gi2]._ground) groundMat = sc.materials[gi2]; }
       if (groundMat) groundMat.grass = solEffectif(GROUND_MODE);
-      renderer.setScene({ triangles: sc.triangles, materials: sc.materials });
+      renderer.setScene({ triangles: sc.triangles, materials: sc.materials, bulk: sc.bulk });
       rpSnap();
     };
     menu.appendChild(bHerbe);
-    loadGazon(renderer, function () {
-      if (GROUND_MODE === 1 && groundMat && groundMat.grass !== 3) { groundMat.grass = 3; renderer.setScene({ triangles: sc.triangles, materials: sc.materials }); }
+    if (!DECOR) loadGazon(renderer, function () {
+      if (GROUND_MODE === 1 && groundMat && groundMat.grass !== 3) { groundMat.grass = 3; renderer.setScene({ triangles: sc.triangles, materials: sc.materials, bulk: sc.bulk }); }
     });
     /* Lumières : éclairage intérieur auto (toggle) + lampes manuelles de la scène. */
-    function applyLights() { renderer.setLights((INTERIOR_ON ? autoInteriorLights(sc.bb) : []).concat(gatherManualLights())); }
+    function applyLights() { 
+      var L = (INTERIOR_ON ? autoInteriorLights(sc.bb) : []), M = gatherManualLights();
+      /* décor : même force de lampe que la vue, éteintes en plein jour */
+      if (DECOR) { L.forEach(function (l) { l.intensity *= 0.3; }); M.forEach(function (l) { l.intensity *= 0.157 * env.amb.lamp; }); M = M.filter(function (l) { return l.intensity > 1e-3; }); }
+      renderer.setLights(L.concat(M)); }
     applyLights();
     var bInt = mkBtn('Intérieur'); bInt.title = 'Éclairage intérieur automatique (lampes chaudes au plafond)';
     bInt.onmouseenter = null; bInt.onmouseleave = null;
@@ -991,9 +1126,12 @@
     /* Sélecteur d'AMBIANCE DE CIEL : applique un preset (dégradé + soleil) et
        resynchronise les curseurs soleil/hauteur/ambiance. */
     /* restauration du ciel photo memorise */
-    PHOTO_SKY = (RP && RP.photoSky) || '';
+    PHOTO_SKY = DECOR ? '' : ((RP && RP.photoSky) || '');
     if (PHOTO_SKY) loadCiel(PHOTO_SKY, renderer);
-    menu.appendChild(mkSkySelect(function (p) {
+    var selCiel = mkSkySelect(function (p) {
+      /* passer du décor à un ciel classique (ou l'inverse) change le sol et les plantes : on relance */
+      if (p.decor) { DECOR_NON = false; close(); launch(); return; }
+      if (DECOR) { DECOR_NON = true; CIEL_ATTENTE = p; close(); launch(); return; }
       /* p.id present = ciel PHOTO : image + degrade assorti ; sinon retour au
          procedural. L'elevation suggeree (p.el) synchronise le curseur. */
       /* p.photo et non p.id : les presets CLASSIQUES ont aussi un id — sans ce
@@ -1006,7 +1144,8 @@
       renderer.setEnv(env);
       setSliderVal(sSun, p.sun); setSliderVal(sEl, p.el); setSliderVal(sAmb, p.warm);
       rpSnap();
-    }));
+    });
+    menu.appendChild(selCiel);
     menu.appendChild(sSun);
     menu.appendChild(mkSlider('⟳', 0, 360, 1, az, function (v) { az = v; applySun(); rpSnap(); }));   // azimut
     menu.appendChild(sEl);
@@ -1027,7 +1166,7 @@
         });
       };
     })();
-    bClose.onclick = close;
+    bClose.onclick = function () { DECOR_NON = false; close(); };   /* le prochain rendu suit de nouveau la scène */
     /* ---- POINT DE VUE ajustable depuis le rendu (26/08, demande AL) ----
        Memes gestes que le viewer : glisser = orbite, clic droit / Maj = pan,
        molette = zoom vers le curseur. On modifie DIRECTEMENT WGL.cam :
@@ -1073,9 +1212,11 @@
       }, { passive: false });
     })();
     renderer.start();
+    if (CIEL_ATTENTE) { var pA = CIEL_ATTENTE; CIEL_ATTENTE = null; selCiel.choisir(pA); }
   }
 
   function close() {
+    window.BPO_RENDU_OUVERT = 0;
     try { if (renderer) renderer.stop(); } catch (e) {}
     renderer = null;
     if (host && host.parentNode) host.parentNode.removeChild(host);
@@ -1086,7 +1227,7 @@
 
   /* Point d'entrée global : permet à un bouton de app.html (celui qui a remplacé
      le rendu IA dans les paramètres) de lancer le rendu photo. */
-  try { window.BPO_photoRender = launch; window.BPO_rtScene = extractScene; } catch (e) {}
+  try { window.BPO_photoRender = launch; window.BPO_rtScene = extractScene; window.BPO_rtDecor = function () { return DECOR; }; } catch (e) {}
 
   function mkBtn(txt) {
     var b = document.createElement('button'); b.textContent = txt;
@@ -1151,6 +1292,8 @@
     w.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:11px;color:#cfd3da;';
     var s = document.createElement('select');
     s.style.cssText = 'font:11px system-ui;background:#242a33;color:#e8e9ec;border:1px solid #3a4150;border-radius:6px;padding:3px 6px;cursor:pointer;';
+    if (DECOR || DECOR_NON) { var oD = document.createElement('option'); oD.value = 'decor'; oD.textContent = (BPO_ambiance.tr || tr)('Décor naturel'); s.appendChild(oD); }
+    if (DECOR_NON) s.value = '1';
     SKY_PRESETS.forEach(function (p, i) { var o = document.createElement('option'); o.value = i; o.textContent = p.label; s.appendChild(o); });
     CIELS_PHOTO.forEach(function (p) { var o = document.createElement('option'); o.value = 'ph:' + p.id; o.textContent = p.label; s.appendChild(o); });
     if (PHOTO_SKY) s.value = 'ph:' + PHOTO_SKY;   /* reflete le ciel restaure des preferences */
@@ -1158,13 +1301,16 @@
     s.onmouseleave = function () { s.style.borderColor = '#3a4150'; };
     s.onchange = function () {
       var v = String(s.value);
+      if (v === 'decor') { fn({ decor: 1 }); return; }
       if (v.indexOf('ph:') === 0) {
         var id = v.slice(3), p = null;
         for (var i = 0; i < CIELS_PHOTO.length; i++) { if (CIELS_PHOTO[i].id === id) p = CIELS_PHOTO[i]; }
         if (p) fn(p);
       } else { fn(SKY_PRESETS[+v]); }
     };
-    w.appendChild(document.createTextNode('Ciel')); w.appendChild(s); return w;
+    w.appendChild(document.createTextNode('Ciel')); w.appendChild(s);
+    w.choisir = function (p) { s.value = p.photo ? 'ph:' + p.id : String(SKY_PRESETS.indexOf(p)); fn(p); };
+    return w;
   }
   /* Sélecteur de SOL : herbe / béton / aplat (procéduraux dans le path tracer). */
   function mkGroundSelect(fn) {

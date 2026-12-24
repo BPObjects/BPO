@@ -423,12 +423,14 @@ const cleTout = i => cleInst(i) + (i.group && i.children ? JSON.stringify(i.chil
 function charge(it) {
   const veg = recolte(it, [], []), nu = veg.length ? (estVeg(it) ? null : sansVeg(it)) : it, faces = (nu && !(nu.group && nu.children && !nu.children.length) && scnLocalFaces(nu)) || [], lots = new Map(), o = { lots: [], eaux: [], bb: [1e9,1e9,1e9,-1e9,-1e9,-1e9], pied: [], nf: faces.length+veg.length, veg };
   for (const v of veg) { let M = null; for (const c of v.ch) M = M ? mul(M, scnModel(c)) : scnModel(c); const p = M ? [M[12],M[13],M[14]] : [0,0,0], h = (v.q.h || 700)/100, w = v.q.essence === 'haie' ? (v.q.lon || 300)/200 : h*.25; for (let k = 0; k < 3; k++) { const e = k === 1 ? 0 : w; o.bb[k] = Math.min(o.bb[k], p[k]-e); o.bb[k+3] = Math.max(o.bb[k+3], p[k]+(k === 1 ? h : e)); } }
+  const peinte = {}, clef = c => c[0]+','+c[1]+','+c[2]; // teintes posées sur un pan de plus de 1,5 m² : enduit ou peinture, pas inox
+  for (const f of faces) { const V = f.verts, c = f.col; if (!V || V.length < 3 || !c || f.tex || (f.n && Math.abs(f.n[1]) > .5)) continue; let x = 0, y = 0, z = 0; for (let i = 0; i < V.length; i++) { const A = V[i], B = V[(i+1)%V.length]; x += A[1]*B[2]-A[2]*B[1]; y += A[2]*B[0]-A[0]*B[2]; z += A[0]*B[1]-A[1]*B[0]; } if (Math.hypot(x, y, z) > 3) peinte[clef(c)] = 1; }
   for (const f of faces) { const V = f.verts; if (!V || V.length < 3 || f.tex === 'staff_ombre') continue; const c = f.col || [180,180,180], n = f.n || [0,1,0], al = f.al == null ? 1 : f.al, verre = al < .98;
     let bas = 1e9; for (const p of V) { for (let k = 0; k < 3; k++) { if (p[k] < o.bb[k]) o.bb[k] = p[k]; if (p[k] > o.bb[k+3]) o.bb[k+3] = p[k]; } bas = Math.min(bas, p[1]); }
     const eau = verre && n[1] > .9 && bas < .3 && c[2] > c[0] + 8, cut = !!(f.veg || f.opq), k = eau ? 'eau' : verre ? 'verre' : (f.tex || '') + '|' + (cut ? 1 : 0) + (f.veg && !f.opq ? 1 : 0);
     if (bas < .4 && Math.abs(n[1]) > .3 && !cut && o.pied.length < 60000) o.pied.push(V);
     let L = lots.get(k); if (!L) lots.set(k, L = { k, tex: eau || verre ? null : f.tex, cut, veg: !!(f.veg && !f.opq), eau, verre, d: [] });
-    const mx = Math.max(...c), mn = Math.min(...c), metal = f.txm && f.met != null ? +f.met : (!f.tex && Math.abs(n[1]) <= .5 && mx > 150 && (mx-mn)/mx < .14 && mx < 226 ? .75 : 0), ro = f.txm && f.rgh != null ? +f.rgh : metal ? .28 : f.tex ? .7 : .6;
+    const mx = Math.max(...c), mn = Math.min(...c), metal = f.txm && f.met != null ? +f.met : (!f.tex && Math.abs(n[1]) <= .5 && mx > 150 && (mx-mn)/mx < .14 && mx < 226 && !peinte[clef(c)] ? .75 : 0), ro = f.txm && f.rgh != null ? +f.rgh : metal ? .28 : f.tex ? .7 : .6;
     const uv = f.uv && f.uv.length === V.length ? f.uv : f.tex && !verre ? V.map(p => texPlanarUV(p, n, f.tex)) : null, vn = f.vn && f.vn.length === V.length ? f.vn : null, w = i => { const p = V[i], q = vn ? vn[i] : n, t = uv ? uv[i] : [0,0]; L.d.push(p[0],p[1],p[2],q[0],q[1],q[2],c[0]/255,c[1]/255,c[2]/255,t[0],t[1],metal,ro); };
     if (eau) o.eaux.push(V); for (let i = 1; i < V.length-1; i++) { w(0); w(i); w(i+1); } }
   for (const L of lots.values()) { L.m = maille([3,3,3,2,2], new Float32Array(L.d)); L.d = null; o.lots.push(L); } return o; }
@@ -516,6 +518,14 @@ this.image = (t, dt, immobile) => {
   pass(P.rays, B[Math.min(1, B.length-1)], T.ra, { sp: [sx, sy], k: W > 0 ? Math.max(0, 1-Math.max(0, off-.4)*1.7) : 0 });
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = B.length-1; i > 0; i--) pass(P.up, B[i], B[i-1], { k: .8 }); gl.disable(gl.BLEND); pass(P.fin, T.sc, null, { b: B[0].t, d: T.ra.t }); };
 this.perdu = () => gl.isContextLost();
+/* ---- pour le rendu photo (bpo-render-hook.js) : ce que montre la vue, en données. Les plantes effacées devant l'œil le restent. ---- */
+this.ciel = el => ciel(el);
+this.rendu = () => { this.lit(); hVu = heure(); this.image(performance.now()/1000, .01, true); const So = this.soleil(heure()), K = WGL.cam, tg = [K.tx||0, K.ty||0, K.tz||0];
+  seed = 7; const pl = plantes(low, CEN, R, false), d = BV ? peuple(DEC, R) : { B: new Mesh() }, t = new Mesh(); terrain(t); const mv = [];
+  if (DEC === 4) { const N = 72, r = [0]; for (let q = 6; q < 3300; q *= 1.22) r.push(q); const A = Math.atan2(MER[1], MER[0]), pt = (i, j) => { const a = A+(j/N-.5)*Math.PI*1.25; return [CEN[0]+Math.cos(a)*(r[i]+(i ? FLAT-14 : 0)), -1.05, CEN[1]+Math.sin(a)*(r[i]+(i ? FLAT-14 : 0))]; }; for (let i = 0; i+1 < r.length; i++) for (let j = 0; j < N; j++) for (const [a, b] of [[i,j],[i+1,j],[i+1,j+1],[i,j],[i+1,j+1],[i,j+1]]) mv.push(...pt(a, b)); }
+  return { dir: So.d, el: So.el, ciel: ciel(So.el), dec: DEC, cen: CEN.slice(), flat: FLAT, R, tv, te, eau: calme && !st.anime ? .2 : st.eau/100, mailles: [t.d, pl.trunks.d, d.B.d], mer: mv, feu: DEC === 0 || DEC === 1 || DEC === 7 ? pl.leaves : [],
+    plantes: [...protos.values()].filter(p => p.l.length).map(p => ({ cartes: p.m.cartes, tronc: p.m.tronc, entier: p.m.entier, l: p.l.filter(a => !(a[7] && a[7][5] != null && a[7][5] <= .5)).map(a => a.slice(0, 7)) })),
+    pied: pied, trou: this.trous ? trou : null, oeil: [tg[0]+K.r*Math.sin(K.ph)*Math.sin(K.th), tg[1]+K.r*Math.cos(K.ph), tg[2]+K.r*Math.sin(K.ph)*Math.cos(K.th)], cible: tg, relief, cote }; };
 }
 
 /* ---- branchement dans l'application ---- */
@@ -547,12 +557,12 @@ function prepare() { const g = $('glcv'); if (!g) return false; cv = document.cr
   const r0 = WGL.renderSceneTex; WGL.renderSceneTex = function () { if (vu && appui) return; return r0.apply(this, arguments); };
   addEventListener('pointerdown', e => { appui = !!(e.target && e.target.closest && e.target.closest('#vp')); }, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { if (appui) { appui = false; sale = true; if (vu) setTimeout(() => { try { WGL.render(); } catch (e) {} }, 0); } }, true); return true; }
 function boucle(ms) {
-  requestAnimationFrame(boucle); if (document.hidden) { av = 0; return; } const p = possible(); if (p && !cv && !prepare()) return;
+  requestAnimationFrame(boucle); if (document.hidden || window.BPO_RENDU_OUVERT) { av = 0; return; } const p = possible(); if (p && !cv && !prepare()) return;
   if (p && !bar) panneau(); if (bar) bar.style.display = p ? '' : 'none'; const on = p && !!st.on;
   if (on !== vu) { vu = on; if (cv) cv.style.display = on ? 'block' : 'none'; sale = true; av = 0; if (!on && p) WGL.render(); } if (!on) return;
   const K = WGL.cam, s = K.th+','+K.ph+','+K.r+','+K.tx+','+K.ty+','+K.tz; if (s !== camS || appui) { camS = s; tMvt = ms; } if (ms-tMvt > 1500 && (une ^= 1)) return; // au repos : une image sur deux
   try { if (sale || ms-tLit > 900) { sale = false; tLit = ms; mot.lit(); if (!appui) texte(); } mot.image(ms/1000, av ? Math.min((ms-av)/1000, .1) : 1, !appui); } catch (e) { console.warn('[ambiance]', e); mort = true; cv.style.display = 'none'; vu = false; WGL.render(); return; }
   if (av && ms-tMvt < 1500 && ms-av < 400) { cumul += ms-av; if (++nb === 40) { if (cumul/40 > 27 && mot.ech > .5) mot.ech *= .84; cumul = nb = 0; } } av = ms; }
-window.BPO_ambiance = { etat: st, active: v => { st.on = v ? 1 : 0; garde(); texte(); }, heure: h => { st.h = h; garde(); texte(); } };
+window.BPO_ambiance = { tr, rendu: () => vu && mot && !mort ? mot.rendu() : null, ciel: el => mot.ciel(el), etat: st, active: v => { st.on = v ? 1 : 0; garde(); texte(); }, heure: h => { st.h = h; garde(); texte(); } };
 requestAnimationFrame(boucle);
 })();
