@@ -12,7 +12,7 @@
 'use strict';
 if (typeof window === 'undefined' || window.BPO_mobile) return;
 const $ = i => document.getElementById(i), R = document.documentElement;
-const EN = { 'Catalogue': 'Catalogue', 'Scène': 'Scene', 'Réglages': 'Settings', 'Biblio': 'Library', 'Plus': 'More', 'Ma bibliothèque': 'My library', 'Rendu photo': 'Photo render', 'Demander à BPO': 'Ask BPO', 'Mise en page': 'Layout', 'Quatre vues': 'Four views', 'Thème clair ou sombre': 'Light or dark theme', 'Préférences': 'Preferences', 'Tutoriels': 'Tutorials', 'Moulinette 3D': 'Moulinette 3D', 'Mon compte': 'My account', 'À propos': 'About', 'Langue': 'Language', 'Fermer': 'Close', 'Agrandir ou réduire le panneau': 'Resize panel', 'Recentrer': 'Recentre', 'Se déplacer': 'Move around' };
+const EN = { 'Catalogue': 'Catalogue', 'Scène': 'Scene', 'Réglages': 'Settings', 'Biblio': 'Library', 'Plus': 'More', 'Ma bibliothèque': 'My library', 'Rendu photo': 'Photo render', 'Demander à BPO': 'Ask BPO', 'Mise en page': 'Layout', 'Quatre vues': 'Four views', 'Thème clair ou sombre': 'Light or dark theme', 'Préférences': 'Preferences', 'Tutoriels': 'Tutorials', 'Moulinette 3D': 'Moulinette 3D', 'Mon compte': 'My account', 'À propos': 'About', 'Langue': 'Language', 'Fermer': 'Close', 'Agrandir ou réduire le panneau': 'Resize panel', 'Recentrer': 'Recentre', 'Se déplacer': 'Move around', 'Quitter la marche': 'Exit', 'À pied': 'Walk', 'Libre': 'Free', 'Monter': 'Up', 'Descendre': 'Down', 'Pousse le bonhomme pour marcher. Glisse ailleurs pour regarder.': 'Push the figure to walk. Drag elsewhere to look around.' };
 const tr = s => { try { if (LANG === 'fr') return s; const t = typeof trI18N === 'function' ? trI18N(s) : 0; return t && t !== s ? t : EN[s] || s; } catch (e) { return s; } };
 
 /* ======================= gestes ======================= */
@@ -30,6 +30,7 @@ const enGL = c => { try { return (c === $('gizov') && MODE === 'scene' || c === 
 let ap = null; const CLE_SDP = 'bpo_bilan_ouvert';
 function appuiBilan(x, y) { try { const r = $('cv').getBoundingClientRect(), mx = x-r.left, my = y-r.top; for (const h of SDP_HITS) if (mx >= h.x-12 && mx <= h.x+h.w+12 && my >= h.y-10 && my <= h.y+h.h+14) { SDP_OPEN = !SDP_OPEN; DIRTY = true; try { localStorage.setItem(CLE_SDP, SDP_OPEN ? '1' : '0'); } catch (e) {} return true; } } catch (e) {} return false; }
 function touche(e) {
+  if (M && enGL(e.target)) return regard(e, 'debut');
   ap = e.target === $('cv') && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null;
   if (!enGL(e.target)) return; const T = e.touches, sc = e.target === $('gizov');
   if (T.length === 2) { if (G && G.m === 'poignee') souris('mouseup', G.x, G.y, window); G = Object.assign({ m: 'deux', natif: !sc }, deux(T)); /* #glcv gère déjà son pincement */ e.preventDefault(); return; }
@@ -38,6 +39,7 @@ function touche(e) {
   G = { m: 'orbite', x0: x, y0: y, x, y, t: e.timeStamp, bouge: false };
 }
 function glisse(e) {
+  if (M) return enGL(e.target) ? regard(e) : undefined;
   if (ap && Math.hypot(e.touches[0].clientX-ap[0], e.touches[0].clientY-ap[1]) > 8) ap = null;
   if (!G) return; const T = e.touches; e.preventDefault();
   if (G.m === 'deux' && T.length >= 2) { if (G.natif) return; const n = deux(T), c = WGL.cam, h = ($('vp').clientHeight || 600); c.r = Math.max(.05, Math.min(4000, c.r*G.d/n.d)); WGL.pan(n.x-G.x, n.y-G.y, h); G.x = n.x; G.y = n.y; G.d = n.d; redessine(); return; }
@@ -47,6 +49,7 @@ function glisse(e) {
   const c = WGL.cam; c.th -= (x-G.x)*.0075; c.ph = Math.max(.15, Math.min(2.9, c.ph-(y-G.y)*.0065)); G.x = x; G.y = y; redessine();
 }
 function leve(e) {
+  if (M) { if (!e.targetTouches.length) M.o = null; return; }
   if (ap && e.type === 'touchend' && !e.touches.length) appuiBilan(ap[0], ap[1]); ap = null;
   if (!G) return;
   if (G.m === 'poignee') souris('mouseup', G.x, G.y, window);
@@ -58,6 +61,50 @@ function leve(e) {
 function gestes() { const v = $('vp'); if (!v || v._gestes) return; v._gestes = 1; v.addEventListener('touchstart', touche, { passive: false }); v.addEventListener('touchmove', glisse, { passive: false }); v.addEventListener('touchend', leve); v.addEventListener('touchcancel', leve);
   // à deux doigts, l'orbite native de #glcv ne doit pas s'en mêler
   addEventListener('pointermove', e => { if (G && G.m !== 'orbite' && e.pointerType === 'touch' && e.target === $('glcv')) e.stopImmediatePropagation(); }, true); }
+
+/* ======================= marche au joystick ======================= */
+/* Écran tactile, mode Scène : le bonhomme est la manette. Un pouce le pousse pour marcher, l'autre doigt regarde autour.
+   Les pieds suivent les sols, escaliers et terrains des objets ; l'eau est portée ; les murs se traversent. */
+const HY = 1.65; let M = null;
+const tactile = () => tel() || matchMedia('(pointer:coarse)').matches;
+/* sols de la scène : triangles proches de l'horizontale, rangés par cases de 1 m */
+function sols() { const c = new Map(), F = []; let n = 0; for (const it of SCENE.instances || []) { if (!it || /^(vegetation|arbre|humain|personnage|furn|fabprod|cuisine|sanitaire|vehicule|meuble)$/.test(it.mode)) continue; let fs; try { fs = instanceFaces(it); } catch (e) { continue; }
+    for (const f of fs || []) { const V = f.verts; if (!V || V.length < 3 || f.veg || f.opq || !f.n || Math.abs(f.n[1]) < .55) continue; for (let i = 1; i+1 < V.length; i++) { const t = [V[0], V[i], V[i+1]], x0 = Math.floor(Math.min(t[0][0], t[1][0], t[2][0])), x1 = Math.floor(Math.max(t[0][0], t[1][0], t[2][0])), z0 = Math.floor(Math.min(t[0][2], t[1][2], t[2][2])), z1 = Math.floor(Math.max(t[0][2], t[1][2], t[2][2]));
+        if ((x1-x0+1)*(z1-z0+1) > 400) { F.push(t); continue; } if (++n > 260000) return { c, F }; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const k = x+','+z; let l = c.get(k); if (!l) c.set(k, l = []); l.push(t); } } } } return { c, F }; }
+function solSous(x, z, max) { let h = max >= 0 ? 0 : -1e9; const test = t => { const [a, b, c] = t, d = (b[2]-c[2])*(a[0]-c[0])+(c[0]-b[0])*(a[2]-c[2]); if (Math.abs(d) < 1e-9) return; const u = ((b[2]-c[2])*(x-c[0])+(c[0]-b[0])*(z-c[2]))/d, v = ((c[2]-a[2])*(x-c[0])+(a[0]-c[0])*(z-c[2]))/d; if (u < -.001 || v < -.001 || u+v > 1.001) return; const y = u*a[1]+v*b[1]+(1-u-v)*c[1]; if (y <= max && y > h) h = y; };
+  const l = M.s.c.get(Math.floor(x)+','+Math.floor(z)); l && l.forEach(test); M.s.F.forEach(test); return h > -1e8 ? h : 0; }
+function poseOeil() { const c = WGL.cam, d = [Math.sin(c.ph)*Math.sin(c.th), Math.cos(c.ph), Math.sin(c.ph)*Math.cos(c.th)]; c.tx = M.x-d[0]*c.r; c.ty = M.y-d[1]*c.r; c.tz = M.z-d[2]*c.r; }
+function marcheDebut() { if (M) return marcheFin(); if (MODE !== 'scene') { if (tel()) ouvre('scene'); return; } if (tel()) ferme(); const c = WGL.cam, g = { r: c.r, th: c.th, ph: c.ph };
+  try { if (PLAT_GIZ) platGizEnd(); } catch (e) {} try { SCENE.sel = -1; SCENE.selSet = []; drawGizov(); } catch (e) {}
+  const e0 = [c.tx+c.r*Math.sin(c.ph)*Math.sin(c.th), c.ty+c.r*Math.cos(c.ph), (c.tz||0)+c.r*Math.sin(c.ph)*Math.cos(c.th)], D = Math.min(c.r*.8, 15);
+  M = { g, s: { c: new Map(), F: [] }, x: e0[0], y: e0[1], z: e0[2], vx: 0, vz: 0, jx: 0, jy: 0, pas: 0, t: 0, a: null, k: {}, vy: 0, uy: 0, libre: false }; try { M.s = sols(); } catch (e) {}
+  const X = (c.tx||0)+Math.sin(c.th)*D, Z = (c.tz||0)+Math.cos(c.th)*D; M.p = solSous(X, Z, 3); M.a = { k: 0, de: [e0[0], e0[1], e0[2], c.ph, c.r], a: [X, M.p+HY, Z, 1.52, .6] };
+  modeMarche(false); R.classList.add('marche'); const j = $('telJoy'); j.style.display = 'block'; $('telCote').style.display = 'flex'; const b = $('telAide'); b.textContent = tr('Pousse le bonhomme pour marcher. Glisse ailleurs pour regarder.'); b.style.opacity = 1; b.style.display = 'block'; setTimeout(() => b.style.opacity = 0, 4200); setTimeout(() => { if (!M) b.style.display = 'none'; }, 5000); M.raf = requestAnimationFrame(marchePas); }
+function modeMarche(l) { if (!M) return; if (M.libre && !l) { M.p = solSous(M.x, M.z, M.y); M.yb = M.y; M.pose = 1; } M.libre = l; M.vy = M.uy = 0; $('telPied').setAttribute('aria-pressed', !l); $('telLibre').setAttribute('aria-pressed', l); $('telMont').style.visibility = l ? 'visible' : 'hidden'; }
+function marcheFin() { if (!M) return; cancelAnimationFrame(M.raf); const c = WGL.cam, g = M.g, f = [-Math.sin(c.th), -Math.cos(c.th)], d = Math.min(g.r, 11); c.r = Math.min(g.r, 16); c.ph = Math.min(g.ph, 1.32); c.tx = M.x+f[0]*d; c.tz = M.z+f[1]*d; c.ty = Math.max(1, M.y-HY+1); M = null; R.classList.remove('marche'); for (const i of ['telJoy', 'telCote', 'telAide']) $(i).style.display = 'none'; redessine(); }
+function marchePas(ms) { if (!M) return; M.raf = requestAnimationFrame(marchePas); if (MODE !== 'scene' || !WGL.gActive) return marcheFin(); const dt = Math.min(.05, M.t ? (ms-M.t)/1000 : .016); M.t = ms; const c = WGL.cam;
+  if (M.a) { M.a.k = Math.min(1, M.a.k+dt/.8); const q = M.a.k, e = q*q*(3-2*q), v = M.a.de.map((x, i) => x+(M.a.a[i]-x)*e); [M.x, M.y, M.z, c.ph, c.r] = v; if (q === 1) M.a = null; }
+  else { const K = M.k; let jx = M.jx+(K.d ? 1 : 0)-(K.g ? 1 : 0), jy = M.jy+(K.h ? 1 : 0)-(K.b ? 1 : 0), m = Math.hypot(jx, jy); if (m > 1) { jx /= m; jy /= m; m = 1; } const V = m ? (1.1+3.9*m*m)*Math.min(1, m*2.2)/m : 0, st = Math.sin(c.th), ct = Math.cos(c.th), wx = (ct*jx-st*jy)*V, wz = (-st*jx-ct*jy)*V, a = 1-Math.exp(-dt*9);
+    if (M.libre) { const V2 = V*(1+Math.min(3, Math.max(0, M.y-3)*.12)), sp = Math.sin(c.ph), cp = Math.cos(c.ph), f = [-sp*st, -cp, -sp*ct]; M.vx += ((ct*jx+f[0]*jy)*V2-M.vx)*a; M.vz += ((-st*jx+f[2]*jy)*V2-M.vz)*a; M.vy += (f[1]*jy*V2+M.uy*(2.6+Math.max(0, M.y-3)*.25)-M.vy)*a; M.x += M.vx*dt; M.z += M.vz*dt; M.y = Math.max(.35, Math.min(400, M.y+M.vy*dt)); }
+    else { M.vx += (wx-M.vx)*a; M.vz += (wz-M.vz)*a;
+    M.x += M.vx*dt; M.z += M.vz*dt; const vit = Math.hypot(M.vx, M.vz); if (vit > .05) M.p = solSous(M.x, M.z, M.p+.38); M.pas += vit*dt; const bob = calme ? 0 : Math.sin(M.pas*4.4)*.022*Math.min(1, vit/1.5), y = M.p+HY; M.yb = M.yb == null ? y : M.yb+(y-M.yb)*(1-Math.exp(-dt*(M.pose ? 4 : 10))); if (M.pose && Math.abs(M.yb-y) < .02) M.pose = 0; M.y = M.yb+bob; } }
+  poseOeil(); const amb = $('ambcv'); if (!amb || amb.style.display === 'none') redessine(); }
+const calme = matchMedia('(prefers-reduced-motion:reduce)').matches;
+function joystick() { const v = $('vp'), j = document.createElement('div'); j.id = 'telJoy'; j.setAttribute('role', 'application'); j.setAttribute('aria-label', tr('Se déplacer')); const P = 'position:absolute;display:none;z-index:46;';
+  j.style.cssText = P+'left:18px;bottom:30px;width:136px;height:136px;border-radius:50%;background:rgba(18,22,30,.42);border:2px solid rgba(255,255,255,.38);touch-action:none;box-sizing:border-box;-webkit-user-select:none;user-select:none;';
+  const fl = (a, c) => `<i style="position:absolute;${c};width:0;height:0;border:6px solid transparent;border-bottom:9px solid rgba(255,255,255,.65);transform:rotate(${a}deg)"></i>`;
+  j.innerHTML = fl(0, 'left:60px;top:2px')+fl(90, 'right:3px;top:58px')+fl(180, 'left:60px;bottom:2px')+fl(270, 'left:3px;top:58px')+'<b style="position:absolute;left:34px;top:34px;width:64px;height:64px;border-radius:50%;background:#ff8a3d;color:#1a1d23;display:grid;place-items:center;box-shadow:0 3px 14px rgba(0,0,0,.45)"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4.200" r="1.700"/><path d="M12.500 8l-1 6 3 2.500 1 5M11.500 14l-2.500 7M12.500 8L8.500 10.500 8 14M12.500 8l3 3 3 .800"/></svg></b>';
+  v.appendChild(j); const b = j.lastChild; let id = null; const va = e => { const q = j.getBoundingClientRect(); let x = (e.clientX-q.left-q.width/2)/44, y = (e.clientY-q.top-q.height/2)/44; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } if (M) { const z = m < .12; M.jx = z ? 0 : x; M.jy = z ? 0 : -y; } b.style.transform = `translate(${x*36}px,${y*36}px)`; };
+  j.addEventListener('pointerdown', e => { id = e.pointerId; try { j.setPointerCapture(id); } catch (x) {} va(e); e.preventDefault(); e.stopPropagation(); }); j.addEventListener('pointermove', e => { if (e.pointerId === id) va(e); e.stopPropagation(); }); const fin = e => { if (e.pointerId !== id) return; id = null; if (M) M.jx = M.jy = 0; b.style.transform = ''; }; j.addEventListener('pointerup', fin); j.addEventListener('pointercancel', fin); for (const n of ['touchstart', 'touchmove', 'touchend']) j.addEventListener(n, e => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+  const co = document.createElement('div'); co.id = 'telCote'; co.style.cssText = P+'right:12px;bottom:32px;flex-direction:column;align-items:flex-end;gap:10px;'; const bs = 'height:46px;border-radius:23px;border:0;background:rgba(18,22,30,.82);color:#fff;font:600 15px system-ui;-webkit-user-select:none;user-select:none;touch-action:manipulation;';
+  co.innerHTML = `<div id="telMont" style="display:flex;gap:10px"><button type="button" data-u="1" style="${bs}width:54px;height:54px;border-radius:27px;font-size:20px">▲</button><button type="button" data-u="-1" style="${bs}width:54px;height:54px;border-radius:27px;font-size:20px">▼</button></div><div style="${bs}display:flex;padding:4px;box-sizing:border-box"><button type="button" id="telPied"></button><button type="button" id="telLibre"></button></div><button type="button" id="telStop" style="${bs}padding:0 16px"></button>`; v.appendChild(co);
+  const q = $('telStop'), noms = () => { q.textContent = '✕ '+tr('Quitter la marche'); $('telPied').textContent = tr('À pied'); $('telLibre').textContent = tr('Libre'); }; noms(); q.onclick = marcheFin; $('telPied').onclick = () => modeMarche(false); $('telLibre').onclick = () => modeMarche(true);
+  co.querySelectorAll('[data-u]').forEach(u => { u.setAttribute('aria-label', tr(u.dataset.u > 0 ? 'Monter' : 'Descendre')); u.addEventListener('pointerdown', e => { if (M) M.uy = +u.dataset.u; try { u.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); }); for (const n of ['pointerup', 'pointercancel']) u.addEventListener(n, () => { if (M) M.uy = 0; }); u.addEventListener('contextmenu', e => e.preventDefault()); });
+  const a = document.createElement('div'); a.id = 'telAide'; a.style.cssText = P+'left:50%;top:64px;transform:translateX(-50%);width:max-content;max-width:78%;padding:9px 14px;border-radius:12px;background:rgba(18,22,30,.82);color:#fff;font:500 15px/1.35 system-ui;text-align:center;pointer-events:none;transition:opacity .6s;'; v.appendChild(a);
+  // le bouton existant garde son rôle au clavier et à la souris ; au doigt, il lance cette marche
+  v.addEventListener('click', e => { const w = e.target.closest && e.target.closest('#bpoWalkBtn'); if (w && tactile()) { e.stopImmediatePropagation(); e.preventDefault(); noms(); marcheDebut(); } }, true);
+  const T = { arrowup: 'h', z: 'h', w: 'h', arrowdown: 'b', s: 'b', arrowleft: 'g', q: 'g', a: 'g', arrowright: 'd', d: 'd' }; addEventListener('keydown', e => { if (!M || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (k === 'escape') return marcheFin(); if (T[k]) { M.k[T[k]] = 1; e.preventDefault(); } }); addEventListener('keyup', e => { const k = T[(e.key || '').toLowerCase()]; if (M && k) M.k[k] = 0; }); }
+function regard(e, n) { const t = e.targetTouches[0]; e.preventDefault(); if (n === 'debut' || !M.o) { M.o = t ? [t.clientX, t.clientY, t.identifier] : null; return; } if (!t) { M.o = null; return; } if (t.identifier === M.o[2] && !M.a) { const c = WGL.cam; c.th -= (t.clientX-M.o[0])*.0056; c.ph = Math.max(.55, Math.min(2.6, c.ph-(t.clientY-M.o[1])*.0044)); } M.o = [t.clientX, t.clientY, t.identifier]; }
 
 /* ======================= mise en page ======================= */
 const css = `
@@ -77,6 +124,8 @@ html.tel #recenter::before,html.tel #bpoWalkBtn::before{content:"";width:22px;he
 html.tel #viewOverlay{left:auto!important;right:110px!important;top:8px!important;height:44px!important;padding:0!important;border-radius:22px!important;overflow:hidden}
 html.tel #viewOverlay span{display:none}html.tel #viewOverlay select{height:44px!important;width:132px;font-size:16px!important;border:0!important;background-color:transparent!important;padding:0 6px 0 14px!important}
 html.tel #northRose{top:60px!important;bottom:auto!important;left:6px!important;right:auto!important;transform:scale(.68);transform-origin:0 0}
+#telPied,#telLibre{height:38px;padding:0 15px;border:0;border-radius:19px;background:none;color:#fff;font:600 15px system-ui}#telPied[aria-pressed=true],#telLibre[aria-pressed=true]{background:#ff8a3d;color:#1a1d23}
+html.marche #recenter,html.marche #bpoWalkBtn,html.marche #northRose,html.marche #dims{display:none!important}
 html.tel.f #northRose,html.tel.f #bpoWalkBtn,html.tel.f #dims{display:none!important}
 html.tel #sidebar,html.tel #panel,html.tel #libPanel,html.tel #telPlus{position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:var(--ong)!important;width:auto!important;max-width:none!important;height:var(--hf)!important;min-height:0!important;max-height:none!important;box-sizing:border-box;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:hidden auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;z-index:64;display:none!important;transform:none!important;transition:none!important;padding:4px 14px 18px!important;resize:none}
 html.tel #sidebar.ouv,html.tel #panel.ouv,html.tel #telPlus.ouv{display:block!important}html.tel #libPanel.ouv{display:flex!important}
@@ -115,6 +164,7 @@ function haut(h, fin) { R.style.setProperty('--hf', h+'px'); if (fin) { R.style.
 function ferme() { cour = null; R.classList.remove('f'); for (const i of ['sidebar', 'panel', 'libPanel', 'telPlus', 'telPoi']) $(i) && $(i).classList.remove('ouv'); haut(0, 1); marque(); }
 function marque() { document.querySelectorAll('#telOng button').forEach(b => { const s = b.dataset.o === cour || (cour === 'mep' && b.dataset.o === 'plus'); b.setAttribute('aria-selected', s); b.lastChild.textContent = tr(ONG.find(o => o[0] === b.dataset.o)[1]); }); }
 function ouvre(n) {
+  if (M) marcheFin();
   if (n === cour) return ferme(); if (n === 'plus') menuPlus(); R.classList.remove('dem'); const clic = i => { try { $(i).click(); } catch (e) {} };
   if (n === 'scene') { if (MODE !== 'scene' || $('panel').classList.contains('mep-on')) clic('pt-scene'); } else if (n === 'reg') { if (MODE === 'scene' || $('panel').classList.contains('mep-on')) clic('pt-params'); } else if (n === 'mep') clic('pt-mep');
   for (const i of ['sidebar', 'panel', 'libPanel', 'telPlus']) $(i).classList.toggle('ouv', i === CIB[n]); cour = n; R.classList.add('f'); $('telPoi').classList.add('ouv'); $('telTitre').textContent = tr(n === 'lib' ? 'Ma bibliothèque' : n === 'mep' ? 'Mise en page' : ONG.find(o => o[0] === n)[1]);
@@ -135,7 +185,7 @@ function menuPlus() { const q = $('telPlus'), L = [['Rendu photo', () => { ferme
 const mq = [matchMedia('(max-width:760px) and (orientation:portrait)'), matchMedia('(pointer:coarse) and (orientation:landscape) and (max-height:500px)')];
 function regle() { const v = mq.some(m => m.matches); if (v === tel() && (pret || !v)) { if (v && cour) haut(paysage() ? hMax() : Math.min(hMax(), hMi || Math.round(innerHeight*.42)), 1); return; } if (v) { construit(); try { SDP_OPEN = localStorage.getItem(CLE_SDP) === '1'; DIRTY = true; } catch (e) {} /* bilan replié au départ, choix mémorisé */ R.classList.add('tel'); menuPlus(); ferme(); const m = document.querySelector('meta[name=viewport]'); m && (m.content = 'width=device-width,initial-scale=1,viewport-fit=cover'); }
   else if (pret) { ferme(); R.classList.remove('tel', 'dem'); const s = $('langsel'); if (s && langAv) { langAv[0].insertBefore(s, langAv[1]); langAv = null; } } cale(); }
-function init() { if (!$('vp') || !$('panel')) return; gestes(); regle(); mq.forEach(m => m.addEventListener ? m.addEventListener('change', () => setTimeout(regle, 60)) : m.addListener(regle)); document.addEventListener('bpo-lang', () => setTimeout(() => { if (tel()) { menuPlus(); marque(); } }, 50)); }
+function init() { if (!$('vp') || !$('panel')) return; gestes(); joystick(); regle(); mq.forEach(m => m.addEventListener ? m.addEventListener('change', () => setTimeout(regle, 60)) : m.addListener(regle)); document.addEventListener('bpo-lang', () => setTimeout(() => { if (tel()) { menuPlus(); marque(); } }, 50)); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 addEventListener('load', () => [600, 2500].forEach(t => setTimeout(() => tel() && marque(), t)));
 window.BPO_mobile = { ouvre, ferme };
