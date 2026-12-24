@@ -16,14 +16,26 @@ const EN = { 'Catalogue': 'Catalogue', 'Scène': 'Scene', 'Réglages': 'Settings
 const tr = s => { try { if (LANG === 'fr') return s; const t = typeof trI18N === 'function' ? trI18N(s) : 0; return t && t !== s ? t : EN[s] || s; } catch (e) { return s; } };
 
 /* ======================= gestes ======================= */
-/* En Scène, #gizov n'écoute que la souris. Règle au doigt : on ne déplace un objet que par ses poignées ;
-   glisser ailleurs tourne la vue, un appui bref sélectionne, un appui long ouvre le menu contextuel. */
+/* En Scène, #gizov n'écoute que la souris. Règle au doigt : un objet déjà sélectionné se déplace
+   par ses poignées ou en le glissant ; glisser ailleurs tourne la vue, un appui bref sélectionne, un appui long ouvre le menu contextuel. */
 let G = null;
 const redessine = () => { try { if (MODE === 'scene') scnRenderRAF(); else WGL.render(); } catch (e) {} };
 const souris = (n, x, y, cible, b = 0) => cible.dispatchEvent(new MouseEvent(n, { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: b, buttons: n === 'mouseup' ? 0 : 1 }));
 function poignee(x, y) { const r = $('gizov').getBoundingClientRect(), mx = x-r.left, my = y-r.top; let best = null, bd = 27; const vois = (a, b) => { if (a == null || b == null) return; const d = Math.hypot(a-mx, b-my); if (d < bd) { bd = d; best = [a+r.left, b+r.top]; } };
   try { for (const g of SCN_GIZS || []) { vois(g.vx, g.vy); vois(g.rx, g.ry); vois(g.rxX, g.ryX); vois(g.rxZ, g.ryZ); vois(g.px, g.py); } for (const l of SCN_LIGHT_HITS || []) { vois(l.sx, l.sy); vois(l.hx, l.hy); } if (SCN_PEDIT && SCN_PEDIT.hits) for (const h of SCN_PEDIT.hits) h && vois(h.x, h.y); } catch (e) {} 
   try { if (!best && PLAT_GIZ && PLAT_GIZ.ctx === 'scene' && platGizHitAt({ x: mx, y: my })) best = [x, y]; } catch (e) {} return best; }
+/* objet réellement touché : rayon de l'œil contre les faces des objets de la scène */
+function vise(x, y, seuls) { try { const v = wglVP(), q = $('gizov').getBoundingClientRect(), n = a => { const l = Math.hypot(...a) || 1; return a.map(k => k/l); }, X = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]], S = (a, b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2], D = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+    const o = v.eye, f = n(D(v.tgt, o)), d0 = n([-f[2], 0, f[0]]), u = X(d0, f), t = Math.tan(v.fov/2), a = ((x-q.left)/v.W*2-1)*t*v.as, b = (1-(y-q.top)/v.H*2)*t, d = f.map((k, i) => k+d0[i]*a+u[i]*b); let best = -1, bt = 1e9;
+    SCENE.instances.forEach((it, i) => { if (seuls && !seuls.includes(i)) return; let B, Y; try { B = scnBBox(it); Y = scnYbounds(it); } catch (e) { return; } if (!it.rotX && !it.rotZ) { let t0 = 0, t1 = bt; for (const [k, m, M1] of [[0, B.x0, B.x1], [1, Y.mn, Y.mx], [2, B.z0, B.z1]]) { const p = (m-.05-o[k])/(d[k] || 1e-9), r = (M1+.05-o[k])/(d[k] || 1e-9); t0 = Math.max(t0, Math.min(p, r)); t1 = Math.min(t1, Math.max(p, r)); } if (t0 > t1) return; }
+      let F; try { F = instanceFaces(it); } catch (e) { return; } for (const g of F || []) { const V = g.verts; if (!V) continue; for (let j = 1; j+1 < V.length; j++) { const e1 = D(V[j], V[0]), e2 = D(V[j+1], V[0]), P = X(d, e2), k = S(e1, P); if (Math.abs(k) < 1e-12) continue; const T = D(o, V[0]), w = S(T, P)/k; if (w < 0 || w > 1) continue; const Q = X(T, e1), z = S(d, Q)/k; if (z < 0 || w+z > 1) continue; const h = S(e2, Q)/k; if (h > .02 && h < bt) { bt = h; best = i; } } } }); return best; } catch (e) { return -1; } }
+const special = () => { try { return !!(PLAT_GIZ || PLAT_POINTAGE || VEG_PLANT || SCN_PEDIT); } catch (e) { return true; } };
+/* un objet qui remplit l'écran (la maison où l'on se trouve) ne se glisse pas : la vue ne tournerait plus */
+function immense(i) { try { const it = SCENE.instances[i], B = scnBBox(it), Y = scnYbounds(it), v = wglVP(); let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const x of [B.x0, B.x1]) for (const y of [Y.mn, Y.mx]) for (const z of [B.z0, B.z1]) { const p = wglProjPt(v, [x, y, z]); if (!p) return true; a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.y); d = Math.max(d, p.y); } const k = (m, M1, L) => (Math.min(L, M1)-Math.max(0, m))/L; return k(a, b, v.W) > .9 && k(c, d, v.H) > .5; } catch (e) { return true; } }
+/* saisit l'objet i comme le ferait la souris sur sa poignée centrale : aimantation, annulation et groupe suivent */
+function saisit(i) { let g0, l0; try { const it = SCENE.instances[i], p = wglProjPt(wglVP(), [it.x/100, (it.y || 0)/100, it.z/100]), r = $('gizov').getBoundingClientRect(); if (!p) return null; g0 = SCN_GIZS; l0 = SCN_LIGHT_HITS; SCN_GIZS = [{ idx: i, px: p.x, py: p.y }]; SCN_LIGHT_HITS = []; souris('mousedown', p.x+r.left, p.y+r.top, $('gizov')); SCN_LIGHT_HITS = l0; return [p.x+r.left, p.y+r.top]; } catch (e) { if (g0) { SCN_GIZS = g0; SCN_LIGHT_HITS = l0; } return null; } }
+/* appui bref : sélectionne l'objet touché, où qu'on le touche */
+function choisit(x, y) { const i = special() ? -1 : vise(x, y); if (i < 0) return false; if (!scnSelIs(i)) { scnSelSingle(i); try { buildSceneUI(); } catch (e) {} } try { drawGizov(); } catch (e) {} DIRTY = true; return true; }
 const deux = t => ({ x: (t[0].clientX+t[1].clientX)/2, y: (t[0].clientY+t[1].clientY)/2, d: Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY) || 1 });
 const enGL = c => { try { return (c === $('gizov') && MODE === 'scene' || c === $('glcv')) && (WGL.gActive || WGL.txActive); } catch (e) { return false; } };
 /* bilan « Surfaces de plancher » : dessiné dans #cv, où BPO annule les clics au doigt. Un appui bref sur son titre le replie. */
@@ -35,7 +47,9 @@ function touche(e) {
   if (!enGL(e.target)) return; const T = e.touches, sc = e.target === $('gizov');
   if (T.length === 2) { if (G && G.m === 'poignee') souris('mouseup', G.x, G.y, window); G = Object.assign({ m: 'deux', natif: !sc }, deux(T)); /* #glcv gère déjà son pincement */ e.preventDefault(); return; }
   if (T.length !== 1 || !sc) return; e.preventDefault(); const x = T[0].clientX, y = T[0].clientY, p = poignee(x, y);
-  if (p) { G = { m: 'poignee', dx: p[0]-x, dy: p[1]-y, x: p[0], y: p[1] }; souris('mousedown', p[0], p[1], $('gizov')); return; }
+  /* sur l'objet sélectionné, une poignée doit être visée de près, sinon c'est l'objet qu'on glisse */
+  let corps = false; if (p && Math.hypot(p[0]-x, p[1]-y) > 13 && !special()) { const i = vise(x, y, scnSel()); corps = i >= 0 && !immense(i); }
+  if (p && !corps) { G = { m: 'poignee', dx: p[0]-x, dy: p[1]-y, x: p[0], y: p[1], tap: Math.hypot(p[0]-x, p[1]-y) > 13 ? [x, y] : null }; souris('mousedown', p[0], p[1], $('gizov')); return; }
   G = { m: 'orbite', x0: x, y0: y, x, y, t: e.timeStamp, bouge: false };
 }
 function glisse(e) {
@@ -44,17 +58,19 @@ function glisse(e) {
   if (!G) return; const T = e.touches; e.preventDefault();
   if (G.m === 'deux' && T.length >= 2) { if (G.natif) return; const n = deux(T), c = WGL.cam, h = ($('vp').clientHeight || 600); c.r = Math.max(.05, Math.min(4000, c.r*G.d/n.d)); WGL.pan(n.x-G.x, n.y-G.y, h); G.x = n.x; G.y = n.y; G.d = n.d; redessine(); return; }
   if (T.length !== 1) return; const x = T[0].clientX, y = T[0].clientY;
-  if (G.m === 'poignee') { G.x = x+G.dx; G.y = y+G.dy; souris('mousemove', G.x, G.y, window); return; }
-  if (G.m !== 'orbite') return; if (!G.bouge && Math.hypot(x-G.x0, y-G.y0) < 7) return; if (!G.bouge) { G.bouge = true; G.x = x; G.y = y; return; }
+  if (G.m === 'poignee') { if (G.tap) { if (Math.hypot(x-G.tap[0], y-G.tap[1]) < 7) return; G.tap = null; } G.x = x+G.dx; G.y = y+G.dy; souris('mousemove', G.x, G.y, window); return; }
+  if (G.m !== 'orbite') return; if (!G.bouge && Math.hypot(x-G.x0, y-G.y0) < 7) return; if (!G.bouge) { G.bouge = true;
+    if (!special() && scnSel().length && vise(G.x0, G.y0, scnSel()) >= 0) { const i = vise(G.x0, G.y0); if (i >= 0 && scnSel().includes(i) && !immense(i)) { const p = saisit(i); if (p) { G = { m: 'poignee', dx: p[0]-G.x0, dy: p[1]-G.y0, x: p[0], y: p[1] }; return; } } }
+    G.x = x; G.y = y; return; }
   const c = WGL.cam; c.th -= (x-G.x)*.0075; c.ph = Math.max(.15, Math.min(2.9, c.ph-(y-G.y)*.0065)); G.x = x; G.y = y; redessine();
 }
 function leve(e) {
   if (M) { if (!e.targetTouches.length) M.o = null; return; }
   if (ap && e.type === 'touchend' && !e.touches.length) appuiBilan(ap[0], ap[1]); ap = null;
   if (!G) return;
-  if (G.m === 'poignee') souris('mouseup', G.x, G.y, window);
+  if (G.m === 'poignee') { souris('mouseup', G.x, G.y, window); if (G.tap && e.type === 'touchend') choisit(G.tap[0], G.tap[1]); }
   else if (G.m === 'orbite' && !G.bouge && e.type === 'touchend' && e.timeStamp-G.t > 550) $('gizov').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, view: window, clientX: G.x0, clientY: G.y0, button: 2 }));
-  else if (G.m === 'orbite' && !G.bouge && e.type === 'touchend') { const z = $('gizov'); souris('mousedown', G.x0, G.y0, z); souris('mouseup', G.x0, G.y0, window); redessine(); }
+  else if (G.m === 'orbite' && !G.bouge && e.type === 'touchend') { const z = $('gizov'); if (choisit(G.x0, G.y0)) { G = null; redessine(); return; } souris('mousedown', G.x0, G.y0, z); souris('mouseup', G.x0, G.y0, window); redessine(); }
   // un doigt levé après un pincement : on attend le suivant, sans saut de la vue
   G = e.touches.length ? { m: 'fini' } : null; if (!G) redessine();
 }
