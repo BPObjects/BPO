@@ -351,14 +351,15 @@ function charge(it) {
     const uv = f.uv && f.uv.length === V.length ? f.uv : f.tex && !verre ? V.map(p => texPlanarUV(p, n, f.tex)) : null, vn = f.vn && f.vn.length === V.length ? f.vn : null, w = i => { const p = V[i], q = vn ? vn[i] : n, t = uv ? uv[i] : [0,0]; L.d.push(p[0],p[1],p[2],q[0],q[1],q[2],c[0]/255,c[1]/255,c[2]/255,t[0],t[1],metal,ro); };
     if (eau) o.eaux.push(V); for (let i = 1; i < V.length-1; i++) { w(0); w(i); w(i+1); } }
   for (const L of lots.values()) { L.m = maille([3,3,3,2,2], new Float32Array(L.d)); L.d = null; o.lots.push(L); } return o; }
-let S = [], R = 6, dernR = 0, sigT = '', eaux = [], decCle = '';
+let S = [], R = 6, dernR = 0, sigT = null, eaux = [], decCle = '';
 const jette = o => o.lots.forEach(l => l.m.fin());
-let gen = 0, nLu = 0; this.perime = false;
-this.lit = () => { // personnages, véhicules : BPO affiche une ébauche, puis le vrai modèle une fois téléchargé (staffRefresh)
+let gen = 0, nLu = 0, videVu = false; this.perime = false;
+this.lit = () => { if (enScene()) { const v = !(SCENE.instances || []).length; if (v && !videVu && WGL.cam.r < 9) { WGL.cam.r = 18; WGL.cam.ph = 1.36; WGL.cam.ty = 1.4; } videVu = v; } // scène vide : recul minimal, sinon l'œil est dans l'herbe
+  // personnages, véhicules : BPO affiche une ébauche, puis le vrai modèle une fois téléchargé (staffRefresh)
   const g = typeof HM_TXGEN !== 'undefined' ? HM_TXGEN : 0; if (g !== gen || this.perime) { gen = g; this.perime = false; for (const [i, o] of cache) if (i.group || /^(humain|vehicule|personne|arbre|vegetal)/.test(i.mode || '') || o.lots.some(l => l.cut)) o.cle = ''; }
   const l = enScene() ? (SCENE.instances || []).filter(Boolean) : [Object.assign(SEULE, { params: PVEG })], vus = new Set(); S = [];
-  for (const it of l) { const c = cleTout(it); let o = cache.get(it); if (!o || o.cle !== c || (!o.nf && o.essais < 40)) { const e = o ? o.essais+1 : 0; if (o) jette(o); try { o = charge(it); } catch (x) { console.warn('[ambiance]', x); o = { lots: [], eaux: [], bb: [0,0,0,0,0,0], pied: [], nf: 0, veg: [] }; } o.cle = o.nf ? c : ''; o.essais = e; nLu++; cache.set(it, o); sigT = ''; } vus.add(it); S.push({ it, o, veg: o.veg }); }
-  for (const [k, o] of cache) if (!vus.has(k)) { jette(o); cache.delete(k); sigT = ''; } };
+  for (const it of l) { const c = cleTout(it); let o = cache.get(it); if (!o || o.cle !== c || (!o.nf && o.essais < 40)) { const e = o ? o.essais+1 : 0; if (o) jette(o); try { o = charge(it); } catch (x) { console.warn('[ambiance]', x); o = { lots: [], eaux: [], bb: [0,0,0,0,0,0], pied: [], nf: 0, veg: [] }; } o.cle = o.nf ? c : ''; o.essais = e; nLu++; cache.set(it, o); sigT = null; } vus.add(it); S.push({ it, o, veg: o.veg }); }
+  for (const [k, o] of cache) if (!vus.has(k)) { jette(o); cache.delete(k); sigT = null; } };
 const tf = (m, p) => [m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12], m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13], m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]];
 function place(immobile) { // positions : relues à chaque image ; masques refaits une fois l'objet posé
   let s = ''; for (const e of S) { const i = e.it; e.m = scnModel(i); s += (i.x|0)+','+(i.y|0)+','+(i.z|0)+','+(i.rotX||0)+','+(i.rotY||0)+','+(i.rotZ||0)+';'; }
@@ -441,12 +442,13 @@ function panneau() {
     ['jardin', 'plaine'].map(d => '<button type="button" data-d="' + d + '" style="' + bt + '"></button>').join('') + '<button type="button" id="amb-v" style="' + bt + '"></button><button type="button" id="amb-i" style="' + bt + '"></button></div></div>';
   $('vp').appendChild(bar); for (const n of ['pointerdown', 'pointermove', 'wheel', 'click', 'dblclick', 'touchstart']) bar.addEventListener(n, e => e.stopPropagation());
   const q = s => bar.querySelector(s); q('#amb-s').oninput = e => { enScene() ? st.h = +e.target.value : st.hs = +e.target.value; garde(); texte(); }; q('#amb-on').onclick = () => { st.on = st.on ? 0 : 1; garde(); texte(); }; bar.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { enScene() ? st.decor = b.dataset.d : st.ds = b.dataset.d; garde(); texte(); });
-  const pli = v => { q('#amb-p').style.display = v ? 'flex' : 'none'; q('#amb-h').setAttribute('aria-expanded', v); bar.style.width = v ? '248px' : '190px'; }; pli($('vp').clientWidth > 500); q('#amb-h').onclick = () => { if (st.on) pli(q('#amb-p').style.display === 'none'); };
+  const tl = () => document.documentElement.classList.contains('tel'); // téléphone : une simple pastille, qui se déplie
+  const pli = v => { const t = tl(); q('#amb-on').style.display = t && !v ? 'none' : ''; q('#amb-r').hidden = t && !v; bar.style.top = t ? '8px' : '62px'; bar.style.zIndex = t && v ? 45 : 7; bar.style.background = t && v ? 'rgb(26,29,35)' : 'rgba(26,29,35,.88)'; bar.style.borderRadius = t && !v ? '22px' : '10px'; bar.style.padding = t && !v ? '6px 14px' : '8px 10px'; q('#amb-p').style.display = v ? 'flex' : 'none'; q('#amb-h').setAttribute('aria-expanded', v); bar.style.width = v ? '248px' : t ? 'auto' : '190px'; }; pli(!tl() && $('vp').clientWidth > 500); q('#amb-h').onclick = () => { if (st.on || tl()) { pli(q('#amb-p').style.display === 'none'); texte(); } };
   q('#amb-v').onclick = () => { WGL.cam.ph = 1.46; WGL.cam.ty = Math.max(1.2, Math.min(WGL.cam.ty, 3)); WGL.render(); };
   q('#amb-i').onclick = () => { mot.image(performance.now()/1000, .01, true); const a = document.createElement('a'); a.download = 'BPO-scene.png'; a.href = cv.toDataURL('image/png'); a.click(); };
   texte(); }
 function texte() { if (!bar) return; const q = s => bar.querySelector(s), m = Math.round(heure()*60); let s = false; try { s = !!SUN.on; } catch (e) {}
-  q('#amb-h').textContent = !st.on ? tr('Environnement') : (s ? tr('Soleil BPO') : (m/60|0) + ' h ' + String(m%60).padStart(2, '0')) + ' ▾'; q('#amb-on').textContent = st.on ? tr('Classique') : tr('Jardin'); q('#amb-r').style.display = st.on ? '' : 'none'; q('#amb-s').value = heure(); q('#amb-s').disabled = s; q('#amb-s').title = s ? tr('Heure et date du panneau Soleil') : ''; q('#amb-s').setAttribute('aria-label', tr('Heure'));
+  q('#amb-h').textContent = !st.on ? (document.documentElement.classList.contains('tel') ? '☀ ▾' : tr('Environnement')) : (s ? tr('Soleil BPO') : (m/60|0) + ' h ' + String(m%60).padStart(2, '0')) + ' ▾'; q('#amb-on').textContent = st.on ? tr('Classique') : tr('Jardin'); q('#amb-r').style.display = st.on && !q('#amb-r').hidden ? '' : 'none'; q('#amb-s').value = heure(); q('#amb-s').disabled = s; q('#amb-s').title = s ? tr('Heure et date du panneau Soleil') : ''; q('#amb-s').setAttribute('aria-label', tr('Heure'));
   bar.querySelectorAll('[data-d]').forEach(b => { b.textContent = tr(b.dataset.d === 'jardin' ? 'Jardin' : 'Plaine'); b.style.borderColor = leDecor() === b.dataset.d ? '#ff8a3d' : '#3a4150'; b.setAttribute('aria-pressed', leDecor() === b.dataset.d); }); q('#amb-v').textContent = tr('Vue basse'); q('#amb-i').textContent = tr('Image'); }
 function prepare() { const g = $('glcv'); if (!g) return false; cv = document.createElement('canvas'); cv.id = 'ambcv'; cv.setAttribute('aria-hidden', 'true'); cv.style.cssText = 'display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;'; g.after(cv);
   try { mot = new Moteur(cv); } catch (e) { console.warn('[ambiance] environnement classique conservé :', e && e.message); mort = true; cv.remove(); return false; }
