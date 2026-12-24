@@ -188,5 +188,5 @@ function regle() { const v = mq.some(m => m.matches); if (v === tel() && (pret |
 function init() { if (!$('vp') || !$('panel')) return; gestes(); joystick(); regle(); mq.forEach(m => m.addEventListener ? m.addEventListener('change', () => setTimeout(regle, 60)) : m.addListener(regle)); document.addEventListener('bpo-lang', () => setTimeout(() => { if (tel()) { menuPlus(); marque(); } }, 50)); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 addEventListener('load', () => [600, 2500].forEach(t => setTimeout(() => tel() && marque(), t)));
-window.BPO_mobile = { ouvre, ferme };
+window.BPO_mobile = { ouvre, ferme, voir: () => { if (tel()) { if (M) marcheFin(); ferme(); } } };
 })();

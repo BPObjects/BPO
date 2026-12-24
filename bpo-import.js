@@ -855,6 +855,7 @@
     if (glob.MODE !== 'scene' && typeof glob.enterSceneMode === 'function') glob.enterSceneMode();
     if (typeof glob.scnAddFab === 'function') glob.scnAddFab(pid, 0, 0);
     if (typeof glob.refreshView === 'function') glob.refreshView();
+    if (typeof glob.scnMontre === 'function') glob.scnMontre();
   }
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
