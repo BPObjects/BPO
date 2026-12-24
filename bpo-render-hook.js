@@ -236,7 +236,8 @@
     return true;
   }
   function extractScene() {
-    var faces = gatherFaces();
+    /* végétation en volume (bpo-vegetation.js) : version détaillée pour le rendu seulement */
+    var faces; window.BPO_VEG_FIN = 1; try { faces = gatherFaces(); } finally { window.BPO_VEG_FIN = 0; }
     if (CRED_PRISE) { CRED_FACES = faces; CRED_PRISE = false; }   /* CRÉDITS DES DONNÉES (21/12/2026) : au lancement seulement (IM2) */
     var tris = [], mats = [], matMap = {};
     var vegLayers = {}, vegList = [], tuileS = 0;   /* tuile -> couche du tableau de textures */
