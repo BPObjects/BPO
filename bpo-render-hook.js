@@ -616,7 +616,8 @@
   }
 
   /* ---- UI : bouton + overlay + panneau ---- */
-  var renderer = null, overlay = null, panel = null, host = null;
+  var renderer = null, overlay = null, panel = null, host = null, roHote = null;
+  function tactileR() { try { return matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } }
 
   function tr(s) { try { return (typeof I18N !== 'undefined' && typeof LANG !== 'undefined' && I18N[LANG] && I18N[LANG][s]) || s; } catch (e) { return s; } }
   /* ---- CRÉDITS DES DONNÉES DE TIERS (16/12/2026 ; corrigé le 21/12/2026) ----
@@ -772,8 +773,18 @@
     host = document.createElement('div');
     host.style.cssText = 'position:absolute;inset:0;z-index:500;background:#0d0f13;display:flex;align-items:center;justify-content:center;';
     overlay = document.createElement('canvas'); overlay.width = W; overlay.height = H;
-    overlay.style.cssText = 'max-width:100%;max-height:100%;box-shadow:0 8px 50px rgba(0,0,0,.6);';
+    overlay.style.cssText = 'flex:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;box-shadow:0 8px 50px rgba(0,0,0,.6);';
     host.appendChild(overlay);
+    /* TAILLE A L'ECRAN (25/12) : calculee, pas laissee a max-width/max-height — dans une boite flex, un telephone
+       couche etirait l'image. En taille « Ecran », tourner le telephone refait l'image au nouveau format. */
+    function ajuste() { if (!host || !overlay) return; var hw = host.clientWidth, hh = host.clientHeight; if (!hw || !hh) return;
+      var k = Math.min(hw / W, hh / H); if (!tactileR()) k = Math.min(k, 1); overlay.style.width = Math.round(W * k) + 'px'; overlay.style.height = Math.round(H * k) + 'px'; }
+    function tailleEcran() { var r = vp.getBoundingClientRect(), w = Math.max(1, r.width), h = Math.max(1, r.height), k = Math.min(1, 1280 / w); k = Math.max(k, 320 / w, 240 / h); return [Math.round(w * k), Math.round(h * k)]; }
+    var tourne = 0;
+    function suitEcran() { return !(RW_SET > 0 && RH_SET > 0); }   /* aucune dimension imposee */
+    if (!(RP0 && RP0.rw > 0 && RP0.rh > 0)) { var te0 = tailleEcran(); W = te0[0]; H = te0[1]; overlay.width = W; overlay.height = H; }
+    if (typeof ResizeObserver === 'function') { roHote = new ResizeObserver(function () { ajuste(); if (!renderer || !suitEcran()) return; clearTimeout(tourne);
+      tourne = setTimeout(function () { if (!renderer || !host || !suitEcran()) return; var t = tailleEcran(); if (Math.abs(t[0] / t[1] - W / H) > 0.02) applyDims(t[0], t[1]); }, 350); }); roHote.observe(host); }
 
     /* Barre COMPACTE : juste l'échantillonnage + « Options ▾ » + Fermer. Tout le
        reste (export, sol, intérieur, ciel, curseurs) est dans un menu déroulant. */
@@ -1054,6 +1065,7 @@
     function applyDims(w2, h2) {
       W = Math.max(320, Math.min(4096, Math.round(w2))); H = Math.max(240, Math.min(4096, Math.round(h2)));
       inW.value = W; inH.value = H;
+      ajuste();
       renderer.resize(W, H);                       /* stop + realloc + reset */
       renderer.setCamera(getCamera(W / H));
       renderer.start();
@@ -1071,8 +1083,7 @@
     var bDimAuto = mkBtn(tr('Écran')); bDimAuto.title = tr('Revenir à la taille de la fenêtre (format libre)');
     bDimAuto.onclick = function () {
       RW_SET = 0; RH_SET = 0; FMT = 'libre'; selFmt.value = 'libre'; syncH();
-      var r2 = vp.getBoundingClientRect(), s2 = Math.min(1, 1280 / Math.max(1, r2.width));
-      applyDims(Math.max(320, Math.round(r2.width * s2)), Math.max(240, Math.round(r2.height * s2)));
+      var t2 = tailleEcran(); applyDims(t2[0], t2[1]);
     };
     dimRow.appendChild(document.createTextNode(tr('Rendu')));
     dimRow.appendChild(selFmt);
@@ -1181,22 +1192,31 @@
       overlay.style.cursor = 'grab';
       overlay.title = tr('Glisser : orbite — clic droit / Maj : déplacement — molette : zoom');
       overlay.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      /* deux doigts : pincer = zoom vers le point pince, glisser = deplacement ; un doigt = orbite */
+      var doigts = {}, pince = null;
+      function deuxD() { var k = Object.keys(doigts); if (k.length < 2) return null; var p = doigts[k[0]], q = doigts[k[1]]; return { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, d: Math.max(20, Math.hypot(p[0] - q[0], p[1] - q[1])) }; }
+      ['touchstart', 'touchmove'].forEach(function (n) { overlay.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
       overlay.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'touch') { doigts[e.pointerId] = [e.clientX, e.clientY]; pince = deuxD(); if (pince) { mode = 0; e.preventDefault(); return; } }
         mode = (e.button === 2 || e.button === 1 || e.shiftKey || e.altKey) ? 2 : 1;
         lx = e.clientX; ly = e.clientY;
         overlay.setPointerCapture && overlay.setPointerCapture(e.pointerId);
         overlay.style.cursor = 'grabbing';
         e.preventDefault();
       });
-      function fin() { mode = 0; overlay.style.cursor = 'grab'; }
+      function fin(e) { mode = 0; overlay.style.cursor = 'grab'; if (e && doigts[e.pointerId]) { delete doigts[e.pointerId]; pince = deuxD(); var r1 = Object.keys(doigts); if (r1.length === 1) { mode = 1; lx = doigts[r1[0]][0]; ly = doigts[r1[0]][1]; } } }
       overlay.addEventListener('pointerup', fin);
       overlay.addEventListener('pointercancel', fin);
       overlay.addEventListener('pointermove', function (e) {
+        if (doigts[e.pointerId]) { doigts[e.pointerId] = [e.clientX, e.clientY];
+          if (pince) { var n = deuxD(), h2 = overlay.clientHeight || H; if (window.WGL && WGL.pan) WGL.pan(n.x - pince.x, n.y - pince.y, h2); c.r = Math.max(0.05, Math.min(4000, (c.r || 10) * pince.d / n.d)); pince = n; applyCam(); return; } }
         if (!mode) return;
         var dx = e.clientX - lx, dy = e.clientY - ly;
         if (mode === 1) {
           c.th -= dx * 0.01; c.ph -= dy * 0.01;
           c.ph = Math.max(0.15, Math.min(2.9, c.ph));
+          /* au doigt, l'oeil ne passe pas sous le sol */
+          if (e.pointerType === 'touch' && (c.ty || 0) >= 0 && c.r > 0) c.ph = Math.min(c.ph, Math.max(1.2, Math.acos(Math.max(-1, Math.min(1, (0.25 - (c.ty || 0)) / c.r)))));
         } else if (window.WGL && WGL.pan) {
           WGL.pan(dx, dy, overlay.clientHeight || H);
         }
@@ -1218,7 +1238,9 @@
   function close() {
     window.BPO_RENDU_OUVERT = 0;
     try { if (renderer) renderer.stop(); } catch (e) {}
-    renderer = null;
+    /* rendre la memoire graphique : sans cela, quelques rendus suffisaient a un telephone pour couper tout l'affichage 3D */
+    try { if (renderer && renderer.device) renderer.device.destroy(); } catch (e) {}
+    renderer = null; if (roHote) { roHote.disconnect(); roHote = null; }
     if (host && host.parentNode) host.parentNode.removeChild(host);
     host = null;
     /* la camera a pu bouger PENDANT le rendu : resynchroniser le viewer */
