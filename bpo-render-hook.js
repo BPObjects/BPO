@@ -792,7 +792,8 @@
     panel.style.cssText = 'position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;' +
       'background:rgba(26,29,35,.92);border:1px solid #343a45;border-radius:10px;padding:8px 12px;color:#e8e9ec;font:12px system-ui;';
     var lbl = document.createElement('span'); lbl.textContent = '0 ' + tr('échantillons');
-    lbl.style.cssText = 'min-width:120px;text-align:center;';
+    lbl.style.cssText = 'min-width:' + (tactileR() ? 104 : 120) + 'px;text-align:center;white-space:nowrap;';
+    if (tactileR()) panel.style.width = 'max-content';
     var bOpts = mkBtn('⚙ Options ▾');
     var bClose = mkBtn('✕ ' + tr('Fermer'));
     panel.appendChild(lbl); panel.appendChild(bOpts); panel.appendChild(bClose);
@@ -1192,31 +1193,45 @@
       overlay.style.cursor = 'grab';
       overlay.title = tr('Glisser : orbite — clic droit / Maj : déplacement — molette : zoom');
       overlay.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-      /* deux doigts : pincer = zoom vers le point pince, glisser = deplacement ; un doigt = orbite */
-      var doigts = {}, pince = null;
-      function deuxD() { var k = Object.keys(doigts); if (k.length < 2) return null; var p = doigts[k[0]], q = doigts[k[1]]; return { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, d: Math.max(20, Math.hypot(p[0] - q[0], p[1] - q[1])) }; }
-      ['touchstart', 'touchmove'].forEach(function (n) { overlay.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
+      /* TELEPHONE (25/12) : gestes lus sur les evenements tactiles, sur toute la zone de rendu (marges comprises).
+         Un doigt = orbite ; deux doigts = deplacement et zoom. Pendant le geste, image reduite et peu de rebonds
+         pour repondre tout de suite ; pleine qualite au lacher. */
+      var T0 = null, vif = 0, vifT = 0, camRaf = 0, bon = 5;
+      function applyCamR() { if (camRaf) return; camRaf = requestAnimationFrame(function () { camRaf = 0; if (renderer) applyCam(); }); }
+      function rapide() { clearTimeout(vifT); if (vif || !renderer) return; vif = 1; try { bon = (renderer.opts && renderer.opts.bounces) || 5; if (renderer.opts) renderer.opts.bounces = 2; var k = Math.min(1, Math.sqrt(60000 / (W * H))); renderer.resize(Math.max(64, Math.round(W * k)), Math.max(64, Math.round(H * k))); applyCam(); renderer.start(); } catch (e) {} }
+      function net() { clearTimeout(vifT); vifT = setTimeout(function () { if (!vif || !renderer) return; vif = 0; try { if (renderer.opts) renderer.opts.bounces = bon; renderer.resize(W, H); applyCam(); renderer.start(); } catch (e) {} }, 220); }
+      function lit(e) { var L = e.touches, a = L[0], b = L[1]; return b ? { n: 2, x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.max(20, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) } : { n: 1, x: a.clientX, y: a.clientY, d: 0 }; }
+      function hors(e) { return (panel && panel.contains(e.target)) || (pal && pal.contains(e.target)); }
+      host.style.touchAction = 'none';
+      host.addEventListener('touchstart', function (e) { if (hors(e)) return; e.preventDefault(); e.stopPropagation(); T0 = lit(e); aide.style.opacity = 0; }, { passive: false });
+      host.addEventListener('touchmove', function (e) {
+        if (!T0 || hors(e)) return; e.preventDefault(); e.stopPropagation(); var t = lit(e); if (t.n !== T0.n) { T0 = t; return; }
+        var dx = t.x - T0.x, dy = t.y - T0.y; if (!vif && t.n === 1 && Math.hypot(dx, dy) < 4) return; rapide();
+        if (t.n === 1) { c.th -= dx * 0.008; c.ph = Math.max(0.15, Math.min(2.9, c.ph - dy * 0.008));
+          if ((c.ty || 0) >= 0 && c.r > 0) c.ph = Math.min(c.ph, Math.max(1.2, Math.acos(Math.max(-1, Math.min(1, (0.25 - (c.ty || 0)) / c.r))))); }
+        else { if (window.WGL && WGL.pan) WGL.pan(dx, dy, overlay.clientHeight || H); c.r = Math.max(0.05, Math.min(4000, (c.r || 10) * T0.d / t.d)); }
+        T0 = t; applyCamR(); }, { passive: false });
+      ['touchend', 'touchcancel'].forEach(function (n) { host.addEventListener(n, function (e) { if (!T0) return; if (e.touches.length) { T0 = lit(e); return; } T0 = null; net(); }); });
+      var aide = document.createElement('div'); aide.textContent = (typeof LANG === 'undefined' || LANG === 'fr') ? 'Un doigt : tourner · Deux doigts : déplacer, zoomer' : 'One finger: rotate · Two fingers: move, zoom';
+      aide.style.cssText = 'position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:max-content;max-width:88%;box-sizing:border-box;padding:8px 14px;border-radius:18px;background:rgba(18,22,30,.82);color:#fff;font:500 14px/1.35 system-ui;text-align:center;pointer-events:none;transition:opacity .5s;';
+      if (tactileR()) host.appendChild(aide);
       overlay.addEventListener('pointerdown', function (e) {
-        if (e.pointerType === 'touch') { doigts[e.pointerId] = [e.clientX, e.clientY]; pince = deuxD(); if (pince) { mode = 0; e.preventDefault(); return; } }
+        if (e.pointerType === 'touch') return;                 /* lu plus haut */
         mode = (e.button === 2 || e.button === 1 || e.shiftKey || e.altKey) ? 2 : 1;
         lx = e.clientX; ly = e.clientY;
         overlay.setPointerCapture && overlay.setPointerCapture(e.pointerId);
         overlay.style.cursor = 'grabbing';
         e.preventDefault();
       });
-      function fin(e) { mode = 0; overlay.style.cursor = 'grab'; if (e && doigts[e.pointerId]) { delete doigts[e.pointerId]; pince = deuxD(); var r1 = Object.keys(doigts); if (r1.length === 1) { mode = 1; lx = doigts[r1[0]][0]; ly = doigts[r1[0]][1]; } } }
+      function fin() { mode = 0; overlay.style.cursor = 'grab'; }
       overlay.addEventListener('pointerup', fin);
       overlay.addEventListener('pointercancel', fin);
       overlay.addEventListener('pointermove', function (e) {
-        if (doigts[e.pointerId]) { doigts[e.pointerId] = [e.clientX, e.clientY];
-          if (pince) { var n = deuxD(), h2 = overlay.clientHeight || H; if (window.WGL && WGL.pan) WGL.pan(n.x - pince.x, n.y - pince.y, h2); c.r = Math.max(0.05, Math.min(4000, (c.r || 10) * pince.d / n.d)); pince = n; applyCam(); return; } }
         if (!mode) return;
         var dx = e.clientX - lx, dy = e.clientY - ly;
         if (mode === 1) {
           c.th -= dx * 0.01; c.ph -= dy * 0.01;
           c.ph = Math.max(0.15, Math.min(2.9, c.ph));
-          /* au doigt, l'oeil ne passe pas sous le sol */
-          if (e.pointerType === 'touch' && (c.ty || 0) >= 0 && c.r > 0) c.ph = Math.min(c.ph, Math.max(1.2, Math.acos(Math.max(-1, Math.min(1, (0.25 - (c.ty || 0)) / c.r)))));
         } else if (window.WGL && WGL.pan) {
           WGL.pan(dx, dy, overlay.clientHeight || H);
         }
@@ -1253,7 +1268,7 @@
 
   function mkBtn(txt) {
     var b = document.createElement('button'); b.textContent = txt;
-    b.style.cssText = 'font:12px system-ui;padding:5px 10px;border-radius:7px;border:1px solid #3a4150;background:#242a33;color:#e8e9ec;cursor:pointer;';
+    b.style.cssText = 'white-space:nowrap;font:12px system-ui;padding:5px 10px;border-radius:7px;border:1px solid #3a4150;background:#242a33;color:#e8e9ec;cursor:pointer;';
     b.onmouseenter = function () { b.style.borderColor = '#ff8a3d'; };
     b.onmouseleave = function () { b.style.borderColor = '#3a4150'; };
     return b;

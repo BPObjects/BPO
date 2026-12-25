@@ -1193,7 +1193,10 @@ fn main(@builtin(global_invocation_id) g : vec3u) {
       if (R._prog) R._prog(R.frame);
     };
 
-    R.start = function () { if (R.running) return; R.running = true; const loop = () => { if (!R.running) return; R.frameStep(); R._raf = requestAnimationFrame(loop); }; loop(); };
+    R.start = function () { if (R.running) return; R.running = true; 
+      /* au plus deux images en attente sur la carte : au-dela, un telephone prend plusieurs secondes de retard et n'entend plus les doigts */
+      const loop = () => { if (!R.running) return; if ((R._vol || 0) < 2) { R._vol = (R._vol || 0) + 1; const fini = () => { R._vol = Math.max(0, R._vol - 1); }; R.frameStep();
+          try { device.queue.onSubmittedWorkDone().then(fini, fini); } catch (e) { fini(); } } R._raf = requestAnimationFrame(loop); }; loop(); };
     R.stop = function () { R.running = false; if (R._raf) cancelAnimationFrame(R._raf); R._raf = 0; };
 
     R.toPNG = function () { return canvas.toDataURL('image/png'); };
