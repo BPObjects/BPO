@@ -731,6 +731,20 @@
     });
   }
 
+  /* CARTE GRAPHIQUE REFUSEE : sur telephone, le systeme l'a coupee (memoire) et ne la rend qu'apres rechargement.
+     On le dit simplement et un bouton recharge, rouvre la scene et relance le rendu. */
+  function sansCarte(e) {
+    var fr = typeof LANG === 'undefined' || LANG === 'fr';
+    if (!tactileR() || !(window.WGL && WGL.gardeScene)) { alert('WebGPU présent mais aucun adaptateur GPU disponible.\n\n' + (e && e.message || '') + '\n\nLe GPU est probablement en liste noire ou indisponible (pilote, bureau à distance, machine virtuelle).'); return; }
+    var b0 = document.getElementById('rtCoupe'); if (b0) b0.remove();
+    var d = document.createElement('div'); d.id = 'rtCoupe'; d.setAttribute('role', 'alertdialog'); d.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px;';
+    var c = document.createElement('div'); c.style.cssText = 'background:#1a1d23;color:#e8e9ec;border-radius:14px;padding:18px;width:min(320px,100%);box-sizing:border-box;font:16px/1.45 system-ui;text-align:center;';
+    var p = document.createElement('p'); p.style.cssText = 'margin:0 0 14px;'; p.textContent = fr ? 'Le téléphone manque de mémoire graphique. BPO va se recharger, rouvrir ta scène et relancer le rendu.' : 'The device is short of graphics memory. BPO will reload, reopen your scene and start the render again.';
+    var ok = document.createElement('button'), non = document.createElement('button'), s = 'display:block;width:100%;min-height:46px;border:0;border-radius:10px;font:600 16px system-ui;';
+    ok.textContent = fr ? 'Recharger et relancer' : 'Reload and restart'; ok.style.cssText = s + 'background:#ff8a3d;color:#151515;'; non.textContent = fr ? 'Plus tard' : 'Later'; non.style.cssText = s + 'background:none;color:#e8e9ec;margin-top:6px;';
+    ok.onclick = async function () { ok.disabled = true; var t0 = ok.textContent; ok.textContent = fr ? 'Un instant…' : 'One moment…'; if (await WGL.gardeScene(true)) { location.reload(); return; } ok.disabled = false; ok.textContent = t0; p.textContent = fr ? 'Ta scène est trop lourde pour être gardée : enregistre-la, puis recharge la page.' : 'Your scene is too large to keep: save it, then reload the page.'; }; non.onclick = function () { d.remove(); };
+    c.appendChild(p); c.appendChild(ok); c.appendChild(non); d.appendChild(c); document.body.appendChild(d); ok.focus();
+  }
   async function launch() {
     if (!window.BPO_RT) { alert('Moteur de rendu non chargé (bpo-raytrace.js absent).'); return; }
     /* Diagnostic précis : au lieu d'un « WebGPU requis » opaque, on dit POURQUOI.
@@ -744,17 +758,7 @@
             'ou le GPU est désactivé. Test rapide : ouvre cette scène dans Chrome/Edge récent.');
       return;
     }
-    try {
-      var _ad = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
-      if (!_ad) {
-        alert('WebGPU présent mais aucun adaptateur GPU disponible.\n\n' +
-              'Le GPU est probablement en liste noire ou indisponible (pilote, bureau à distance, machine virtuelle). ' +
-              'Dans l’app desktop : les commutateurs de main.js (enable-unsafe-webgpu / ignore-gpu-blocklist) doivent être actifs — relance depuis les sources.');
-        return;
-      }
-    } catch (e) {
-      alert('WebGPU : échec de requestAdapter — ' + (e && e.message || e)); return;
-    }
+    try { await BPO_RT.carte(); } catch (e) { sansCarte(e); return; }
     if (!BPO_RT.available()) {
       alert('Le rendu photo nécessite WebGPU (application BPO desktop, ou Chrome/Edge récent).');
       return;
@@ -862,7 +866,8 @@
     window.BPO_RENDU_OUVERT = 1;                               /* la vue, cachée dessous, laisse la carte graphique au rendu */
     try {
       renderer = await BPO_RT.create(overlay);
-    } catch (e) { alert('Init WebGPU échouée : ' + e.message); close(); return; }
+    } catch (e) { close(); if (e && e.sansCarte) sansCarte(e); else alert('Init WebGPU échouée : ' + e.message); return; }
+    BPO_RT.onPerte = function (i) { if (!renderer) return; close(); sansCarte(i); };       /* coupee en plein rendu */
 
     var env = DECOR ? envDecor(DECOR) : getEnv();
     /* les DERNIERS réglages de l'utilisateur priment sur les défauts */
@@ -1254,7 +1259,7 @@
     window.BPO_RENDU_OUVERT = 0;
     try { if (renderer) renderer.stop(); } catch (e) {}
     /* rendre la memoire graphique : sans cela, quelques rendus suffisaient a un telephone pour couper tout l'affichage 3D */
-    try { if (renderer && renderer.device) renderer.device.destroy(); } catch (e) {}
+    try { if (renderer && renderer.libere) renderer.libere(); } catch (e) {}
     renderer = null; if (roHote) { roHote.disconnect(); roHote = null; }
     if (host && host.parentNode) host.parentNode.removeChild(host);
     host = null;

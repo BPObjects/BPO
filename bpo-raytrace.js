@@ -874,13 +874,24 @@ fn main(@builtin(global_invocation_id) g : vec3u) {
 `;
 
   /* ---------- Renderer ---------- */
+  /* UNE SEULE carte graphique pour toute la page (25/12) : la redemander a chaque rendu finissait, sur iPhone, par un refus
+     (« aucun adaptateur ») jusqu'au rechargement. Refaite seulement si le systeme l'a coupee ; trois essais, car il lui faut
+     parfois un instant pour revenir. */
+  let _carte = null;
+  RT.carte = async function () {
+    if (_carte) return _carte;
+    let ad = null, err = null;
+    for (let k = 0; k < 4 && !ad; k++) { if (k) await new Promise(f => setTimeout(f, 350 * k)); try { ad = await navigator.gpu.requestAdapter(k % 2 ? undefined : { powerPreference: 'high-performance' }); } catch (e) { err = e; } }
+    if (!ad) throw Object.assign(new Error(err ? err.message : 'Aucun adaptateur WebGPU'), { sansCarte: true });
+    /* le décor amène de gros tampons : on demande la taille que la carte sait donner */
+    let d; try { const L = ad.limits; d = await ad.requestDevice({ requiredLimits: { maxStorageBufferBindingSize: Math.min(L.maxStorageBufferBindingSize, 1073741824), maxBufferSize: Math.min(L.maxBufferSize, 1073741824) } }); }
+    catch (e) { d = await (await navigator.gpu.requestAdapter()).requestDevice(); }
+    _carte = d; try { d.lost.then(function (i) { if (_carte === d) _carte = null; if (RT.onPerte) RT.onPerte(i); }); } catch (e) {}
+    return d;
+  };
   RT.create = async function (canvas) {
     if (!RT.available()) throw new Error('WebGPU indisponible');
-    const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
-    if (!adapter) throw new Error('Aucun adaptateur WebGPU');
-    /* le décor amène de gros tampons : on demande la taille que la carte sait donner */
-    let device; try { const L = adapter.limits; device = await adapter.requestDevice({ requiredLimits: { maxStorageBufferBindingSize: Math.min(L.maxStorageBufferBindingSize, 1073741824), maxBufferSize: Math.min(L.maxBufferSize, 1073741824) } }); }
-    catch (e) { device = await (await navigator.gpu.requestAdapter()).requestDevice(); }
+    const device = await RT.carte();
     const ctx = canvas.getContext('webgpu');
     const format = navigator.gpu.getPreferredCanvasFormat();
     ctx.configure({ device, format, alphaMode: 'opaque' });
@@ -1198,6 +1209,10 @@ fn main(@builtin(global_invocation_id) g : vec3u) {
       const loop = () => { if (!R.running) return; if ((R._vol || 0) < 2) { R._vol = (R._vol || 0) + 1; const fini = () => { R._vol = Math.max(0, R._vol - 1); }; R.frameStep();
           try { device.queue.onSubmittedWorkDone().then(fini, fini); } catch (e) { fini(); } } R._raf = requestAnimationFrame(loop); }; loop(); };
     R.stop = function () { R.running = false; if (R._raf) cancelAnimationFrame(R._raf); R._raf = 0; };
+
+    /* fin du rendu : toute sa memoire est rendue, la carte reste pour le suivant */
+    R.libere = function () { R.stop(); const f = o => { try { if (o && o.destroy) o.destroy(); } catch (e) {} };
+      for (const k in R.buffers) f(R.buffers[k]); R.buffers = {}; [R.uni, R.puni, R.gtex, R.vtex, R.skytex].forEach(f); R.scenePacked = null; try { ctx.unconfigure(); } catch (e) {} canvas.width = canvas.height = 1; };
 
     R.toPNG = function () { return canvas.toDataURL('image/png'); };
 
