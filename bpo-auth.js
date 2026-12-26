@@ -91,9 +91,9 @@ function banner(mkTxt, mkCta, connexion){
   b.style.cssText="position:relative;z-index:100000;background:#ff8a3d;color:#1a1d23;font:600 12px system-ui;text-align:center;padding:6px;line-height:1.3;";
   const rendre = () => {
     const cta = (mkCta && mkCta()) || (AT("S’abonner")+' ('+PRICE_LABEL_SHORT+')');
-    let h = mkTxt()+' &nbsp;<a href="compte.html" style="color:#1a1d23;text-decoration:underline;">'+cta+'</a>';
+    let h = mkTxt()+' &nbsp;<a href="compte.html" style="color:#1a1d23;text-decoration:underline;display:inline-block;padding:6px 2px;margin:-6px 0;">'+cta+'</a>';
     /* v7 : seconde issue pour un abonné dont la session est repassée anonyme. */
-    if(connexion) h += ' &nbsp;·&nbsp; <a href="compte.html" style="color:#1a1d23;text-decoration:underline;">'+AT("J’ai déjà un compte — me connecter")+'</a>';
+    if(connexion) h += ' &nbsp;·&nbsp; <a href="compte.html" style="color:#1a1d23;text-decoration:underline;display:inline-block;padding:6px 2px;margin:-6px 0;">'+AT("J’ai déjà un compte — me connecter")+'</a>';
     b.innerHTML = h;
   };
   rendre();
@@ -148,7 +148,9 @@ function marquerProprietaire(session){
   const anon = !!session.user?.is_anonymous;
   const { data: prof } = await sb.from("profiles").select("plan,trial_ends_at").eq("id", session.user.id).single();
   const active = prof?.plan === "active";
-  const left = prof? Math.ceil((new Date(prof.trial_ends_at)-Date.now())/86400000) : 0;
+  /* revue UI 26/12/2026 : 10 min de tolérance d'horloge — un essai de 2 jours tout neuf s'affichait « 3 j » */
+  const leftMs = prof ? (new Date(prof.trial_ends_at)-Date.now()) : 0;
+  const left = leftMs > 0 ? Math.max(1, Math.ceil((leftMs-600000)/86400000)) : 0;
   if(active) return;                         /* abonné : accès complet */
   if(left > 0){
     if(anon){
