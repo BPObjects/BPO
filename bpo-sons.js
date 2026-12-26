@@ -39,8 +39,28 @@ const MELANGES = {
 };
 const GRILLONS_NUIT = { jardin: .6, plaine: .6, residentiel: .4, montagne: .3, foret: .5, vignes: .7 }; // pas en ville ni en bord de mer
 
-const EN = { 'Activer le son d\u2019ambiance': 'Turn ambient sound on', 'Couper le son d\u2019ambiance': 'Turn ambient sound off' };
-const tr = s => { try { if (typeof LANG === 'undefined' || LANG === 'fr') return s; return (typeof I18N !== 'undefined' && I18N[LANG] && I18N[LANG][s]) || EN[s] || s; } catch (e) { return s; } };
+/* texte du bouton par langue : [activer, couper] ; en français, le texte d'appel sert tel quel */
+const TEXTES = {
+  en: ['Turn ambient sound on', 'Turn ambient sound off'],
+  de: ['Umgebungsger\u00e4usche einschalten', 'Umgebungsger\u00e4usche ausschalten'],
+  es: ['Activar el sonido ambiente', 'Silenciar el sonido ambiente'],
+  it: ['Attiva i suoni d\u2019ambiente', 'Disattiva i suoni d\u2019ambiente'],
+  pt: ['Ativar o som ambiente', 'Desativar o som ambiente'],
+  ro: ['Activeaz\u0103 sunetul ambiental', 'Opre\u0219te sunetul ambiental'],
+  da: ['Sl\u00e5 baggrundslyd til', 'Sl\u00e5 baggrundslyd fra'],
+  sv: ['Sl\u00e5 p\u00e5 bakgrundsljud', 'St\u00e4ng av bakgrundsljud'],
+  no: ['Sl\u00e5 p\u00e5 bakgrunnslyd', 'Sl\u00e5 av bakgrunnslyd'],
+  fi: ['Ota tausta\u00e4\u00e4net k\u00e4ytt\u00f6\u00f6n', 'Poista tausta\u00e4\u00e4net k\u00e4yt\u00f6st\u00e4'],
+  hu: ['K\u00f6rnyezeti hangok bekapcsol\u00e1sa', 'K\u00f6rnyezeti hangok kikapcsol\u00e1sa'],
+  pl: ['W\u0142\u0105cz d\u017awi\u0119ki otoczenia', 'Wy\u0142\u0105cz d\u017awi\u0119ki otoczenia'],
+  ru: ['\u0412\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0437\u0432\u0443\u043a\u0438 \u043e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u044f', '\u0412\u044b\u043a\u043b\u044e\u0447\u0438\u0442\u044c \u0437\u0432\u0443\u043a\u0438 \u043e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u044f'],
+  uk: ['\u0423\u0432\u0456\u043c\u043a\u043d\u0443\u0442\u0438 \u0437\u0432\u0443\u043a\u0438 \u0434\u043e\u0432\u043a\u0456\u043b\u043b\u044f', '\u0412\u0438\u043c\u043a\u043d\u0443\u0442\u0438 \u0437\u0432\u0443\u043a\u0438 \u0434\u043e\u0432\u043a\u0456\u043b\u043b\u044f'],
+  ar: ['\u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0635\u0648\u062a \u0627\u0644\u0645\u062d\u064a\u0637', '\u0625\u064a\u0642\u0627\u0641 \u0627\u0644\u0635\u0648\u062a \u0627\u0644\u0645\u062d\u064a\u0637'],
+  hi: ['\u092a\u0930\u093f\u0935\u0947\u0936 \u0927\u094d\u0935\u0928\u093f \u091a\u093e\u0932\u0942 \u0915\u0930\u0947\u0902', '\u092a\u0930\u093f\u0935\u0947\u0936 \u0927\u094d\u0935\u0928\u093f \u092c\u0902\u0926 \u0915\u0930\u0947\u0902'],
+  ja: ['\u74b0\u5883\u97f3\u3092\u30aa\u30f3\u306b\u3059\u308b', '\u74b0\u5883\u97f3\u3092\u30aa\u30d5\u306b\u3059\u308b'],
+  zh: ['\u5f00\u542f\u73af\u5883\u97f3', '\u5173\u95ed\u73af\u5883\u97f3']
+};
+const tr = s => { try { if (typeof LANG === 'undefined' || LANG === 'fr') return s; const L = TEXTES[LANG] || TEXTES.en; return L[s.indexOf('Activer') === 0 ? 0 : 1] || s; } catch (e) { return s; } };
 
 /* ---- ce que montre la vue ---- */
 const amb = () => window.BPO_ambiance && window.BPO_ambiance.etat;
