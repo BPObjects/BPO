@@ -1,0 +1,29 @@
+Sons d'ambiance du mode Scène de BPO (bpo-sons.js)
+===================================================
+
+Les six boucles de ce dossier sont tirées d'enregistrements de terrain de Joseph SARDIN,
+publiés sur BigSoundBank (https://bigsoundbank.com) sous licence CC0 1.0 (domaine public) :
+usage libre, y compris commercial, sans redevance ni mention obligatoire.
+Page de licence du site : https://bigsoundbank.com/licenses.html
+Texte de la licence   : https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+
+Chaque page de son porte la mention « CC0 (public domain): Free and royalty-free »
+(relevée le 26/12/2026, jour du téléchargement).
+
+fichier        son d'origine                    auteur          licence   page
+-------------  -------------------------------  --------------  --------  ------------------------------------------------------------
+oiseaux.mp3    Birds in the City #1 (n° 3575)   Joseph SARDIN   CC0 1.0   https://bigsoundbank.com/birds-in-the-city-1-s3575.html
+vent.mp3       Wind in Tall Grass (n° 0908)     Joseph SARDIN   CC0 1.0   https://bigsoundbank.com/wind-in-tall-grass-s0908.html
+vagues.mp3     Sea of the Beach of Dellec #2    Joseph SARDIN   CC0 1.0   https://bigsoundbank.com/sea-of-the-beach-of-dellec-2-s2565.html
+               (n° 2565)
+ville.mp3      Parisian ring road #2 (n° 3027)  Joseph SARDIN   CC0 1.0   https://bigsoundbank.com/parisian-ring-road-2-s3027.html
+foret.mp3      Forest (n° 0100)                 Joseph SARDIN   CC0 1.0   https://bigsoundbank.com/forest-s0100.html
+grillons.mp3   Campaign at Night #4 (n° 1880)   Joseph SARDIN   CC0 1.0   https://bigsoundbank.com/campaign-at-night-4-s1880.html
+
+Fichiers téléchargés : https://bigsoundbank.com/UPLOAD/mp3/<n°>.mp3
+
+Transformation (outil fabrique-boucles.py) : extrait de 30 s choisi pour sa régularité, mis en mono,
+filtré, refermé en boucle par un fondu croisé de 2 s, mis à niveau, encodé en MP3 (64 ou 80 kbit/s).
+Chaque fichier dure 31 s : 30 s de boucle entre deux marges de 0,5 s.
+
+Mention facultative proposée par l'auteur : « Sons additionnels : Joseph SARDIN - BigSoundBank.com ».
