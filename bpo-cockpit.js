@@ -1,5 +1,5 @@
 /* ============================================================================
-   bpo-cockpit.js : le Cockpit, disposition activable de BPO (étape 2, 27/12/2026)
+   bpo-cockpit.js : le Cockpit, disposition activable de BPO (étape 3, 27/12/2026)
    ----------------------------------------------------------------------------
    Actif seulement quand <html> porte la classe `cockpit` : Préférences, « Cockpit (essai) ». Sans elle, ce module n'ajoute rien
    à la page. Jamais sur téléphone (html.tel), sous 900 px de large, ni dans l'ancien moteur (BPO_OLD_ENGINE).
@@ -8,6 +8,9 @@
    GAUCHE (étape 2) : un rail de cinq entrées ouvre un volet unique, qui est #sidebar (catalogue) ou #libPanel (bibliothèque).
    Parcourir ne change pas l'objet : buildCatList est rappelé avec la branche du volet, et BRANCH ne bascule qu'au vrai choix.
    Le volet se referme après le choix, sauf punaise.
+   DROITE (étape 3) : une section ouverte à la fois, à chaque niveau ; une section fermée montre ses valeurs principales.
+   Aucun réglage n'est déplacé ni recréé : les en-têtes de l'application sont cliqués à notre place, et les étiquettes des
+   panneaux à plat (clôture, mur, dalle, chiffrage...) sont marquées avec ce qui les suit. Le résumé ne fait que lire.
    Choix gardé à part, clé BPO_UI {on, theme, pin} : PREFS (thème, couleurs) n'est jamais modifié.
    Un seul nom global : BPO_COCKPIT.
    ============================================================================ */
@@ -55,6 +58,23 @@
   'html.cockpit #cat-list button.on{color:var(--tx);background:var(--p2);border-color:var(--am)}',
   'html.cockpit #cat-list>.grp-hd,html.cockpit #cat-list>.grp-bd{display:none!important}',
   'html.cockpit[data-ckv="batiment"] #cat-list>[data-grp="batiment"]+.grp-bd,html.cockpit[data-ckv="construction"] #cat-list>[data-grp="construction"]+.grp-bd,html.cockpit[data-ckv="mobilier"] #cat-list>[data-grp="mobilier"]+.grp-bd{display:flex!important;flex-direction:column;gap:3px}',
+  /* réglages */
+  '#ckPT{display:none}',
+  'html.cockpit #ckPT{display:flex;align-items:center;gap:8px;position:sticky;top:calc(-1*var(--tbT,0px));z-index:6;background:var(--pn);margin:0 0 6px;padding:6px 0;min-height:32px}',
+  '#ckPT h2{flex:1;min-width:0;margin:0;font:500 17px/1.2 Jost,Futura,"Century Gothic",system-ui,sans-serif;color:var(--tx)}',
+  '#ckPT button{width:32px;height:32px;border:0;border-radius:6px;background:none;color:var(--dm);display:grid;place-items:center;cursor:pointer;padding:0}',
+  '#ckPT button:hover{color:var(--tx);background:var(--p2)}',
+  '#ckPT svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}',
+  'html.cockpit #obj-controls>.slbl,html.cockpit:not(.ck-plie) #panelHandle,html.cockpit #panel .sec-n,html.cockpit .ck-pli{display:none!important}',
+  'html.cockpit #panel .ck-hd{display:flex!important;align-items:center!important;gap:8px;min-height:40px;margin:0!important;padding:4px 2px;box-sizing:border-box;background:none;border:0;border-top:1px solid var(--ln);border-radius:0;color:var(--tx);font:500 13px/1.25 system-ui,sans-serif!important;letter-spacing:0;text-transform:none;cursor:pointer;user-select:none}',
+  'html.cockpit #panel .ck-hd:hover{background:var(--p2);color:var(--tx)}',
+  'html.cockpit #panel .ck-hd:focus-visible{outline:2px solid var(--am);outline-offset:-2px}',
+  'html.cockpit #panel .ck-hd .grp-ar{color:var(--dm)}',
+  'html.cockpit #panel .ck-hd.open .grp-ar{color:var(--am)}',
+  'html.cockpit #panel .ck-plat::before{content:"\\25B8";font-size:14px;line-height:1;width:13px;color:var(--dm)}',
+  'html.cockpit #panel .ck-plat[aria-expanded="true"]::before{transform:rotate(90deg);color:var(--am)}',
+  'html.cockpit #panel .ck-hd[data-ckr]:not([aria-expanded="true"])::after{content:attr(data-ckr);margin-inline-start:auto;flex:0 1 auto;min-width:0;max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dm);font:400 12px/1.25 system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:end}',
+  'html.cockpit #panel .sec-bd{margin:0 0 6px;padding:0;padding-inline-start:12px;border:0;border-inline-start:1px solid var(--ln)}',
   /* la barre « Demandez à BPO » se centre sur la vue, pas sur la fenêtre */
   'html.cockpit #bpoPromptBar{left:var(--ckx,50%)!important;width:min(560px,var(--ckw,86vw))!important;box-sizing:border-box}',
   'html.ck-fige #app,html.ck-fige #panel,html.ck-fige #sidebar,html.ck-fige #libPanel{transition:none!important}',
@@ -138,7 +158,7 @@
     if(lb) lb.addEventListener('click', function(e){ if(e.target.closest && e.target.closest('button,a')) menu(false); });
     D.addEventListener('pointerdown', function(e){ if(!R.classList.contains('ck-menu')) return; if(!(e.target.closest && e.target.closest('#langbar,#ckMenu'))) menu(false); }, true);
     D.addEventListener('keydown', function(e){ if(e.key==='Escape' && R.classList.contains('ck-menu')){ menu(false); el('ckMenu').focus(); } });
-    construitVolet();
+    construitVolet(); construitReglages();
     /* l'état se lit sur les commandes d'origine ; rien n'est interrogé en boucle */
     var mo=new MutationObserver(etat), a={attributes:true, attributeFilter:['class','style']};
     ['pt-params','pt-scene','pt-mep','undoBtn','redoBtn','app'].forEach(function(id){ if(el(id)) mo.observe(el(id), a); });
@@ -207,6 +227,117 @@
     if(lib && V!=='biblio'){ pose('biblio'); } else if(!lib && V==='biblio'){ pose(''); redessine(); } else pose(V);
   }
 
+  /* ---- DROITE : une section à la fois, et le résumé des autres ------------------------------------ */
+  var MEM={}, PLAT={}, typeVu='', selVue='', auto=false, tRes=0;
+  function construitReglages(){
+    var pa=el('panel'), t=D.createElement('div'), h=D.createElement('h2'), haut=null; if(!pa) return;
+    t.id='ckPT'; t.appendChild(h);
+    t.appendChild(bouton('ckPli', svg('<path d="m9 5 7 7-7 7"/>'), 'Replier les réglages', function(){ clique('panelHandle'); })); t.lastChild.setAttribute('aria-label','Replier les réglages');
+    pa.insertBefore(t, pa.firstChild);
+    pa.addEventListener('click', function(e){ var x=e.target.closest && e.target.closest('.ck-hd'); haut=x ? x.getBoundingClientRect().top : null; }, true);
+    pa.addEventListener('click', function(e){
+      if(auto || !actif()) return;
+      var x=e.target.closest && e.target.closest('.ck-hd'), L, c; if(!x) return;
+      if(x.classList.contains('ck-plat')) PLAT[x._ckc]=!PLAT[x._ckc];
+      L=tetes(); if(L.indexOf(x)<0) L=soeurs(x.parentNode);
+      if(estOuverte(x)){
+        L.forEach(function(y){ if(y!==x && estOuverte(y)) bouge(y); });
+        c=interieur(x); if(c.length && !c.some(estOuverte)) bouge(c[0]);
+      }
+      sections();
+      if(haut!==null) pa.scrollTop+=x.getBoundingClientRect().top-haut;   /* l'en-tête cliqué reste sous la souris */
+    });
+    pa.addEventListener('keydown', function(e){ if((e.key==='Enter' || e.key===' ') && e.target.classList && e.target.classList.contains('ck-hd') && actif()){ e.preventDefault(); e.target.click(); } });
+    ['input','change'].forEach(function(n){ pa.addEventListener(n, function(){ if(!pret || !actif()) return; clearTimeout(tRes); tRes=setTimeout(resumes,150); }); });
+    new MutationObserver(function(){ if(!pret || !actif()) return; sections(); if(LANG!=='fr'){ clearTimeout(tRes); tRes=setTimeout(resumes,150); } }).observe(el('params'), {childList:true, subtree:true});
+  }
+  function pliable(e){ var b=e.nextElementSibling; return e.classList.contains('grp-hd') && !!e.onclick && !!b && (b.classList.contains('grp-bd') || b.classList.contains('sec-bd')); }
+  /* une étiquette de groupe d'un panneau à plat : l'application lui donne 8 px de marge ou plus, 2 à 6 px à un sous-titre */
+  function plate(e){ return MODE!=='quadripod' && e.classList.contains('slbl') && !e.classList.contains('pli') && parseFloat(e.style.marginTop)>=8 && !e.querySelector('input,select,button'); }
+  function tetes(){
+    var L=[], ho=el('params'), f=function(e){ if(e.id==='objChiffrageBlk') [].forEach.call(e.children, f); else if(pliable(e) || plate(e)) L.push(e); else if(!/grp-bd|sec-bd/.test(e.className) && [].some.call(e.children, pliable)) [].forEach.call(e.children, f); };   /* la Scène emballe ses sections */
+    if(ho) [].forEach.call(ho.children, f);
+    ['render-hd','finish-hd'].forEach(function(id){ var e=el(id); if(e && e.style.display!=='none' && pliable(e)) L.push(e); });
+    return L;
+  }
+  function soeurs(p){ return [].filter.call(p.children, pliable); }
+  function interieur(h){ var b=h.nextElementSibling; return b && b.classList.contains('sec-bd') ? soeurs(b) : []; }
+  function nom(h){ if(!h._ckn) h._ckn=uiRangeTitre(h); return h._ckn; }   /* lu à la construction, donc en français : une clé stable */
+  function corps(h){
+    if(pliable(h)) return [h.nextElementSibling];
+    var L=[], e=h.nextElementSibling, dansBloc=h.parentNode.id==='objChiffrageBlk';
+    for(; e; e=e.nextElementSibling){ if(plate(e) || pliable(e) || e.id==='objChiffrageBlk' || (!dansBloc && e.classList.contains('wall-total'))) break; L.push(e); }
+    return L;
+  }
+  function estOuverte(h){ return pliable(h) ? h.classList.contains('open') : !!PLAT[h._ckc]; }
+  function bouge(h, discret){   /* par l'en-tête de l'application : son état reste le seul */
+    if(!pliable(h)){ PLAT[h._ckc]=!PLAT[h._ckc]; return; }
+    var av=discret ? Object.keys(UI_PLI_TOUCHE) : null; auto=true;
+    try{ h.click(); } finally{ auto=false; }
+    if(av) Object.keys(UI_PLI_TOUCHE).forEach(function(k){ if(av.indexOf(k)<0) delete UI_PLI_TOUCHE[k]; });   /* ce n'est pas un choix de l'utilisateur */
+  }
+  function regle(L, cle, neuf){
+    var op=L.filter(estOuverte), m=MEM[cle] || (MEM[cle]={d:null}), g=op[0]||null, x;
+    if(neuf){   /* on arrive sur cet objet : la section qu'on y avait laissée, sinon la première */
+      g=L.filter(function(h){ return nom(h)===m.d; })[0] || L[0] || null;
+      op.forEach(function(h){ if(h!==g) bouge(h, true); }); if(g && !estOuverte(g)) bouge(g, true);
+    } else if(op.length>1){
+      x=op.filter(function(h){ return nom(h)!==m.d; })[0];   /* l'application vient d'en ouvrir une : elle passe devant */
+      if(m.d && x) g=x; op.forEach(function(h){ if(h!==g) bouge(h, true); });
+    }
+    m.d=g ? nom(g) : null;
+  }
+  function sections(){
+    if(!pret || !el('params')) return;
+    var type=[BRANCH,CAT,MODE,FURN.type].join('/'), neuf=type!==typeVu, L=tetes(), s, e;
+    typeVu=type;
+    L.forEach(function(h){ if(!pliable(h)) h._ckc=type+'/'+nom(h); });
+    if(MODE==='scene'){   /* un élément vient d'être choisi dans la vue : ses réglages s'ouvrent */
+      s=SCENE.sel+'/'+(SCENE.selSet||[]).join();
+      if(s!==selVue && SCENE.sel>=0){ e=L.filter(function(h){ return /^Éléments de la sc/.test(nom(h)); })[0]; if(e){ if(!estOuverte(e)) bouge(e, true); L.forEach(function(h){ if(h!==e && estOuverte(h)) bouge(h, true); }); } }
+      selVue=s;
+    }
+    regle(L, type, neuf);
+    L.forEach(function(h){ var c=interieur(h); if(c.length) regle(c, type+'/'+nom(h), neuf); });
+    [].forEach.call(el('params').querySelectorAll('.ck-pli'), function(x){ x.classList.remove('ck-pli'); });
+    L.forEach(function(h){ habille(h); interieur(h).forEach(habille); if(!pliable(h) && !estOuverte(h)) corps(h).forEach(function(x){ x.classList.add('ck-pli'); }); });
+    titre(); resumes();
+  }
+  function habille(h){
+    classe(h,'ck-hd',true); classe(h,'ck-plat',!pliable(h)); h.setAttribute('role','button'); h.tabIndex=0; h.setAttribute('aria-expanded', String(estOuverte(h)));
+  }
+  function deshabille(){
+    [].forEach.call(D.querySelectorAll('#panel .ck-hd'), function(h){ h.classList.remove('ck-hd','ck-plat'); ['role','tabindex','aria-expanded','data-ckr'].forEach(function(a){ h.removeAttribute(a); }); });
+    [].forEach.call(D.querySelectorAll('#panel .ck-pli'), function(h){ h.classList.remove('ck-pli'); }); typeVu='';
+  }
+  function titre(){
+    var h=el('ckPT') && el('ckPT').firstChild, c, t; if(!h || !pret) return;
+    c=curCat(); t=MEP_MODE ? 'Mise en page' : (MODE==='scene' ? 'Scène' : (MODE==='furn' && FURN.label) || (c && c.label) || '');
+    if(h._fr!==t){ h._fr=t; h.textContent=t; }
+  }
+  /* le résumé : ce que montrent les réglages de la section, sans interroger le modèle */
+  function resumes(){
+    if(!actif()) return;
+    tetes().forEach(function(h){ var c=interieur(h), i, r=''; c.forEach(function(x){ pose_(x, resume(x)); }); if(c.length){ for(i=0;i<c.length && !r;i++) r=resume(c[i]); } else r=resume(h); pose_(h, r); });
+  }
+  function pose_(h, r){ if(r){ if(h.getAttribute('data-ckr')!==r) h.setAttribute('data-ckr', r); } else h.removeAttribute('data-ckr'); }
+  function resume(h){
+    if(h.id==='finish-hd' || h.id==='render-hd') return '';
+    var C=corps(h), tous=function(s){ var L=[]; C.forEach(function(c){ if(c.matches(s)) L.push(c); L.push.apply(L, c.querySelectorAll(s)); }); return L.filter(function(x){ for(var p=x; p && C.indexOf(p)<0; p=p.parentNode) if(p.style && p.style.display==='none') return false; return true; }); };
+    if(h.parentNode.id==='objChiffrageBlk'){ var b=tous('.wall-total b')[0]; return b ? '≈ '+b.textContent.trim() : ''; }
+    var lit=function(n){ var f=n.closest('.fld'), l=f && f.querySelector('label'), u=l && l.querySelector('.u'); return l ? {v:n.value.replace('.', LANG==='en'?'.':','), u:u?u.textContent.trim():'', l:(l.firstChild.nodeValue||l.textContent).trim()} : null; };
+    var N=tous('.fld input[type=number]').map(lit).filter(function(x){ return x && x.v!==''; }), B=tous('button.on'), S, t;
+    if(/^(Dimensions|Emprise|Gabarit)/.test(nom(h)) && N.length>1 && N[0].u===N[1].u && /^(Longueur|Largeur|Portée|Avancée)/.test(N[0].l)) return N.slice(0, N[2] && N[2].u===N[0].u ? 3 : 2).map(function(x){ return x.v; }).join(' × ')+(N[0].u?' '+N[0].u:'');
+    if(/^Dimensions/.test(nom(h)) && (S=B.filter(function(x){ return /\d\s*×\s*\d/.test(x.textContent); })[0])) return S.textContent.trim();
+    if(/^Dimensions/.test(nom(h)) && N.length) B=[];   /* une cote dit plus que le mode de saisie */
+    if(B.length){ S=[].filter.call(B[0].parentNode.children, function(x){ return x.tagName==='BUTTON'; }); t=S.filter(function(x){ return x.classList.contains('on'); });
+      if(t.length>1) return t.length+' / '+S.length;
+      t=B[0].textContent.replace(/\s+/g,' ').trim(); if(/[A-Za-z0-9\u00C0-\uFFFF]/.test(t)) return t; }
+    if(N.length) return N[0].l+' '+N[0].v+(N[0].u?' '+N[0].u:'');
+    S=tous('select')[0]; if(S && S.selectedIndex>=0) return S.options[S.selectedIndex].textContent.trim();
+    t=tous('.wall-toggle button')[0]; return t ? t.textContent.trim() : '';
+  }
+
   function appuie(id, on){ var b=el(id); if(b && b.getAttribute('aria-pressed')!==String(!!on)) b.setAttribute('aria-pressed', String(!!on)); }
   function classe(e, c, on){ if(e && e.classList.contains(c)!==!!on) e.classList.toggle(c, !!on); }
   function etat(){
@@ -214,7 +345,7 @@
     var on=function(id){ var b=el(id); return !!b && b.classList.contains('on'); }, mep=on('pt-mep');
     appuie('ckObjet', on('pt-params')); appuie('ckScene', on('pt-scene')); appuie('ckMep', mep); classe(R,'ck-mep',mep);
     classe(el('ckUndo'),'ck-rien', el('undoBtn') && el('undoBtn').style.opacity==='0.5'); classe(el('ckRedo'),'ck-rien', el('redoBtn') && el('redoBtn').style.opacity==='0.5');
-    suisVolet();
+    suisVolet(); titre(); classe(R,'ck-plie',el('app').classList.contains('panelhid'));
     if(typeof LAYOUT!=='undefined'){ var q=(LAYOUT==='quad'), x=q?'quad':(SINGLEVIEW||'persp'), ov=el('viewOverlay'); if(el('ckVue').value!==x) el('ckVue').value=x; classe(R,'ck-quad',q); classe(ov,'ck-vide',!q && ov && ov.children.length<3); }
     /* rendu : les libellés sont ceux du bandeau, déjà traduits */
     var bb=D.querySelectorAll('#render-banner button'), r=el('ckRendu'), i, sig='';
@@ -271,13 +402,13 @@
     var v=!!ST.on && possible(); if(v===actif()) return;
     if(v) construit();
     R.classList.toggle('cockpit', v);
-    if(!v){ ['ck-menu','ck-seule','ck-mep','ck-quad','ck-studio','ck-volet','ck-solo'].forEach(function(c){ classe(R,c,false); }); classe(el('viewOverlay'),'ck-vide',false); appuie('ckSeule',false); rendTheme(); }
+    if(!v){ ['ck-menu','ck-seule','ck-mep','ck-quad','ck-studio','ck-volet','ck-solo','ck-plie'].forEach(function(c){ classe(R,c,false); }); classe(el('viewOverlay'),'ck-vide',false); appuie('ckSeule',false); rendTheme(); }
     else theme();
     if(pret){ biblio(v); entre(v); } else if(v) pose(window.innerWidth<1240?'':'batiment');
     etat(); redessine();
   }
   function entre(v){   /* à l'arrivée, le volet de l'objet courant ; au retour, la liste de l'interface classique */
-    if(v) pose(window.innerWidth<1240?'':famille()); else { V=''; R.removeAttribute('data-ckv'); }
+    if(v){ pose(window.innerWidth<1240?'':famille()); sections(); } else { V=''; R.removeAttribute('data-ckv'); deshabille(); }
     if(SEARCH) _clearSearch(); buildCatList();
   }
   function bascule(on){ ST.on=on?1:0; garde(); ajuste(); var p=el('prefsPanel'); if(p && p.style.display==='block') prefsUI(); }
