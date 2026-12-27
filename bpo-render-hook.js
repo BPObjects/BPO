@@ -18,6 +18,10 @@
 
   /* ---- faces courantes : en mode Scène, on assemble tous les éléments
      (instanceFaces reconstruit chacun en coordonnées monde) ; sinon FC. ---- */
+  function balance(M) {
+    var P = function (p) { return [M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], M[2] * p[0] + M[6] * p[1] + M[10] * p[2] + M[14]]; }, N = function (n) { return [M[0] * n[0] + M[4] * n[1] + M[8] * n[2], M[1] * n[0] + M[5] * n[1] + M[9] * n[2], M[2] * n[0] + M[6] * n[1] + M[10] * n[2]]; };
+    return function (f) { var o = Object.assign({}, f); o.verts = f.verts.map(P); if (f.n) o.n = N(f.n); if (f.vn) o.vn = f.vn.map(N); if (f._svn) o._svn = f._svn.map(N); return o; };
+  }
   function gatherFaces() {
     try {
       if (typeof MODE !== 'undefined' && MODE === 'scene' &&
@@ -27,6 +31,7 @@
         for (var i = 0; i < SCENE.instances.length; i++) {
           var in1 = DECOR ? sansPlantes(SCENE.instances[i]) : SCENE.instances[i]; if (!in1) continue;   /* décor : les plantes viennent du lot de feuillage */
           var fs; try { fs = instanceFaces(in1); } catch (e) { fs = null; }
+          var bal = fs && DECOR && DECOR.flotte && DECOR.flotte.get(SCENE.instances[i]); if (bal) fs = fs.map(balance(bal));   /* bateau à flot : même balancement que la vue (ancreMer) */
           if (fs) for (var k = 0; k < fs.length; k++) out.push(fs[k]);
         }
         if (out.length || DECOR) return out;
