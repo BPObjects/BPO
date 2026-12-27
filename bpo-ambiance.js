@@ -430,7 +430,9 @@ const recolte = (i, ch, out) => { if (estVeg(i)) out.push({ q: i.params, ch }); 
 const cache = new Map();
 const cleInst = i => { try { return JSON.stringify(i, (k, v) => k === 'x' || k === 'y' || k === 'z' || k === 'rotX' || k === 'rotY' || k === 'rotZ' || k === 'name' || k === 'label' || k[0] === '_' ? undefined : v); } catch (e) { return String(Math.random()); } };
 // les enfants d'un groupe gardent leur position dans la clé
-const cleTout = i => cleInst(i) + (i.group && i.children ? JSON.stringify(i.children, (k, v) => k[0] === '_' ? undefined : v) : '') + (i.mode === 'fabprod' && typeof PROD_FIN !== 'undefined' ? JSON.stringify(PROD_FIN[i.prod] || 0) : '');
+// disponibilité des données chargées en différé (ASSET_SIGS d'app.html), enfants compris : sans elle l'ébauche reste en cache
+const dispo = i => { try { return i.group ? (i.children || []).map(c => c ? dispo(c) : '').join('') : assetSig(i); } catch (e) { return ''; } };
+const cleTout = i => cleInst(i) + dispo(i) + (i.group && i.children ? JSON.stringify(i.children, (k, v) => k[0] === '_' ? undefined : v) : '') + (i.mode === 'fabprod' && typeof PROD_FIN !== 'undefined' ? JSON.stringify(PROD_FIN[i.prod] || 0) : '');
 function charge(it) {
   const veg = recolte(it, [], []), nu = veg.length ? (estVeg(it) ? null : sansVeg(it)) : it, faces = (nu && !(nu.group && nu.children && !nu.children.length) && scnLocalFaces(nu)) || [], lots = new Map(), o = { lots: [], eaux: [], bb: [1e9,1e9,1e9,-1e9,-1e9,-1e9], pied: [], nf: faces.length+veg.length, veg };
   for (const v of veg) { let M = null; for (const c of v.ch) M = M ? mul(M, scnModel(c)) : scnModel(c); const p = M ? [M[12],M[13],M[14]] : [0,0,0], h = (v.q.h || 700)/100, w = v.q.essence === 'haie' ? (v.q.lon || 300)/200 : h*.25; for (let k = 0; k < 3; k++) { const e = k === 1 ? 0 : w; o.bb[k] = Math.min(o.bb[k], p[k]-e); o.bb[k+3] = Math.max(o.bb[k+3], p[k]+(k === 1 ? h : e)); } }

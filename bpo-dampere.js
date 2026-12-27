@@ -721,97 +721,97 @@ earcut.flatten = function (data) {
 
   /* Les motifs du catalogue : r référence, n nom, f famille, g genre (p perforée, l découpe laser),
      t transparence publiée (%), v taux de vide mesuré sur l'image (%), px prix public HT au m² (0 : sur devis),
-     w × h période du motif (mm), geo 1 : polygones disponibles, c conseil d'épaisseur et de matière du fabricant. */
+     w × h période du motif (mm), geo 1 : trous modélisables, ph 1 : masque photo (panoramas en micro-points), c conseil d'épaisseur et de matière du fabricant. */
   var MOTIFS = [
-    {"r":"SPM20248","n":"BIQUE","f":"regulier","g":"p","t":26,"v":46.6,"px":0,"w":1929,"h":941,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20020","n":"LIBOMA","f":"regulier","g":"p","t":60,"v":53.8,"px":48,"w":1929,"h":948,"geo":0,"c":"acier galva 2 mm"},
-    {"r":"SPM20001","n":"MALLENE","f":"regulier","g":"p","t":20,"v":25.3,"px":52,"w":1920,"h":936,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20092","n":"MOSAÏQUE ERGOT","f":"regulier","g":"p","t":52,"v":61.2,"px":72,"w":1929,"h":948,"geo":0,"c":"acier galva 2 mm"},
-    {"r":"SPM20018","n":"ORIEL","f":"regulier","g":"p","t":40,"v":56.3,"px":62,"w":1930,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20068","n":"PERSIENNE","f":"regulier","g":"p","t":25,"v":48.5,"px":52,"w":1932,"h":951,"geo":true,"c":"acier galva 1 mm"},
-    {"r":"SPM20110","n":"ROMANA","f":"regulier","g":"p","t":44,"v":55.6,"px":48,"w":1929,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20056","n":"RUBEN ARENA","f":"regulier","g":"p","t":56,"v":45.2,"px":52,"w":1929,"h":948,"geo":0,"c":"acier galva 2 mm"},
-    {"r":"SPM20026","n":"SENIORITA","f":"regulier","g":"p","t":42,"v":30.3,"px":85,"w":1927,"h":946,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20025","n":"SESANE","f":"regulier","g":"p","t":46,"v":33.7,"px":83,"w":1928,"h":944,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20010","n":"TEXAS REGALI","f":"regulier","g":"p","t":52,"v":44.2,"px":55,"w":1929,"h":947,"geo":0,"c":"acier galva 2 mm"},
-    {"r":"SPM20027","n":"AGOSTINE MAGMA","f":"aleatoire","g":"p","t":36,"v":35.8,"px":45,"w":1933,"h":951,"geo":true,"c":"acier galva 2 mm"},
-    {"r":"SPM20121","n":"ANATOSE","f":"aleatoire","g":"p","t":17,"v":14.3,"px":0,"w":1932,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20091","n":"ANVERS","f":"aleatoire","g":"p","t":26,"v":24.1,"px":68,"w":1930,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20049","n":"CODEX","f":"aleatoire","g":"p","t":16,"v":22.3,"px":67,"w":1929,"h":942,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20096","n":"CREPUSCULE","f":"aleatoire","g":"p","t":11,"v":13.2,"px":0,"w":1934,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20071","n":"DEKERNIL","f":"aleatoire","g":"p","t":35,"v":39.0,"px":54,"w":1929,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20048","n":"DERKIS","f":"aleatoire","g":"p","t":19,"v":17.4,"px":55,"w":1920,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20042","n":"MILLENIUM","f":"aleatoire","g":"p","t":13,"v":8.8,"px":59,"w":1929,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20046","n":"OBEDAÏ","f":"aleatoire","g":"p","t":10,"v":13.5,"px":55,"w":1930,"h":948,"geo":true,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20044","n":"OPALE GENIUS","f":"aleatoire","g":"p","t":25,"v":15.6,"px":59,"w":1929,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20074","n":"OPALE GRIO","f":"aleatoire","g":"p","t":20,"v":14.5,"px":40,"w":2000,"h":1000,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20038","n":"OPERA PARONS","f":"aleatoire","g":"p","t":25,"v":25.2,"px":58,"w":1929,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20062","n":"POLE ARCTIQUE","f":"aleatoire","g":"l","t":61,"v":47.6,"px":91,"w":1935,"h":954,"geo":0,"c":"acier galva 2 mm"},
-    {"r":"SPM20024","n":"TOLE CADE","f":"aleatoire","g":"p","t":40,"v":41.3,"px":66,"w":1925,"h":948,"geo":0,"c":"acier galva 2 mm"},
-    {"r":"SPM20085","n":"TOLE CADIS","f":"aleatoire","g":"p","t":30,"v":25.8,"px":52,"w":1929,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20023","n":"URBIS AURORA","f":"aleatoire","g":"p","t":18,"v":16.8,"px":62,"w":1934,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20050","n":"OBBÉ","f":"nid-dabeille","g":"p","t":67,"v":64.9,"px":0,"w":1932,"h":951,"geo":0,"c":"acier galva 2 mm"},
-    {"r":"SPM20029","n":"ALTER MALAÏKA","f":"ecaille","g":"p","t":18,"v":18.6,"px":0,"w":1931,"h":949,"geo":0,"c":""},
-    {"r":"EPM10178","n":"ROKA","f":"ecaille","g":"p","t":19,"v":23.4,"px":0,"w":1930,"h":949,"geo":0,"c":""},
-    {"r":"SPM20043","n":"ARCHIPEL","f":"abstrait","g":"l","t":35,"v":37.1,"px":67,"w":1934,"h":953,"geo":true,"c":"acier galva 2 mm"},
-    {"r":"SPM20030","n":"ARNEM CATURA","f":"abstrait","g":"p","t":30,"v":27.1,"px":68,"w":1916,"h":948,"geo":0,"c":"acier galva 2 mm"},
-    {"r":"SPM20063","n":"ARTEFACT","f":"abstrait","g":"l","t":30,"v":32.1,"px":48,"w":1940,"h":960,"geo":true,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20033","n":"ATLANTIDE","f":"abstrait","g":"l","t":48,"v":58.3,"px":84,"w":1942,"h":961,"geo":true,"c":"acier galva 3 mm"},
-    {"r":"SPM20031","n":"BORTH DACHER","f":"abstrait","g":"p","t":30,"v":31.9,"px":68,"w":1924,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"MPT10153","n":"EFFUSION D'ATLANTIDE","f":"abstrait","g":"l","t":25,"v":18.4,"px":0,"w":1970,"h":1000,"geo":true,"c":"acier brut 3 mm"},
-    {"r":"SPM20099","n":"FALBURGE","f":"abstrait","g":"p","t":16,"v":20.3,"px":57,"w":1929,"h":941,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"MPT10106","n":"FASTYR","f":"abstrait","g":"l","t":34,"v":26.5,"px":0,"w":1982,"h":1000,"geo":true,"c":"acier brut 3 mm"},
-    {"r":"MPT10101","n":"GENEMO","f":"abstrait","g":"l","t":18,"v":17.9,"px":0,"w":1995,"h":998,"geo":true,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20051","n":"LONES","f":"abstrait","g":"l","t":24,"v":27.3,"px":95,"w":1934,"h":953,"geo":true,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20164","n":"MONDARI","f":"abstrait","g":"p","t":33,"v":32.5,"px":0,"w":1930,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20052","n":"PRELUSERA","f":"abstrait","g":"l","t":25,"v":25.6,"px":0,"w":1930,"h":951,"geo":true,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20076","n":"SCOTS AND PICTS","f":"abstrait","g":"l","t":62,"v":68.9,"px":135,"w":1933,"h":952,"geo":0,"c":"acier galva 3 mm"},
-    {"r":"SPM20041","n":"TRIVIAL","f":"abstrait","g":"l","t":33,"v":32.7,"px":56,"w":1942,"h":960,"geo":true,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20028","n":"AGREGA","f":"vegetal","g":"l","t":32,"v":32.8,"px":55,"w":1936,"h":956,"geo":true,"c":"acier galva 2 mm"},
-    {"r":"SPM20093","n":"APOLOGIE","f":"vegetal","g":"p","t":28,"v":31.6,"px":70,"w":1930,"h":949,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20045","n":"ARETHUSA","f":"vegetal","g":"l","t":44,"v":38.6,"px":86,"w":1937,"h":955,"geo":true,"c":"acier galva 2 mm"},
-    {"r":"SPM20084","n":"ARKOS VITAL","f":"vegetal","g":"l","t":41,"v":36.9,"px":50,"w":1947,"h":966,"geo":true,"c":"acier galva 2 mm"},
-    {"r":"SPM20034","n":"ATLAS VITAL","f":"vegetal","g":"l","t":42,"v":36.0,"px":55,"w":1947,"h":966,"geo":true,"c":"acier galva 2 mm"},
-    {"r":"SPM20035","n":"AURELIUS ROC","f":"vegetal","g":"l","t":35,"v":26.3,"px":57,"w":1939,"h":957,"geo":true,"c":"acier galva 2 mm"},
-    {"r":"MPM17102","n":"BAIE DE GYPHAS","f":"vegetal","g":"l","t":12,"v":15.6,"px":0,"w":1932,"h":949,"geo":true,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20036","n":"BRIGADINE","f":"vegetal","g":"p","t":28,"v":19.1,"px":47,"w":1932,"h":949,"geo":true,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20097","n":"CAPRICHO RIDGE","f":"vegetal","g":"p","t":32,"v":30.1,"px":0,"w":1930,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"MPT10145","n":"FORÊT DE BROCÉLIANDE","f":"vegetal","g":"p","t":22,"v":22.8,"px":0,"w":1998,"h":998,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20147","n":"FRONDAISON","f":"vegetal","g":"l","t":42,"v":39.9,"px":105,"w":1935,"h":953,"geo":true,"c":"acier galva 2 mm"},
-    {"r":"SPM20072","n":"GAIA","f":"vegetal","g":"l","t":45,"v":40.6,"px":88,"w":1936,"h":955,"geo":true,"c":"acier galva 2 mm"},
-    {"r":"SPM20057","n":"GAULOISE","f":"vegetal","g":"l","t":45,"v":43.5,"px":61,"w":1943,"h":962,"geo":true,"c":"acier galva 2 mm"},
-    {"r":"DPM10252","n":"HEMERIX","f":"vegetal","g":"p","t":48,"v":34.6,"px":0,"w":1000,"h":1000,"geo":false,"c":"acier galva 2 mm"},
-    {"r":"SPM20250","n":"KAFFIA APIS","f":"vegetal","g":"p","t":29,"v":28.2,"px":0,"w":1931,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20158","n":"LECAMETERE","f":"vegetal","g":"p","t":13,"v":16.7,"px":68,"w":1930,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20037","n":"LOVE TREE","f":"vegetal","g":"l","t":44,"v":51.5,"px":53,"w":1951,"h":968,"geo":true,"c":"acier galva 3 mm"},
-    {"r":"DPM10251","n":"MACIFORE","f":"vegetal","g":"p","t":19,"v":15.5,"px":0,"w":1929,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20073","n":"MARRONNIER","f":"vegetal","g":"l","t":38,"v":38.0,"px":77,"w":1941,"h":961,"geo":true,"c":"acier galva 2 mm"},
-    {"r":"SPM20095","n":"PAKORIS","f":"vegetal","g":"p","t":9,"v":4.4,"px":65,"w":1929,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20058","n":"PALATA","f":"vegetal","g":"l","t":53,"v":56.9,"px":92,"w":1940,"h":960,"geo":true,"c":"acier galva 2 mm"},
-    {"r":"SPM20069","n":"STRILLER LINES","f":"vegetal","g":"l","t":19,"v":25.9,"px":65,"w":1938,"h":958,"geo":true,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20040","n":"STRILLER ZEN","f":"vegetal","g":"l","t":27,"v":34.5,"px":85,"w":1940,"h":959,"geo":true,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20065","n":"TOU MELIS","f":"vegetal","g":"l","t":40,"v":39.0,"px":63,"w":1935,"h":954,"geo":true,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20187","n":"TOU MURA","f":"vegetal","g":"p","t":40,"v":26.9,"px":93,"w":1930,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20082","n":"ANATHESE","f":"patrimoine","g":"p","t":15,"v":21.2,"px":0,"w":1931,"h":950,"geo":true,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20032","n":"ARTHUS","f":"patrimoine","g":"l","t":51,"v":50.5,"px":127,"w":1935,"h":954,"geo":true,"c":"acier galva 3 mm"},
-    {"r":"SPM20008","n":"DITCHE","f":"patrimoine","g":"p","t":42,"v":38.9,"px":86,"w":1930,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20119","n":"ENTRELAS","f":"patrimoine","g":"p","t":23,"v":37.9,"px":79,"w":1930,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20009","n":"HOSANNA","f":"patrimoine","g":"p","t":48,"v":62.4,"px":75,"w":1929,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20007","n":"LASCALA","f":"patrimoine","g":"p","t":51,"v":44.7,"px":52,"w":1933,"h":952,"geo":true,"c":"acier galva 2 mm"},
-    {"r":"SPM20059","n":"MICROIX","f":"patrimoine","g":"p","t":49,"v":27.4,"px":78,"w":1929,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20080","n":"ODIN BAGIA","f":"patrimoine","g":"p","t":52,"v":44.2,"px":62,"w":1929,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"DPM10199","n":"ROSAE EDICA","f":"patrimoine","g":"p","t":25,"v":25.6,"px":0,"w":1931,"h":948,"geo":0,"c":"acier galva 2 mm"},
-    {"r":"SPM20053","n":"SAINT THAUX","f":"patrimoine","g":"l","t":44,"v":33.0,"px":140,"w":1922,"h":951,"geo":0,"c":"acier galva 2 mm"},
-    {"r":"SPM20039","n":"SOME LAMANTA","f":"patrimoine","g":"l","t":47,"v":48.0,"px":115,"w":1933,"h":952,"geo":0,"c":"acier galva 3 mm"},
-    {"r":"MPT10123","n":"BORTH DACHER DYNAMIC","f":"voilage","g":"p","t":33,"v":18.1,"px":0,"w":2000,"h":1000,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"MPT10124","n":"LEITAN DYNAMIC","f":"voilage","g":"p","t":15,"v":13.6,"px":0,"w":1992,"h":1000,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"MPT10131","n":"LONES DYNAMIC","f":"voilage","g":"l","t":20,"v":17.0,"px":0,"w":1998,"h":1000,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"SPM20169","n":"OPALE SPARKS","f":"voilage","g":"p","t":18,"v":23.4,"px":56,"w":1929,"h":948,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"DPR30107","n":"CIVAUDUN","f":"panorama","g":"p","t":22,"v":2.6,"px":0,"w":1957,"h":996,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"DPR30105","n":"DESCOVERY","f":"panorama","g":"p","t":17,"v":1.7,"px":115,"w":1658,"h":998,"geo":0,"c":"acier galva 1,5 mm"},
-    {"r":"MPT10170","n":"FERDOMINAL","f":"panorama","g":"p","t":43,"v":24.5,"px":0,"w":2000,"h":990,"geo":true,"c":"acier galva 1,5 mm"},
-    {"r":"MPT10134","n":"LACERY","f":"panorama","g":"l","t":30,"v":23.1,"px":0,"w":1992,"h":1000,"geo":true,"c":"acier brut 3 mm"},
-    {"r":"DPR30109","n":"SENSARIBO","f":"panorama","g":"p","t":14,"v":16.8,"px":103,"w":1986,"h":858,"geo":0,"c":"acier galva 1,5 mm"}
+    {"r":"SPM20248","n":"BIQUE","f":"regulier","g":"p","t":26,"v":32.6,"px":0,"w":1929,"h":941,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20020","n":"LIBOMA","f":"regulier","g":"p","t":60,"v":59.7,"px":48,"w":1929,"h":948,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20001","n":"MALLENE","f":"regulier","g":"p","t":20,"v":20.0,"px":52,"w":1920,"h":936,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20092","n":"MOSAÏQUE ERGOT","f":"regulier","g":"p","t":52,"v":56.3,"px":72,"w":1929,"h":948,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20018","n":"ORIEL","f":"regulier","g":"p","t":40,"v":40.2,"px":62,"w":1930,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20068","n":"PERSIENNE","f":"regulier","g":"p","t":25,"v":45.7,"px":52,"w":1932,"h":951,"geo":1,"c":"acier galva 1 mm"},
+    {"r":"SPM20110","n":"ROMANA","f":"regulier","g":"p","t":44,"v":47.6,"px":48,"w":1929,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20056","n":"RUBEN ARENA","f":"regulier","g":"p","t":56,"v":54.7,"px":52,"w":1929,"h":948,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20026","n":"SENIORITA","f":"regulier","g":"p","t":42,"v":27.8,"px":85,"w":1927,"h":946,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20025","n":"SESANE","f":"regulier","g":"p","t":46,"v":29.9,"px":83,"w":1928,"h":944,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20010","n":"TEXAS REGALI","f":"regulier","g":"p","t":52,"v":49.5,"px":55,"w":1929,"h":947,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20027","n":"AGOSTINE MAGMA","f":"aleatoire","g":"p","t":36,"v":36.0,"px":45,"w":1933,"h":951,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20121","n":"ANATOSE","f":"aleatoire","g":"p","t":17,"v":12.7,"px":0,"w":1932,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20091","n":"ANVERS","f":"aleatoire","g":"p","t":26,"v":21.7,"px":68,"w":1930,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20049","n":"CODEX","f":"aleatoire","g":"p","t":16,"v":18.9,"px":67,"w":1929,"h":942,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20096","n":"CREPUSCULE","f":"aleatoire","g":"p","t":11,"v":11.1,"px":0,"w":1934,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20071","n":"DEKERNIL","f":"aleatoire","g":"p","t":35,"v":35.7,"px":54,"w":1929,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20048","n":"DERKIS","f":"aleatoire","g":"p","t":19,"v":19.1,"px":55,"w":1920,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20042","n":"MILLENIUM","f":"aleatoire","g":"p","t":13,"v":9.8,"px":59,"w":1929,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20046","n":"OBEDAÏ","f":"aleatoire","g":"p","t":10,"v":12.3,"px":55,"w":1930,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20044","n":"OPALE GENIUS","f":"aleatoire","g":"p","t":25,"v":16.9,"px":59,"w":1929,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20074","n":"OPALE GRIO","f":"aleatoire","g":"p","t":20,"v":15.7,"px":40,"w":2000,"h":1000,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20038","n":"OPERA PARONS","f":"aleatoire","g":"p","t":25,"v":25.0,"px":58,"w":1929,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20062","n":"POLE ARCTIQUE","f":"aleatoire","g":"l","t":61,"v":49.5,"px":91,"w":1935,"h":954,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20024","n":"TOLE CADE","f":"aleatoire","g":"p","t":40,"v":40.0,"px":66,"w":1925,"h":948,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20085","n":"TOLE CADIS","f":"aleatoire","g":"p","t":30,"v":28.8,"px":52,"w":1929,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20023","n":"URBIS AURORA","f":"aleatoire","g":"p","t":18,"v":15.7,"px":62,"w":1934,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20050","n":"OBBÉ","f":"nid-dabeille","g":"p","t":67,"v":67.0,"px":0,"w":1932,"h":951,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20029","n":"ALTER MALAÏKA","f":"ecaille","g":"p","t":18,"v":17.7,"px":0,"w":1931,"h":949,"geo":1,"c":""},
+    {"r":"EPM10178","n":"ROKA","f":"ecaille","g":"p","t":19,"v":19.0,"px":0,"w":1930,"h":949,"geo":1,"c":""},
+    {"r":"SPM20043","n":"ARCHIPEL","f":"abstrait","g":"l","t":35,"v":35.5,"px":67,"w":1934,"h":953,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20030","n":"ARNEM CATURA","f":"abstrait","g":"p","t":30,"v":30.1,"px":68,"w":1916,"h":948,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20063","n":"ARTEFACT","f":"abstrait","g":"l","t":30,"v":31.6,"px":48,"w":1940,"h":960,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20033","n":"ATLANTIDE","f":"abstrait","g":"l","t":48,"v":56.7,"px":84,"w":1942,"h":961,"geo":1,"c":"acier galva 3 mm"},
+    {"r":"SPM20031","n":"BORTH DACHER","f":"abstrait","g":"p","t":30,"v":30.0,"px":68,"w":1924,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"MPT10153","n":"EFFUSION D'ATLANTIDE","f":"abstrait","g":"l","t":25,"v":18.1,"px":0,"w":1970,"h":1000,"geo":1,"c":"acier brut 3 mm"},
+    {"r":"SPM20099","n":"FALBURGE","f":"abstrait","g":"p","t":16,"v":18.3,"px":57,"w":1929,"h":941,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"MPT10106","n":"FASTYR","f":"abstrait","g":"l","t":34,"v":24.6,"px":0,"w":1982,"h":1000,"geo":1,"c":"acier brut 3 mm"},
+    {"r":"MPT10101","n":"GENEMO","f":"abstrait","g":"l","t":18,"v":17.0,"px":0,"w":1995,"h":998,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20051","n":"LONES","f":"abstrait","g":"l","t":24,"v":25.9,"px":95,"w":1934,"h":953,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20164","n":"MONDARI","f":"abstrait","g":"p","t":33,"v":33.0,"px":0,"w":1930,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20052","n":"PRELUSERA","f":"abstrait","g":"l","t":25,"v":24.9,"px":0,"w":1930,"h":951,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20076","n":"SCOTS AND PICTS","f":"abstrait","g":"l","t":62,"v":65.4,"px":135,"w":1933,"h":952,"geo":1,"c":"acier galva 3 mm"},
+    {"r":"SPM20041","n":"TRIVIAL","f":"abstrait","g":"l","t":33,"v":32.9,"px":56,"w":1942,"h":960,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20028","n":"AGREGA","f":"vegetal","g":"l","t":32,"v":32.0,"px":55,"w":1936,"h":956,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20093","n":"APOLOGIE","f":"vegetal","g":"p","t":28,"v":29.2,"px":70,"w":1930,"h":949,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20045","n":"ARETHUSA","f":"vegetal","g":"l","t":44,"v":40.3,"px":86,"w":1937,"h":955,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20084","n":"ARKOS VITAL","f":"vegetal","g":"l","t":41,"v":37.9,"px":50,"w":1947,"h":966,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20034","n":"ATLAS VITAL","f":"vegetal","g":"l","t":42,"v":36.9,"px":55,"w":1947,"h":966,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20035","n":"AURELIUS ROC","f":"vegetal","g":"l","t":35,"v":27.7,"px":57,"w":1939,"h":957,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"MPM17102","n":"BAIE DE GYPHAS","f":"vegetal","g":"l","t":12,"v":14.5,"px":0,"w":1932,"h":949,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20036","n":"BRIGADINE","f":"vegetal","g":"p","t":28,"v":20.8,"px":47,"w":1932,"h":949,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20097","n":"CAPRICHO RIDGE","f":"vegetal","g":"p","t":32,"v":32.0,"px":0,"w":1930,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"MPT10145","n":"FORÊT DE BROCÉLIANDE","f":"vegetal","g":"p","t":22,"v":22.2,"px":0,"w":1998,"h":998,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20147","n":"FRONDAISON","f":"vegetal","g":"l","t":42,"v":39.8,"px":105,"w":1935,"h":953,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20072","n":"GAIA","f":"vegetal","g":"l","t":45,"v":42.7,"px":88,"w":1936,"h":955,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20057","n":"GAULOISE","f":"vegetal","g":"l","t":45,"v":44.7,"px":61,"w":1943,"h":962,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"DPM10252","n":"HEMERIX","f":"vegetal","g":"p","t":48,"v":34.9,"px":0,"w":1000,"h":1000,"geo":0,"c":"acier galva 2 mm"},
+    {"r":"SPM20250","n":"KAFFIA APIS","f":"vegetal","g":"p","t":29,"v":29.0,"px":0,"w":1931,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20158","n":"LECAMETERE","f":"vegetal","g":"p","t":13,"v":14.6,"px":68,"w":1930,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20037","n":"LOVE TREE","f":"vegetal","g":"l","t":44,"v":50.6,"px":53,"w":1951,"h":968,"geo":1,"c":"acier galva 3 mm"},
+    {"r":"DPM10251","n":"MACIFORE","f":"vegetal","g":"p","t":19,"v":17.0,"px":0,"w":1929,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20073","n":"MARRONNIER","f":"vegetal","g":"l","t":38,"v":38.0,"px":77,"w":1941,"h":961,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20095","n":"PAKORIS","f":"vegetal","g":"p","t":9,"v":4.4,"px":65,"w":1929,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20058","n":"PALATA","f":"vegetal","g":"l","t":53,"v":55.3,"px":92,"w":1940,"h":960,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20069","n":"STRILLER LINES","f":"vegetal","g":"l","t":19,"v":24.6,"px":65,"w":1938,"h":958,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20040","n":"STRILLER ZEN","f":"vegetal","g":"l","t":27,"v":32.8,"px":85,"w":1940,"h":959,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20065","n":"TOU MELIS","f":"vegetal","g":"l","t":40,"v":40.0,"px":63,"w":1935,"h":954,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20187","n":"TOU MURA","f":"vegetal","g":"p","t":40,"v":30.4,"px":93,"w":1930,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20082","n":"ANATHESE","f":"patrimoine","g":"p","t":15,"v":20.1,"px":0,"w":1931,"h":950,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20032","n":"ARTHUS","f":"patrimoine","g":"l","t":51,"v":51.0,"px":127,"w":1935,"h":954,"geo":1,"c":"acier galva 3 mm"},
+    {"r":"SPM20008","n":"DITCHE","f":"patrimoine","g":"p","t":42,"v":42.1,"px":86,"w":1930,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20119","n":"ENTRELAS","f":"patrimoine","g":"p","t":23,"v":30.4,"px":79,"w":1930,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20009","n":"HOSANNA","f":"patrimoine","g":"p","t":48,"v":56.0,"px":75,"w":1929,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20007","n":"LASCALA","f":"patrimoine","g":"p","t":51,"v":47.9,"px":52,"w":1933,"h":952,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20059","n":"MICROIX","f":"patrimoine","g":"p","t":49,"v":30.9,"px":78,"w":1929,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20080","n":"ODIN BAGIA","f":"patrimoine","g":"p","t":52,"v":50.6,"px":62,"w":1929,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"DPM10199","n":"ROSAE EDICA","f":"patrimoine","g":"p","t":25,"v":22.6,"px":0,"w":1931,"h":948,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20053","n":"SAINT THAUX","f":"patrimoine","g":"l","t":44,"v":33.5,"px":140,"w":1922,"h":951,"geo":1,"c":"acier galva 2 mm"},
+    {"r":"SPM20039","n":"SOME LAMANTA","f":"patrimoine","g":"l","t":47,"v":47.0,"px":115,"w":1933,"h":952,"geo":1,"c":"acier galva 3 mm"},
+    {"r":"MPT10123","n":"BORTH DACHER DYNAMIC","f":"voilage","g":"p","t":33,"v":16.6,"px":0,"w":2000,"h":1000,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"MPT10124","n":"LEITAN DYNAMIC","f":"voilage","g":"p","t":15,"v":13.1,"px":0,"w":1992,"h":1000,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"MPT10131","n":"LONES DYNAMIC","f":"voilage","g":"l","t":20,"v":17.5,"px":0,"w":1998,"h":1000,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"SPM20169","n":"OPALE SPARKS","f":"voilage","g":"p","t":18,"v":21.6,"px":56,"w":1929,"h":948,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"DPR30107","n":"CIVAUDUN","f":"panorama","g":"p","t":22,"v":2.6,"px":0,"w":1957,"h":996,"geo":0,"ph":1,"c":"acier galva 1,5 mm"},
+    {"r":"DPR30105","n":"DESCOVERY","f":"panorama","g":"p","t":17,"v":1.7,"px":115,"w":1658,"h":998,"geo":0,"ph":1,"c":"acier galva 1,5 mm"},
+    {"r":"MPT10170","n":"FERDOMINAL","f":"panorama","g":"p","t":43,"v":26.0,"px":0,"w":2000,"h":990,"geo":1,"c":"acier galva 1,5 mm"},
+    {"r":"MPT10134","n":"LACERY","f":"panorama","g":"l","t":30,"v":18.3,"px":0,"w":1992,"h":1000,"geo":1,"c":"acier brut 3 mm"},
+    {"r":"DPR30109","n":"SENSARIBO","f":"panorama","g":"p","t":14,"v":16.8,"px":103,"w":1986,"h":858,"geo":0,"ph":1,"c":"acier galva 1,5 mm"}
   ];
   var DATE_RELEVE = "26/12/2026";
   var MOTIF_BY = {};
@@ -872,7 +872,8 @@ earcut.flatten = function (data) {
     { id: "tdOss",  l: "Ossature" }
   ];
   var PLI = 0.03, TUBE = 0.04, POT = 0.06;         // retour de cassette, tube de cadre, poteau (m) — ossature générique
-  var MAX_TROUS = 2600, MAX_SOMMETS = 26000;       // budget de la géométrie pour l'ensemble du calepinage
+  var MAX_TROUS = 5000, MAX_FACES = 60000;         // budget de la géométrie en mode Auto, pour l'ensemble du calepinage
+  var DUR_TROUS = 9000, DUR_FACES = 160000;        // et en mode « Trous réels » : au-delà la page se figerait, on reste au masque
 
   /* ------------------------------------------------------------------ *
    *  Dérivés d'un jeu de paramètres (mètres, sauf mention).
@@ -905,7 +906,7 @@ earcut.flatten = function (data) {
    *  Chargement différé du motif : masque (PNG) et polygones (JS).
    *  Tout ce qui arrive converge vers staffRefresh() (une reconstruction).
    * ------------------------------------------------------------------ */
-  var BASE = "data/dampere/", VER = "20261226a";
+  var BASE = "data/dampere/", VER = "20261227a";
   var MASQUES = {}, POLYS = {}, ENCOURS = {}, ECHEC = {};
   var TS_W = 2048, TS_H = 1024;                    // puissances de 2 : la texture se répète
   function rafraichir() {
@@ -933,29 +934,68 @@ earcut.flatten = function (data) {
     ENCOURS["p" + ref] = 1;
     var s = document.createElement("script");
     s.onerror = function () { delete ENCOURS["p" + ref]; ECHEC["p" + ref] = 1; };
-    s.src = BASE + "motifs/" + ref + ".js?v=" + VER;
+    s.src = BASE + "formes/" + ref + ".js?v=" + VER;
     document.head.appendChild(s);
   }
-  /* appelée par data/dampere/motifs/<réf>.js : { w, h, trous:[[x0,y0,dx,dy,…]…] } en mm, Y vers le haut */
+  /* appelée par data/dampere/formes/<réf>.js (outils/formes.py). Cotes en dixièmes de mm, Y vers le haut, positions en écarts successifs :
+     r rectangles [largeur, hauteur, angle en dixièmes de degré, positions], c ronds [diamètre, positions], g gabarits [contour, positions],
+     p contours. Chaque trou devient un polygone trigonométrique en mm : la géométrie et le masque partent des mêmes. */
   function motif(ref, d) {
-    var T = [], i, j;
-    for (i = 0; i < d.trous.length; i++) {
-      var r = d.trous[i], x = r[0], y = r[1], p = [x, y], x0 = x, x1 = x, y0 = y, y1 = y;
-      for (j = 2; j < r.length; j += 2) { x += r[j]; y += r[j + 1]; p.push(x, y); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-      var a = 0, n = p.length / 2;
-      for (j = 0; j < n; j++) { var q = (j + 1) % n; a += p[2 * j] * p[2 * q + 1] - p[2 * q] * p[2 * j + 1]; }
+    var T = [];
+    function pose(q, L) {                                                                // q : contour autour de (0, 0)
+      for (var x = 0, y = 0, i = 0; i < L.length; i += 2) { x += L[i]; y += L[i + 1]; ajoute(q, x / 10, y / 10); }
+    }
+    function ajoute(q, cx, cy) {
+      var n = q.length / 2, p = new Array(q.length), x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, a = 0, j;
+      for (j = 0; j < n; j++) { var x = q[2 * j] + cx, y = q[2 * j + 1] + cy; p[2 * j] = x; p[2 * j + 1] = y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      for (j = 0; j < n; j++) { var k = (j + 1) % n; a += p[2 * j] * p[2 * k + 1] - p[2 * k] * p[2 * j + 1]; }
       T.push({ p: p, x0: x0, x1: x1, y0: y0, y1: y1, a: Math.abs(a) / 2 });
     }
+    function chaine(r) { for (var p = [], x = 0, y = 0, i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; p.push(x / 10, y / 10); } return p; }
+    (d.r || []).forEach(function (e) {
+      var w = e[0] / 20, h = e[1] / 20, t = e[2] * Math.PI / 1800, c = Math.cos(t), s = Math.sin(t);
+      pose([-w * c + h * s, -w * s - h * c, w * c + h * s, w * s - h * c, w * c - h * s, w * s + h * c, -w * c - h * s, -w * s + h * c], e[3]);
+    });
+    (d.c || []).forEach(function (e) {
+      var D = e[0] / 10, n = D < 6 ? 10 : D < 14 ? 14 : D < 40 ? 20 : 32, q = [], r = D / 2 / Math.sqrt(Math.sin(2 * Math.PI / n) / (2 * Math.PI / n));     // même aire que le rond
+      for (var j = 0; j < n; j++) q.push(r * Math.cos(2 * Math.PI * j / n), r * Math.sin(2 * Math.PI * j / n));
+      pose(q, e[1]);
+    });
+    (d.g || []).forEach(function (e) { pose(chaine(e[0]), e[1]); });
+    (d.p || []).forEach(function (e) { ajoute(chaine(e), 0, 0); });
     POLYS[ref] = { w: d.w, h: d.h, T: T };
     delete ENCOURS["p" + ref];
     rafraichir();
+  }
+  /* Le motif est-il arrivé ? (masque photo pour les panoramas, formes pour tous les autres) */
+  function dispo(ref) { return !!(motifDe(ref).ph ? MASQUES[ref] : POLYS[ref]); }
+  function demande(ref) { if (motifDe(ref).ph) demandeMasque(ref); else demandePolys(ref); }
+  /* Le masque d'un motif : dessiné ici depuis ses formes, au premier besoin. Le bord d'un trou y est un dégradé d'un pixel (sa
+     couverture) : les moteurs l'interpolent et coupent à la moitié, le bord reste droit de tout près. */
+  function masqueDe(ref) {
+    if (MASQUES[ref] || !POLYS[ref] || typeof document === "undefined") return MASQUES[ref] || null;
+    var P = POLYS[ref], cv = document.createElement("canvas"); cv.width = TS_W; cv.height = TS_H;
+    var g = cv.getContext("2d", { willReadFrequently: true }), kx = TS_W / P.w, ky = TS_H / P.h, i, j, du, dv;
+    g.fillStyle = "#fff"; g.fillRect(0, 0, TS_W, TS_H); g.fillStyle = "#000";
+    for (i = 0; i < P.T.length; i++) {
+      var h = P.T[i], p = h.p;
+      /* un trou à cheval sur le bord de la période est aussi dessiné de l'autre côté : le motif se raccorde */
+      for (du = h.x1 > P.w ? -1 : 0; du <= (h.x0 < 0 ? 1 : 0); du++) for (dv = h.y1 > P.h ? -1 : 0; dv <= (h.y0 < 0 ? 1 : 0); dv++) {
+        g.beginPath();
+        for (j = 0; j < p.length; j += 2) { var X = (p[j] + du * P.w) * kx, Y = TS_H - (p[j + 1] + dv * P.h) * ky; if (j) g.lineTo(X, Y); else g.moveTo(X, Y); }
+        g.closePath(); g.fill();
+      }
+    }
+    var d = g.getImageData(0, 0, TS_W, TS_H).data, a = new Uint8ClampedArray(TS_W * TS_H);
+    for (i = 0, j = 0; j < a.length; i += 4, j++) a[j] = d[i];
+    return (MASQUES[ref] = { a: a });
   }
   /* disponibilité des données DANS la clé des caches de scène (ASSET_SIGS d'app.html) : sans elle le
      panneau plein posé avant l'arrivée du motif reste en cache au rechargement */
   function sig(inst) {
     if (!inst || inst.mode !== "toledeco") return "";
     var ref = (inst.params && inst.params.motif) || PTD.motif;
-    return ":td" + (MASQUES[ref] ? 1 : 0) + (POLYS[ref] ? 1 : 0);
+    return ":td" + (dispo(ref) ? 1 : 0);
   }
   var _sigPose = false;
   function poseSig() {
@@ -968,13 +1008,13 @@ earcut.flatten = function (data) {
 
   /* La texture percée d'un motif à une teinte : RVB = la teinte, alpha = le masque. */
   function textureDe(ref, col) {
-    var mk = MASQUES[ref]; if (!mk || !glob.TEX_IMAGES) return null;
+    var mk = masqueDe(ref); if (!mk || !glob.TEX_IMAGES) return null;
     var r = Math.round(col[0]), g = Math.round(col[1]), b = Math.round(col[2]);
     var id = "tdeco_" + ref + "_" + r + "_" + g + "_" + b;
     if (!glob.TEX_IMAGES[id]) {
       var a = mk.a, d = new Uint8ClampedArray(a.length * 4);
       for (var i = 0, j = 0; j < a.length; i += 4, j++) { d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = a[j]; }
-      glob.TEX_IMAGES[id] = { data: d, w: TS_W, h: TS_H, photo: true };
+      glob.TEX_IMAGES[id] = { data: d, w: TS_W, h: TS_H, photo: true, perce: 1 };        // perce : le rendu logiciel interpole l'alpha (zTriTex)
     }
     return id;
   }
@@ -1081,6 +1121,7 @@ earcut.flatten = function (data) {
         if (le > 1.5 * pas) { var ne = Math.ceil(le / pas); for (var q = 1; q < ne; q++) data.push(px + ex * q / ne, py + ey * q / ne); }
       }
     }
+    var finTrous = data.length / 2, points = [];
     /* semis : nœuds d'une grille au pas, hors de toute boîte de trou (marge 3 mm) ; les trous sont rangés par cases */
     var m = 0.003, gx = Math.max(1, Math.ceil(W / (4 * pas))), gy = Math.max(1, Math.ceil(H / (4 * pas))), cases = [];
     for (t = 0; t < Tp.length; t++) {
@@ -1091,14 +1132,14 @@ earcut.flatten = function (data) {
     for (j = 1; j < ny; j++) for (i = 1; i < nx; i++) {
       var sx = x0 + W * i / nx, sy = y0 + H * j / ny, L = cases[Math.min(gy - 1, Math.floor((sy - y0) / H * gy)) * gx + Math.min(gx - 1, Math.floor((sx - x0) / W * gx))], libre = true;
       if (L) for (t = 0; t < L.length; t++) if (sx > L[t].x0 - m && sx < L[t].x1 + m && sy > L[t].y0 - m && sy < L[t].y1 + m) { libre = false; break; }
-      if (libre) { trous.push(data.length / 2); data.push(sx, sy); }
+      if (libre) { points.push(data.length / 2); data.push(sx, sy); }
     }
     /* On triangule une COPIE dont chaque sommet est décalé d'un micron au plus (décalage fixe, tiré de son rang) : les rangées
        de trous, la rive du champ et la grille du semis alignent des centaines de points, earcut en tire des triangles d'aire
        nulle (ou retire les points) et les bascules s'y bloquent. Les faces, elles, sont posées aux coordonnées exactes. */
     var dj = new Float64Array(data.length);
     for (c = 0; c < data.length; c += 2) { var r = c / 2; dj[c] = data[c] + ((r * 7919) % 1009 / 1009 - 0.5) * 2e-6; dj[c + 1] = data[c + 1] + ((r * 104729) % 997 / 997 - 0.5) * 2e-6; }
-    var tri = earcut(dj, trous.length ? trous : null, 2), aire = 0;
+    var tri = balaye(dj, trous, finTrous, points) || [], aire = 0;
     for (c = 0; c < tri.length; c += 3) {
       var A = tri[c] * 2, B = tri[c + 1] * 2, C = tri[c + 2] * 2;
       aire += Math.abs((data[B] - data[A]) * (data[C + 1] - data[A + 1]) - (data[C] - data[A]) * (data[B + 1] - data[A + 1])) / 2;
@@ -1109,6 +1150,81 @@ earcut.flatten = function (data) {
   /* Bascules d'arêtes de Lawson sur la triangulation d'earcut (en place) : chaque arête intérieure dont le quadrilatère est
      convexe et qui viole le critère du cercle circonscrit est basculée. Les arêtes de contour (une seule face) ne bougent pas :
      c'est la triangulation de Delaunay CONTRAINTE des mêmes sommets, sans les lames. */
+  /* Triangulation d'un contour troué par BALAYAGE : la face est découpée en morceaux monotones (de Berg et al., ch. 3), chacun
+     passé à earcut. Appelé sur la face entière, earcut est quadratique dès que les trous s'alignent en rangées (18 s sur 2500
+     fentes) ; ici tout est en n·log n. `anneaux` : débuts des trous dans `d` (le contour va de 0 au premier), `fin` : fin du
+     dernier ; `points` : indices des points isolés, insérés ensuite. */
+  function balaye(d, anneaux, fin, points) {
+    var nv = d.length / 2, prec = new Int32Array(nv).fill(-1), suiv = new Int32Array(nv).fill(-1), ordre = [], a, i, j, bornes = [0].concat(anneaux, [fin]);
+    for (a = 0; a + 1 < bornes.length; a++) {
+      var L = [], s2 = 0;
+      for (i = bornes[a]; i < bornes[a + 1]; i++) { var der = L.length ? L[L.length - 1] : -1; if (der < 0 || Math.abs(d[2 * i] - d[2 * der]) + Math.abs(d[2 * i + 1] - d[2 * der + 1]) > 1e-5) L.push(i); }
+      while (L.length > 1 && Math.abs(d[2 * L[0]] - d[2 * L[L.length - 1]]) + Math.abs(d[2 * L[0] + 1] - d[2 * L[L.length - 1] + 1]) <= 1e-5) L.pop();
+      if (L.length < 3) continue;
+      for (i = 0; i < L.length; i++) { j = (i + 1) % L.length; s2 += d[2 * L[i]] * d[2 * L[j] + 1] - d[2 * L[j]] * d[2 * L[i] + 1]; }
+      if ((s2 > 0) !== (a === 0)) L.reverse();                                            // le métal à gauche de chaque arête
+      for (i = 0; i < L.length; i++) { j = (i + 1) % L.length; suiv[L[i]] = L[j]; prec[L[j]] = L[i]; ordre.push(L[i]); }
+    }
+    function sous(p, q) { return d[2 * p + 1] < d[2 * q + 1] || (d[2 * p + 1] === d[2 * q + 1] && d[2 * p] > d[2 * q]); }
+    function croix(p, q, r) { return (d[2 * q] - d[2 * p]) * (d[2 * r + 1] - d[2 * p + 1]) - (d[2 * q + 1] - d[2 * p + 1]) * (d[2 * r] - d[2 * p]); }
+    ordre.sort(function (p, q) { return d[2 * q + 1] - d[2 * p + 1] || d[2 * p] - d[2 * q]; });
+    /* arêtes descendantes coupées par la ligne de balayage, de gauche à droite ; chacune désignée par son sommet haut */
+    var actif = [], aide = new Int32Array(nv).fill(-1), fusion = new Uint8Array(nv), diag = [];
+    function rang(v) {
+      var x = d[2 * v], y = d[2 * v + 1], lo = 0, hi = actif.length;
+      while (lo < hi) {
+        var m = (lo + hi) >> 1, e = actif[m], f = suiv[e], y0 = d[2 * e + 1], y1 = d[2 * f + 1], t = y0 === y1 ? 0 : (y0 - y) / (y0 - y1);
+        if (d[2 * e] + (d[2 * f] - d[2 * e]) * Math.max(0, Math.min(1, t)) < x) lo = m + 1; else hi = m;
+      }
+      return lo;
+    }
+    function lie(v, e) { if (e >= 0 && fusion[aide[e]]) diag.push(v, aide[e]); }
+    function ote(e, v) { var r = rang(v); for (var q = Math.max(0, r - 2); q < Math.min(actif.length, r + 3); q++) if (actif[q] === e) { actif.splice(q, 1); return; } r = actif.indexOf(e); if (r >= 0) actif.splice(r, 1); }
+    function pose(v) { actif.splice(rang(v), 0, v); aide[v] = v; }
+    function gauche(v) { var r = rang(v); return r > 0 ? actif[r - 1] : -1; }
+    for (i = 0; i < ordre.length; i++) {
+      var v = ordre[i], p = prec[v], n = suiv[v], pb = sous(p, v), nb = sous(n, v), g;
+      if (pb && nb) {
+        if (croix(p, v, n) <= 0) { g = gauche(v); if (g < 0) return null; diag.push(v, aide[g]); aide[g] = v; }
+        pose(v);
+      } else if (!pb && !nb) {
+        lie(v, p); ote(p, v);
+        if (croix(p, v, n) <= 0) { g = gauche(v); if (g < 0) return null; lie(v, g); aide[g] = v; fusion[v] = 1; }
+      } else if (nb) { lie(v, p); ote(p, v); pose(v); }
+      else { g = gauche(v); if (g < 0) return null; lie(v, g); aide[g] = v; }
+    }
+    /* parcours des morceaux : demi-arêtes du contour et des diagonales, la suivante étant la première dans le sens horaire */
+    var sort = new Array(nv);
+    for (i = 0; i < ordre.length; i++) sort[ordre[i]] = [suiv[ordre[i]]];
+    for (i = 0; i < diag.length; i += 2) { sort[diag[i]].push(diag[i + 1]); sort[diag[i + 1]].push(diag[i]); }
+    function angle(p, q) { return Math.atan2(d[2 * q + 1] - d[2 * p + 1], d[2 * q] - d[2 * p]); }
+    var tri = [], vu = new Set(), total = ordre.length + diag.length;
+    for (i = 0; i < ordre.length; i++) for (j = 0; j < sort[ordre[i]].length; j++) {
+      var u = ordre[i], w = sort[u][j], morceau = [], xy = [], garde = 0;
+      while (!vu.has(u * nv + w)) {
+        if (garde++ > total) return null;
+        vu.add(u * nv + w); morceau.push(u); xy.push(d[2 * u], d[2 * u + 1]);
+        var S = sort[w], mieux = S[0];
+        if (S.length > 1) { var ar = angle(w, u), bd = 9; for (var q = 0; q < S.length; q++) { var da = ar - angle(w, S[q]); while (da <= 0) da += 2 * Math.PI; if (S[q] !== u && da < bd) { bd = da; mieux = S[q]; } } }
+        u = w; w = mieux;
+      }
+      if (morceau.length < 3) continue;
+      if (morceau.length === 3) { tri.push(morceau[0], morceau[1], morceau[2]); continue; }
+      var E = earcut(xy, null, 2);
+      for (q = 0; q < E.length; q += 3) { var e0 = morceau[E[q]], e1 = morceau[E[q + 1]], e2 = morceau[E[q + 2]]; if (croix(e0, e1, e2) < 0) tri.push(e0, e2, e1); else tri.push(e0, e1, e2); }
+    }
+    /* les points isolés : chacun coupe en trois le triangle qui le contient */
+    for (i = 0; i < points.length; i++) {
+      var P = points[i], px = d[2 * P], py = d[2 * P + 1];
+      for (j = 0; j < tri.length; j += 3) {
+        var A = tri[j], B = tri[j + 1], C = tri[j + 2];
+        if ((d[2 * A] < px && d[2 * B] < px && d[2 * C] < px) || (d[2 * A] > px && d[2 * B] > px && d[2 * C] > px)
+          || (d[2 * A + 1] < py && d[2 * B + 1] < py && d[2 * C + 1] < py) || (d[2 * A + 1] > py && d[2 * B + 1] > py && d[2 * C + 1] > py)) continue;
+        if (croix(A, B, P) > 0 && croix(B, C, P) > 0 && croix(C, A, P) > 0) { tri[j + 2] = P; tri.push(B, C, P, C, A, P); break; }
+      }
+    }
+    return tri;
+  }
   function delaunay(data, tri) {
     var nt = tri.length / 3, nv = data.length / 2, adj = new Int32Array(tri.length).fill(-1), carte = new Map(), i, e;
     for (i = 0; i < tri.length; i++) {
@@ -1147,17 +1263,16 @@ earcut.flatten = function (data) {
     var X0 = -D.largeur / 2, Y0 = D.hBas + (D.pose === "cadre" ? TUBE : 0);
     var pw = M.w, ph = M.h, k = D.k;
     /* centre du motif sur le centre de l'ensemble (motif continu) ou de chaque panneau */
-    var modeGeo = false, trousTot = 0, sommetsTot = 0, parPanneau = [], ix, iy;
+    var modeGeo = false, trousTot = 0, facesTot = 0, maxT = D.detail === "geo" ? DUR_TROUS : MAX_TROUS, maxF = D.detail === "geo" ? DUR_FACES : MAX_FACES, parPanneau = [], ix, iy;
     if (polys && D.detail !== "masque") {
       modeGeo = true;
       for (iy = 0; iy < D.ny && modeGeo; iy++) for (ix = 0; ix < D.nx; ix++) {
         var o = origineMotif(D, ix, iy);
         var T = trousDuPanneau(D, polys, X0 + ix * D.pasX, Y0 + iy * D.pasY, o.u0, o.v0);
         parPanneau.push(T); trousTot += T.length;
-        for (var t = 0; t < T.length; t++) sommetsTot += T[t].p.length / 2;
-        if (D.detail === "auto" && (trousTot > MAX_TROUS || sommetsTot > MAX_SOMMETS)) { modeGeo = false; break; }
+        for (var t = 0; t < T.length; t++) facesTot += 3 * T[t].p.length / 2 + 4;     // deux faces triangulées et la tranche
+        if (trousTot > maxT || facesTot > maxF) { modeGeo = false; break; }
       }
-      if (!modeGeo && !avecMasque && D.detail === "auto") modeGeo = false;
     }
     var aireTrous = 0;
     for (iy = 0; iy < D.ny; iy++) for (ix = 0; ix < D.nx; ix++) {
@@ -1227,6 +1342,7 @@ earcut.flatten = function (data) {
       }
     }
     var tot = D.surface;
+    D.tropDeTrous = !!polys && !modeGeo && D.detail !== "masque";
     D.modeGeo = modeGeo; D.trous = trousTot; D.vide = tot > 0 ? 100 * aireTrous / tot : 0;
     D.kg = (tot - aireTrous) * D.ep * D.mat.rho;
     D.yHaut = (D.pose === "poteaux" ? Y0 + D.hauteurTot + 0.03 : Y0 + D.hauteurTot + (D.pose === "cadre" ? TUBE : 0));
@@ -1252,9 +1368,8 @@ earcut.flatten = function (data) {
   function build() {
     defautsFinitions(); poseSig();
     var ref = motifDe(PTD.motif).r, M = motifDe(ref);
-    if (M.geo && PTD.detail !== "masque") demandePolys(ref);
-    demandeMasque(ref);
-    var fs = glob.FC.length, G = geometrie(PTD, M.geo ? POLYS[ref] || null : null, !!MASQUES[ref]), D = G.D;
+    demande(ref);
+    var fs = glob.FC.length, G = geometrie(PTD, M.geo ? POLYS[ref] || null : null, dispo(ref)), D = G.D;
     _memo = { cle: cleDe(PTD, ref), D: D };
     var cT = typeof glob.fcol === "function" ? glob.fcol("tdTole", D.mat.col) : D.mat.col, cO = typeof glob.fcol === "function" ? glob.fcol("tdOss", TEINTE_OSS) : TEINTE_OSS;
     var tT = typeof glob.ftex === "function" ? glob.ftex("tdTole", null) : null, tO = typeof glob.ftex === "function" ? glob.ftex("tdOss", null) : null;
@@ -1267,7 +1382,8 @@ earcut.flatten = function (data) {
          avec les tranches des trous et la strie de dégradés */
       var vn = f.verts.length === 3 ? [f.n, f.n, f.n] : [f.n, f.n, f.n, f.n];
       glob.face(f.verts, f.n, oss ? cO : cT, 1, vn);
-      if (f.masque && tM) glob.FC[glob.FC.length - 1].uv = f.uv;
+      /* opq : le marqueur d'intention « tuile à découper à l'alpha » que lisent le décor vivant et le rendu photo */
+      if (f.masque && tM) { var der = glob.FC[glob.FC.length - 1]; der.uv = f.uv; der.opq = 1; }
     });
     glob._CURTEX = null;
     var bb = typeof glob._facesBBox === "function" ? glob._facesBBox(glob.FC, fs) : null;
@@ -1297,11 +1413,11 @@ earcut.flatten = function (data) {
   }
   /* Les mesures d'un jeu de paramètres. Celles du dernier build() sont gardées : le récapitulatif vivant ne retriangule pas. */
   var _memo = { cle: null, D: null };
-  function cleDe(P, ref) { return JSON.stringify(P) + "|" + (MASQUES[ref] ? 1 : 0) + (POLYS[ref] ? 1 : 0); }
+  function cleDe(P, ref) { return JSON.stringify(P) + "|" + (dispo(ref) ? 1 : 0); }
   function mesures(P) {
     var ref = motifDe(P.motif).r, M = motifDe(ref), cle = cleDe(P, ref);
     if (_memo.cle === cle) return _memo.D;
-    var D = geometrie(P, M.geo ? POLYS[ref] || null : null, !!MASQUES[ref]).D;
+    var D = geometrie(P, M.geo ? POLYS[ref] || null : null, dispo(ref)).D;
     _memo = { cle: cle, D: D };
     return D;
   }
@@ -1309,13 +1425,13 @@ earcut.flatten = function (data) {
     var D = mesures(PTD), M = D.M, w = "", ref = M.r;
     if (D.horsFormat) w += '<div style="color:#e08a2e;margin-top:3px;">⚠ Panneau de ' + f0(D.W * 1000) + " × " + f0(D.H * 1000) + " mm : la fiche annonce des tôles jusqu'à 3000 × 1500 mm.</div>";
     if (D.W * 1000 / D.k > M.w * 1.12 || D.H * 1000 / D.k > M.h * 1.12) w += '<div style="color:#e08a2e;margin-top:3px;">⚠ Panneau plus grand que la tôle du catalogue (' + M.w + " × " + M.h + " mm) : le motif est répété, raccord approximatif.</div>";
-    if (ECHEC["m" + ref]) w += '<div style="color:#e08a2e;margin-top:3px;">⚠ Motif non chargé : panneau montré plein.</div>';
+    if (ECHEC["m" + ref] || ECHEC["p" + ref]) w += '<div style="color:#e08a2e;margin-top:3px;">⚠ Motif non chargé : panneau montré plein.</div>';
     return "<b>" + M.n + "</b> · " + M.r + " · " + genre(M).toLowerCase() + ", " + (FAMILLES[M.f] || M.f).toLowerCase() + "<br>"
       + (D.nx * D.ny > 1 ? D.nx + " × " + D.ny + " panneaux de " : "Panneau de ") + f0(D.W * 1000) + " × " + f0(D.H * 1000) + " mm, " + D.mat.l.toLowerCase() + " " + f2(D.ep * 1000, 1) + " mm : "
       + f2(D.surface, 2) + " m², ≈ " + f0(D.kg) + " kg<br>"
       + "Transparence : " + M.t + " % (fiche) · " + f0(D.vide) + " % sur ce calepinage, bordures comprises<br>"
       + (M.px ? "Prix public : " + f0(M.px) + " € HT/m² en galva 1,5 mm (dampere.fr, " + DATE_RELEVE + "), soit ≈ " + f0(M.px * D.surface) + " € HT de tôle<br>" : "Prix : sur devis<br>")
-      + '<span style="opacity:.8">' + (D.modeGeo ? "Trous en géométrie réelle (" + D.trous + " ajours) : ombres et exports exacts." : "Perçage rendu par un masque : la tôle exportée (IFC, OBJ) est pleine.")
+      + '<span style="opacity:.8">' + (D.modeGeo ? "Trous en géométrie réelle (" + D.trous + " ajours) : ombres et exports exacts." : (D.tropDeTrous ? "Trop de trous pour les modéliser un à un sur ce calepinage : " : "") + "perçage rendu par un masque, la tôle exportée (IFC, OBJ) est pleine.")
       + " Échelle du motif estimée d'après l'image du catalogue (1 px = 1 mm) ; ossature indicative.</span>" + w;
   }
   function paramsExport() {
@@ -1387,7 +1503,7 @@ earcut.flatten = function (data) {
       { type: "slider", label: "Décalage horizontal du motif", unit: "cm", key: "dx", min: -100, max: 100, step: 1 },
       { type: "slider", label: "Décalage vertical du motif", unit: "cm", key: "dy", min: -100, max: 100, step: 1 },
       { type: "choice", label: "Rendu du perçage", key: "detail", options: M.geo ? [{ id: "auto", l: "Auto" }, { id: "geo", l: "Trous réels" }, { id: "masque", l: "Masque" }] : [{ id: "auto", l: "Masque (micro-perforation)" }] },
-      { type: "note", text: M.geo ? "Motif à grands ajours : chaque trou est modélisé (ombres portées, exports IFC et OBJ exacts). Au-delà de " + MAX_TROUS + " ajours, le mode Auto passe au masque."
+      { type: "note", text: M.geo ? "Chaque trou est modélisé (ombres portées, exports IFC et OBJ exacts) tant que le calepinage reste sous " + MAX_TROUS + " ajours environ ; au-delà, le mode Auto passe au masque."
         : "Micro-perforation : des milliers de trous de quelques millimètres, rendus par un masque percé. La tôle exportée est pleine." }
     ] });
     var fC = [
@@ -1465,7 +1581,7 @@ earcut.flatten = function (data) {
   var API = { PTD: PTD, MOTIFS: MOTIFS, MATIERES: MATIERES, POSES: POSES, USAGES: USAGES, derive: derive, geometrie: geometrie, mesures: mesures, build: build, buildUI: buildUI,
     finishElems: finishElems, nom: nom, designation: designation, recapHTML: recapHTML, ifcDesc: ifcDesc, ifcProps: ifcProps, motif: motif, sig: sig, TEINTES: TEINTES,
     etat: function () { return { masques: Object.keys(MASQUES), polys: Object.keys(POLYS), encours: Object.keys(ENCOURS), echec: Object.keys(ECHEC) }; },
-    polys: function (ref) { return POLYS[ref] || null; }, VER: VER, earcut: earcut, trianguleFace: trianguleFace, delaunay: delaunay };
+    polys: function (ref) { return POLYS[ref] || null; }, VER: VER, earcut: earcut, trianguleFace: trianguleFace, trousDuPanneau: trousDuPanneau, balaye: balaye, delaunay: delaunay };
   glob.BPO_toledeco = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
 })(typeof window !== "undefined" ? window : globalThis);
