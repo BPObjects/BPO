@@ -479,7 +479,7 @@
   }
   function cale(){   /* les instruments cèdent la place avant que rien ne se touche : ils se serrent (langues aux mots longs), puis les extrêmes partent, puis tous */
     var b=el('ckBord'), k, n; if(!b || !b.offsetWidth) return;
-    for(k=0;k<4;k++){ classe(b,'ck-b0',k===1); classe(b,'ck-b1',k===2); classe(b,'ck-b2',k===3); n=0; [b.firstChild, b.lastChild].forEach(function(a){ var s=0; [].forEach.call(a.children, function(c){ if(c.id!=='ckExpM' && c.offsetWidth) s+=c.offsetWidth+4; }); n=Math.max(n,s); }); if(2*n+132+24<=b.clientWidth) break; }
+    for(k=0;k<5;k++){ classe(b,'ck-b0',k===1||k===3); classe(b,'ck-b1',k===2||k===3); classe(b,'ck-b2',k===4); n=0; [b.firstChild, b.lastChild].forEach(function(a){ var s=0; [].forEach.call(a.children, function(c){ if(c.id!=='ckExpM' && c.offsetWidth) s+=c.offsetWidth+4; }); n=Math.max(n,s); }); if(2*n+132+24<=b.clientWidth) break; }
     classe(R,'ck-court',k>1);
   }
   /* un instrument ouvre sa section : mêmes en-têtes, mêmes clics que la main */
