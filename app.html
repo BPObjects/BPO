@@ -827,7 +827,7 @@ html.tel .vp-bar{display:none;}   /* tablette en portrait (761 a 1023 px) : comm
 <script src="data/i18n-sv.js?v=20260926a"></script>
 <script src="data/i18n-oublis.js?v=20260927b"></script>
 <!-- Fiches fabricants, reglages des objets de marque, phrases composees : un fichier par langue, charge a la demande. -->
-<script src="bpo-i18n-plus.js?v=20261227b"></script>
+<script src="bpo-i18n-plus.js?v=20261228a"></script>
 <script src="data/fabricant-meshes.js?v=20260710b"></script>
 <script src="data/fabricants.js?v=20261207a"></script>
 <script>var BPO_REGLAGES_MARQUES=null;function bpoReglagesMarques(rows){if("undefined"==typeof FABRICANTS_DB||!Array.isArray(rows))return 0;var n=0;return rows.forEach(function(r){if(r&&"string"==typeof r.id){var c=FABRICANTS_DB.filter(function(f){return f.id===r.id})[0];c&&!c.locked&&(!0===r.publique?delete c.prive:c.prive||(c.prive="compte"),"string"==typeof r.apercu&&/^[0-9a-f]{12}$/.test(r.apercu)?c.apercu=r.apercu:delete c.apercu,n++)}}),n}!function(){try{if(!window.fetch||"undefined"==typeof FABRICANTS_DB)return;var ctl=window.AbortController?new AbortController:null;ctl&&setTimeout(function(){try{ctl.abort()}catch(e){}},8e3),fetch("https://ockdepvqxjfwudthmusa.supabase.co/rest/v1/marques_reglages?select=id,publique,apercu",{headers:{apikey:"sb_publishable_z6V4r_1kcvbt9y-E1JnjRw_bv29jysd"},cache:"no-store",signal:ctl?ctl.signal:void 0}).then(function(r){return r.ok?r.json():null}).then(function(rows){if(Array.isArray(rows)&&(BPO_REGLAGES_MARQUES=rows,bpoReglagesMarques(rows))){var redessine=function(){try{"function"==typeof buildCatList&&buildCatList()}catch(e){}try{var w=document.getElementById("fab-vitrine");if(w&&"block"===w.style.display&&"function"==typeof fabWall&&(fabWall(!0),window.BPO_APERCU_ARRIVEE)){var t=document.querySelector('[data-fab="'+window.BPO_APERCU_ARRIVEE+'"]');t&&t.scrollIntoView&&t.scrollIntoView({block:"center"})}}catch(e){}};"loading"===document.readyState?document.addEventListener("DOMContentLoaded",function(){setTimeout(redessine,0)}):redessine()}}).catch(function(){})}catch(e){}}();</script>
@@ -839,7 +839,9 @@ html.tel .vp-bar{display:none;}   /* tablette en portrait (761 a 1023 px) : comm
 <script src="bpo-render-hook.js?v=20261228a"></script>
 <script src="bpo-vegetation.js?v=20261227h"></script>
 <script src="bpo-affichage.js?v=20261225c"></script>
-<script src="bpo-ambiance.js?v=20261228a"></script>
+<script src="bpo-humains-marche.js?v=20261228a"></script>
+<script src="bpo-humains-anim.js?v=20261228a"></script>
+<script src="bpo-ambiance.js?v=20261228b"></script>
 <script src="bpo-sons.js?v=20261226a"></script>
 <script src="bpo-mobile.js?v=20261226b" defer></script>
 <script src="bpo-gsm.js?v=20261216c"></script>
