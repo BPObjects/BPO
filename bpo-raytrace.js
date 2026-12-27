@@ -659,6 +659,7 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
         }
         else if (md < 11.5) { let u = select(h.p.x, h.p.z, abs(n.x) > abs(n.z)); al = vc * ((0.72 + 0.42 * vnoise(vec2f(u * 5.0, h.p.y * 7.0))) * (0.80 + 0.20 * smoothstep(0.1, 0.5, abs(fract(u * 4.5) - 0.5)))); }
         else { al = vc; }
+        /*PLUS:SOLMOUILLE*/
         let po = h.p + n * 2e-3; L = L + thr * em;
         if (sousEau) {                                 // caustiques, éclairage du bassin le soir
           let dep = max(yEau - h.p.y, 0.0); let cs = caus(h.p.xz + h.p.y * 0.2); let el = max(sol.y, 0.0);
@@ -732,6 +733,7 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
       spec = true; continue;
     }
 
+    /*PLUS:MOUILLE*/
     // --- éclairage direct du soleil (NEE, source directionnelle) ---
     let ldir = sampleSun();
     let ndl = dot(n, ldir);
@@ -832,7 +834,7 @@ fn main(@builtin(global_invocation_id) gid : vec3u) {
 `;
 
   const WGSL_PRESENT = /* wgsl */`
-struct PU { dims : vec4f, grade : vec4f, sol : vec4f };   // dims.zw : décor, exposition du décor ; sol : soleil à l'écran, force des rayons
+struct PU { dims : vec4f, grade : vec4f, sol : vec4f, e0 : vec4f, e1 : vec4f, e2 : vec4f };   // e0..e2 : étalonnage de la vue, grade.z sa lumière ; dims.zw : décor, exposition du décor ; sol : soleil à l'écran, force des rayons
 //   // grade: expo, warm, 0,0
 @group(0) @binding(0) var<uniform> P : PU;
 @group(0) @binding(1) var<storage, read> accum : array<vec4f>;
@@ -862,7 +864,7 @@ fn fs(@builtin(position) fc : vec4f) -> @location(0) vec4f {
   let a = accum[y * W + x];
   var c = a.rgb / max(a.w, 1.0);
   if (P.dims.z > 0.5) {                               // DECOR DE LA SCENE : étalonnage de la vue
-    let v = fc.xy / P.dims.xy; c = c * P.dims.w * P.grade.x;
+    let v = fc.xy / P.dims.xy; c = c * P.dims.w * P.grade.x; if (P.e0.w > 0.5) { c = c * P.grade.z; }
     var bl = vec3f(0.0); for (var i = 0; i < 40; i = i + 1) { let r = 0.13 * (f32(i) + 0.5) / 40.0; let a2 = f32(i) * 2.39996; bl = bl + haloEn(v + vec2f(cos(a2) * P.dims.y / P.dims.x, sin(a2)) * r); }
     c = c + bl / 40.0 * 0.45;
     if (P.sol.z > 0.0) { let e = (P.sol.xy - v) / 28.0 * 0.85; var q = v + e * bruit(fc.xy); var sr = vec3f(0.0); var w = 1.0; var t = 0.0;
@@ -870,6 +872,7 @@ fn fs(@builtin(position) fc : vec4f) -> @location(0) vec4f {
     c = tone(c * 1.45); let lu = dot(c, vec3f(0.3, 0.6, 0.1)); c = mix(vec3f(lu), c, 1.08); c = c + vec3f(-0.006, 0.0, 0.012) * (1.0 - smoothstep(0.0, 0.35, lu));
     c = mix(c, c * mix(vec3f(0.95, 0.97, 1.05), vec3f(1.06, 1.0, 0.92), lu), P.grade.y);
     c = pow(max(c, vec3f(0.0)), vec3f(1.0 / 2.2)); let vq = v - 0.5; c = c * (1.0 - dot(vq, vq) * 0.42);
+    if (P.e0.w > 0.5) { c = c * P.e0.rgb; let m = dot(c, vec3f(0.3, 0.59, 0.11)); c = mix(vec3f(m), c, P.e1.w); c = pow(max(c, vec3f(0.0)) / 0.45, vec3f(P.e2.w)) * 0.45; c = clamp(c + P.e1.rgb * (1.0 - m) * (1.0 - m) + P.e2.rgb * m * m, vec3f(0.0), vec3f(1.0)); }
     return vec4f(c, 1.0);
   }
   c = c * P.grade.x;                                  // exposition
@@ -946,7 +949,7 @@ fn main(@builtin(global_invocation_id) g : vec3u) {
 
     R.haloPipe = device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code: WGSL_HALO }), entryPoint: 'main' } });
     R.uni = device.createBuffer({ size: 15 * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    R.puni = device.createBuffer({ size: 3 * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    R.puni = device.createBuffer({ size: 6 * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
 
     function mkStorage(arr, extraUsage) {
       const b = device.createBuffer({ size: Math.max(16, arr.byteLength), usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | (extraUsage || 0) });
@@ -974,8 +977,12 @@ fn main(@builtin(global_invocation_id) g : vec3u) {
        dans la boucle de parcours, ou des select() a la place du if, doublent le temps de rendu.) */
     /* RELIEF ET NUAGES de la vue (niveaux Belle et Maximale) : meme principe, le programme ne change que si la scene s'en sert.
        Le relief d'une matiere est porte par ior (10 + metres). A appeler avant activeMasques. */
-    var SOURCE = WGSL_TRACE, PLUS = {"CIEL": " && U.skyTop.w < 0.5", "NUAGES": "if (U.skyTop.w > 0.5) { let k = textureSampleLevel(skytex, gsamp, d.xz / (1.0 + d.y) * 0.5 + 0.5, 0.0); c = c * (1.0 - k.a) + k.rgb; }", "BOSSE": "/* RELIEF lu sur la photo de la matiere, meme calcul que la vue : pente de la luminance,\n   portee en metres par le triangle. amp = hauteur en metres (signee). */\nfn bosse(tri : u32, n : vec3f, uv : vec2f, couche : i32, lod : f32, amp : f32) -> vec3f {\n  let a0 = tris[tri * 3u].xyz; let e1 = tris[tri * 3u + 1u].xyz - a0; let e2 = tris[tri * 3u + 2u].xyz - a0;\n  let N = cross(e1, e2); let k = dot(N, N); if (k < 1e-16) { return n; }\n  let q0 = uvs[tri * 3u]; let d1 = uvs[tri * 3u + 1u] - q0; let d2 = uvs[tri * 3u + 2u] - q0;\n  let a = cross(e2, N) / k; let b = cross(N, e1) / k; let gu = a * d1.x + b * d2.x; let gv = a * d1.y + b * d2.y;\n  let e = max(1.5, exp2(lod)) / f32(textureDimensions(vtex).x); let l = vec3f(0.3, 0.59, 0.11);\n  let hu = dot(textureSampleLevel(vtex, gsamp, uv + vec2f(e, 0.0), couche, lod).rgb - textureSampleLevel(vtex, gsamp, uv - vec2f(e, 0.0), couche, lod).rgb, l) / (2.0 * e);\n  let hv = dot(textureSampleLevel(vtex, gsamp, uv + vec2f(0.0, e), couche, lod).rgb - textureSampleLevel(vtex, gsamp, uv - vec2f(0.0, e), couche, lod).rgb, l) / (2.0 * e);\n  var g = (gu * hu + gv * hv) * amp * 2.0; g = g - n * dot(n, g); let m = length(g); g = g * min(1.0, 0.9 / max(m, 1e-4));\n  return normalize(n - g);\n}", "RELIEF": "if (m1.w > 4.5 && ior > 5.0) { n = bosse(u32(h.tri), n, uvAt(u32(h.tri), h.bary), layerL, lodL, ior - 10.0); }", "GARDE": "if (ior > 5.0) { let nf = select(ng, -ng, dot(ng, n) < 0.0); let s = dot(rd, nf); if (s <= 0.0) { rd = normalize(rd - (2.0 * s - 1e-3) * nf); } }"};
-    R.activeRelief = function (suite) {
+    var SOURCE = WGSL_TRACE, PLUS = {"CIEL": " && U.skyTop.w < 0.5", "NUAGES": "if (U.skyTop.w > 0.5) { let k = textureSampleLevel(skytex, gsamp, d.xz / (1.0 + d.y) * 0.5 + 0.5, 0.0); c = c * (1.0 - k.a) + k.rgb; }", "BOSSE": "fn penteM(tri : u32, n : vec3f, s : vec2f) -> vec3f {\n  let a0 = tris[tri * 3u].xyz; let e1 = tris[tri * 3u + 1u].xyz - a0; let e2 = tris[tri * 3u + 2u].xyz - a0; let N = cross(e1, e2); let k = dot(N, N); if (k < 1e-16) { return n; }\n  let q0 = uvs[tri * 3u]; let d1 = uvs[tri * 3u + 1u] - q0; let d2 = uvs[tri * 3u + 2u] - q0; let a = cross(e2, N) / k; let b = cross(N, e1) / k;\n  let gu = a * d1.x + b * d2.x; let gv = a * d1.y + b * d2.y; var g = gu / max(length(gu), 1e-6) * s.x + gv / max(length(gv), 1e-6) * s.y; g = g - n * dot(n, g); return normalize(n - g);\n}\n/* RELIEF lu sur la photo de la matiere, meme calcul que la vue : pente de la luminance,\n   portee en metres par le triangle. amp = hauteur en metres (signee). */\nfn bosse(tri : u32, n : vec3f, uv : vec2f, couche : i32, lod : f32, amp : f32) -> vec3f {\n  let a0 = tris[tri * 3u].xyz; let e1 = tris[tri * 3u + 1u].xyz - a0; let e2 = tris[tri * 3u + 2u].xyz - a0;\n  let N = cross(e1, e2); let k = dot(N, N); if (k < 1e-16) { return n; }\n  let q0 = uvs[tri * 3u]; let d1 = uvs[tri * 3u + 1u] - q0; let d2 = uvs[tri * 3u + 2u] - q0;\n  let a = cross(e2, N) / k; let b = cross(N, e1) / k; let gu = a * d1.x + b * d2.x; let gv = a * d1.y + b * d2.y;\n  let e = max(1.5, exp2(lod)) / f32(textureDimensions(vtex).x); let l = vec3f(0.3, 0.59, 0.11);\n  let hu = dot(textureSampleLevel(vtex, gsamp, uv + vec2f(e, 0.0), couche, lod).rgb - textureSampleLevel(vtex, gsamp, uv - vec2f(e, 0.0), couche, lod).rgb, l) / (2.0 * e);\n  let hv = dot(textureSampleLevel(vtex, gsamp, uv + vec2f(0.0, e), couche, lod).rgb - textureSampleLevel(vtex, gsamp, uv - vec2f(0.0, e), couche, lod).rgb, l) / (2.0 * e);\n  var g = (gu * hu + gv * hv) * amp * 2.0; g = g - n * dot(n, g); let m = length(g); g = g * min(1.0, 0.9 / max(m, 1e-4));\n  return normalize(n - g);\n}", "RELIEF": "if (m1.w > 4.5 && ior > 19.5) { let cN = i32(ior - 19.5); let uP = uvAt(u32(h.tri), h.bary); let tN = textureSampleLevel(vtex, gsamp, uP, cN, lodL).rgb; let tR = textureSampleLevel(vtex, gsamp, uP, cN + 1, lodL).rgb;\n          var e2 = tN.xy * 2.0 - 1.0; e2 = e2 / sqrt(max(1.0 - dot(e2, e2), 0.12)); n = penteM(u32(h.tri), n, vec2f(-e2.x, e2.y)); rough = max(0.08, tR.x); metal = tR.y; hautM = tR.z; albedo = albedo * mix(1.0, tN.z, 0.6); }\n        else if (m1.w > 4.5 && ior > 5.0) { n = bosse(u32(h.tri), n, uvAt(u32(h.tri), h.bary), layerL, lodL, ior - 10.0); }", "GARDE": "if (ior > 5.0) { let nf = select(ng, -ng, dot(ng, n) < 0.0); let s = dot(rd, nf); if (s <= 0.0) { rd = normalize(rd - (2.0 * s - 1e-3) * nf); } }"};
+    var EAU = {"BOSSE": "fn ronds(p : vec2f) -> vec2f { var g = vec2f(0.0); let te = U.eau.x; for (var k = 0; k < 3; k = k + 1) { let q = p * (3.1 + f32(k) * 1.3) + f32(k) * 7.3; let c = floor(q); let a = hash12(c + f32(k) * 31.0); let T = te * 0.9 + a * 9.0; let m = floor(T); let t = fract(T);\n  let o = vec2f(hash12(c + m * 1.7), hash12(c - m * 2.3 + 5.0)) * 0.5 + 0.25; let e = q - c - o; let l = length(e); let R = t * 0.42; g = g + e / max(l, 0.001) * sin((l - R) * 46.0) * exp(-abs(l - R) * 26.0) * (1.0 - t) * (1.0 - smoothstep(0.4, 0.5, l)) * step(a, 0.35 + PLU * 0.6); } return g * 0.34 * PLU; }\n/* part mouillee, part de flaque : meme regle que la vue ; un toit au-dessus garde le sol sec */\nfn eauSur(p : vec3f, n : vec3f, creux : f32) -> vec2f { let up = smoothstep(0.55, 0.95, n.y);\n  if (traverse(p + n * 0.03, normalize(vec3f(0.03, 1.0, 0.02)), INF, true).hit) { return vec2f(0.0); }\n  return vec2f(MOU * mix(0.62, 1.0, up), up * smoothstep(0.02, 0.22, MOU * 0.80 - 0.46 + (fbm4(p.xz * 0.55 + 3.0) - 0.47) * 1.25 + (0.5 - creux) * 0.42)); }\nfn filmN(p : vec3f, n : vec3f, m : vec2f) -> vec3f { if (n.y < 0.6) { return n; } let g = ronds(p.xz) * exp(-length(p - U.camPos.xyz) * 0.05) * mix(0.35, 1.0, m.y); return normalize(n + vec3f(g.x, 0.0, g.y)); }\n", "MOUILLE": "if (amb && b < 3 && m1.w < 5.5 && (m1.w < 3.5 || m1.w > 4.5)) { let nE = select(ng, -ng, dot(ng, rd) > 0.0); let ea = eauSur(h.p, nE, hautM);\n      if (max(ea.x, ea.y) > 0.01) { let po = smoothstep(0.12, 0.6, rough) * (1.0 - metal); albedo = albedo * mix(1.0, mix(0.92, 0.52, po), max(ea.x, ea.y));\n        albedo = mix(albedo, albedo * albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 0.001), 0.18 * ea.x * po);\n        let nF = filmN(h.p, nE, ea); let F = 0.035 + 0.965 * pow(1.0 - max(dot(nF, -rd), 0.0), 4.0); let k = max(ea.x * mix(0.30, 0.42, smoothstep(0.55, 0.95, nE.y)), ea.y);\n        if (rnd() < F * k) { rd = normalize(reflect(rd, nF) + cosineDir(nE) * 0.22 * (1.0 - ea.y)); if (dot(rd, nE) <= 0.0) { rd = normalize(rd + nE * (0.02 - dot(rd, nE))); } ro = h.p + nE * 1e-3; spec = true; continue; }\n        n = normalize(mix(n, nE, ea.y * 0.92)); } }", "SOLMOUILLE": "if (md > 7.5 && md < 8.5 && !sousEau && b < 3) { let q = h.p.xz - U.cen.xy; let D = i32(U.eau.w + 0.5); let kS = max(abs(q.x), abs(q.y)) - (U.eau.z - 14.0); let dur = D == 3 || (D == 2 && kS > 5.8 && kS < 16.0);\n          var ea = eauSur(h.p, n, 0.5); if (!dur) { ea.y = 0.0; } al = al * mix(1.0, select(0.66, 0.55, dur), max(ea.x, ea.y));\n          if (dur) { let nF = filmN(h.p, n, ea); let F = 0.035 + 0.965 * pow(1.0 - max(dot(nF, -rd), 0.0), 4.0); if (rnd() < F * max(ea.x * 0.42, ea.y)) { rd = normalize(reflect(rd, nF) + cosineDir(n) * 0.22 * (1.0 - ea.y)); if (dot(rd, n) <= 0.0) { rd = normalize(rd + n * (0.02 - dot(rd, n))); } ro = h.p + n * 2e-3; spec = true; continue; } } }"};
+    /* eau = [mouille, pluie] de la vue : les surfaces a ciel ouvert se mouillent */
+    R.activeRelief = function (suite, eau) {
+      SOURCE = SOURCE.replace('let metal = m0.w; let rough = m1.x;', 'var metal = m0.w; var rough = m1.x; var hautM = 0.5;');
+      if (eau) { var f = function (x) { return Math.max(0, +x || 0).toFixed(4); }; PLUS.BOSSE += '\n' + EAU.BOSSE.replace(/MOU\b/g, f(eau[0])).replace(/PLU\b/g, f(eau[1])); PLUS.MOUILLE = EAU.MOUILLE; PLUS.SOLMOUILLE = EAU.SOLMOUILLE; }
       for (var k in PLUS) SOURCE = SOURCE.split('/*PLUS:' + k + '*/').join(PLUS[k]);
       if (suite) return;   /* activeMasques compile l'ensemble */
       R.pipe = device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code: SOURCE }), entryPoint: 'main' } });
@@ -1239,12 +1246,13 @@ fn main(@builtin(global_invocation_id) g : vec3u) {
       u.set([R.nLights || 0, A ? 1 : 0, A ? A.lamp : 0, A && A.trou ? 1 : 0], 40);
       if (A) { u.set([A.glow[0], A.glow[1], A.glow[2], A.tv], 44); u.set([A.te, A.eau, A.flat, A.dec], 48); u.set([A.cen[0], A.cen[1], 0, 0], 52); if (A.trou) u.set(A.trou, 56); }
       device.queue.writeBuffer(R.uni, 0, u);
-      const pu = new Float32Array(12);
+      const pu = new Float32Array(24);
       pu.set([R.W, R.H, A ? 1 : 0, A ? A.ex : 1], 0);
       if (A) { const z = sd[0] * fwd[0] + sd[1] * fwd[1] + sd[2] * fwd[2];                    /* soleil à l'écran, pour les rayons */
         if (z > 0.001) { const X = 0.5 + 0.5 * (sd[0] * right[0] + sd[1] * right[1] + sd[2] * right[2]) / (z * tan * (c.aspect || (R.W / R.H))), Y = 0.5 - 0.5 * (sd[0] * up[0] + sd[1] * up[1] + sd[2] * up[2]) / (z * tan);
           const off = Math.max(Math.abs(X - 0.5), Math.abs(Y - 0.5)); pu.set([X, Y, Math.max(0, 1 - Math.max(0, off - 0.4) * 1.7), 0], 8); } }
       pu.set([e.expo == null ? 1.0 : e.expo, e.warm == null ? 0.5 : e.warm, 0, 0], 4);
+      if (A && A.etal) { const E = A.etal; pu[6] = E.x; pu.set([E.g[0], E.g[1], E.g[2], 1, E.om[0], E.om[1], E.om[2], E.s, E.ha[0], E.ha[1], E.ha[2], E.c], 12); }
       device.queue.writeBuffer(R.puni, 0, pu);
     };
 

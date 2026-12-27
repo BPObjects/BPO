@@ -18,13 +18,17 @@
 if (typeof window === 'undefined' || window.BPO_ambiance) return;
 
 /* ---- réglages persistants et textes ---- */
-const CLE_LS = 'bpo_ambiance', st = { on: 1, h: 20.2, decor: 'jardin', hs: 10.4, ds: 'plaine', vent: 45, eau: 45 }; // hs, ds : heure et décor d'une plante vue seule
+const CLE_LS = 'bpo_ambiance', st = { on: 1, h: 20.2, decor: 'jardin', hs: 10.4, ds: 'plaine', vent: 45, eau: 45, pluie: 0, mouille: 0, et: 'naturel', ex: 0, con: 0, sat: 0, tmp: 0 }; // hs, ds : heure et décor d'une plante vue seule
 try { Object.assign(st, JSON.parse(localStorage.getItem(CLE_LS)) || {}); } catch (e) {}
 /* qualité : 0 Rapide, 1 Belle, 2 Maximale. Sans choix de l'utilisateur : Rapide au téléphone, Belle ailleurs, et Rapide dès que l'appareil peine */
 let lent = false; const niveau = () => [0, 1, 2].includes(st.q) ? st.q : low || lent ? 0 : 1;
 const garde = () => { try { localStorage.setItem(CLE_LS, JSON.stringify(st)); } catch (e) {} };
+/* étalonnages : clé, nom, température, saturation, contraste, teinte des ombres, teinte des hautes lumières */
+const ETAL = [['naturel', 'Naturel', 0, 1, 1], ['chaud', 'Chaud', .55, 1.06, 1.03], ['froid', 'Froid', -.55, .96, 1.03], ['cinema', 'Cinéma', .05, .92, 1.09, [-.004, .022, .042], [.035, .012, -.030]], ['doux', 'Doux', .12, .86, .86, [.030, .026, .034], [.012, .008, 0]], ['nb', 'Noir et blanc', 0, 0, 1.14]];
 const EN = { 'Qualité': 'Quality', 'Rapide': 'Fast', 'Belle': 'Fine', 'Maximale': 'Maximum', 'Environnement': 'Environment', 'Heure': 'Time', 'Jardin': 'Garden', 'Plaine': 'Open field', 'Résidentiel': 'Residential', 'Urbain': 'Urban', 'Bord de mer': 'Seaside', 'Montagne': 'Mountains', 'Forêt': 'Forest', 'Vignes': 'Vineyard', 'Ville photo': 'Photo city', 'Adresse': 'Address', 'Aller': 'Go', 'Recherche…': 'Searching…', 'Adresse introuvable': 'Address not found', 'Clé Cesium ion': 'Cesium ion key', 'Enregistrer': 'Save', 'Changer de clé': 'Change key', 'Créer une clé gratuite': 'Create a free key', 'Hauteur': 'Height', 'Ville X': 'City X', 'Ville Z': 'City Z', 'Dégager sous le projet': 'Clear under the project', 'Colle ta clé Cesium ion. Elle reste dans ce navigateur.': 'Paste your Cesium ion key. It stays in this browser.', 'Connexion à la ville…': 'Connecting…', 'La ville se charge…': 'Loading the city…', 'Clé refusée : vérifie-la.': 'Key rejected: please check it.', 'Ajoute « Google Photorealistic 3D Tiles » à ton compte Cesium ion.': 'Add “Google Photorealistic 3D Tiles” to your Cesium ion account.', 'Limite de ton compte atteinte pour le moment.': 'Your account limit is reached for now.', 'Google refuse l’accès avec ce compte.': 'Google denies access with this account.', 'Ville inaccessible : vérifie la connexion.': 'City unreachable: check your connection.', 'Décor': 'Setting', 'Décor naturel': 'New setting', 'Classique': 'Classic', 'Vue basse': 'Low view', 'Image': 'Image', 'Vent': 'Wind', 'Eau': 'Water', 'Soleil BPO': 'BPO sun', 'Soleil couché': 'Sun has set', 'Heure et date du panneau Soleil': 'Time and date from the Sun panel' };
-const tr = s => { try { if (typeof LANG === 'undefined' || LANG === 'fr') return s; return (typeof I18N !== 'undefined' && I18N[LANG] && I18N[LANG][s]) || EN[s] || s; } catch (e) { return s; } };
+/* libellés du panneau, une ligne par langue, dans l'ordre de NOMS */
+const NOMS = "Qualité|Rapide|Belle|Maximale|Pluie|Mouillé|Étalonnage|Naturel|Chaud|Froid|Cinéma|Doux|Noir et blanc|Lumière|Contraste|Couleur|Température".split('|'), NOMST = {"en":"Quality|Fast|Fine|Maximum|Rain|Wet|Colour grading|Natural|Warm|Cool|Cinema|Soft|Black and white|Light|Contrast|Colour|Temperature","de":"Qualität|Schnell|Schön|Maximal|Regen|Nass|Farbkorrektur|Natürlich|Warm|Kühl|Kino|Weich|Schwarzweiß|Helligkeit|Kontrast|Farbe|Temperatur","es":"Calidad|Rápida|Alta|Máxima|Lluvia|Mojado|Etalonaje|Natural|Cálido|Frío|Cine|Suave|Blanco y negro|Luz|Contraste|Color|Temperatura","it":"Qualità|Rapida|Alta|Massima|Pioggia|Bagnato|Color grading|Naturale|Caldo|Freddo|Cinema|Morbido|Bianco e nero|Luce|Contrasto|Colore|Temperatura","pt":"Qualidade|Rápida|Alta|Máxima|Chuva|Molhado|Correção de cor|Natural|Quente|Frio|Cinema|Suave|Preto e branco|Luz|Contraste|Cor|Temperatura","hu":"Minőség|Gyors|Szép|Maximális|Eső|Nedves|Színkorrekció|Természetes|Meleg|Hideg|Mozi|Lágy|Fekete-fehér|Fény|Kontraszt|Szín|Hőmérséklet","da":"Kvalitet|Hurtig|Flot|Maksimal|Regn|Våd|Farvejustering|Naturlig|Varm|Kold|Biograf|Blød|Sort-hvid|Lys|Kontrast|Farve|Temperatur","no":"Kvalitet|Rask|Fin|Maksimal|Regn|Våt|Fargejustering|Naturlig|Varm|Kald|Kino|Myk|Svart-hvitt|Lys|Kontrast|Farge|Temperatur","sv":"Kvalitet|Snabb|Fin|Maximal|Regn|Blött|Färgjustering|Naturlig|Varm|Kall|Bio|Mjuk|Svartvitt|Ljus|Kontrast|Färg|Temperatur","fi":"Laatu|Nopea|Hieno|Paras|Sade|Märkä|Värimäärittely|Luonnollinen|Lämmin|Kylmä|Elokuva|Pehmeä|Mustavalkoinen|Valo|Kontrasti|Väri|Lämpötila","pl":"Jakość|Szybka|Ładna|Maksymalna|Deszcz|Mokro|Korekcja barw|Naturalny|Ciepły|Zimny|Kino|Miękki|Czarno-biały|Światło|Kontrast|Kolor|Temperatura","ro":"Calitate|Rapidă|Bună|Maximă|Ploaie|Ud|Corecție de culoare|Natural|Cald|Rece|Cinema|Moale|Alb-negru|Lumină|Contrast|Culoare|Temperatură","ru":"Качество|Быстро|Красиво|Максимум|Дождь|Мокро|Цветокоррекция|Естественно|Тёплый|Холодный|Кино|Мягкий|Чёрно-белый|Свет|Контраст|Цвет|Температура","uk":"Якість|Швидко|Гарно|Максимум|Дощ|Мокро|Корекція кольору|Природно|Теплий|Холодний|Кіно|М’який|Чорно-білий|Світло|Контраст|Колір|Температура","ar":"الجودة|سريعة|جيدة|قصوى|مطر|مبلل|تصحيح الألوان|طبيعي|دافئ|بارد|سينما|ناعم|أبيض وأسود|الإضاءة|التباين|اللون|الحرارة","hi":"गुणवत्ता|तेज़|सुंदर|अधिकतम|बारिश|गीला|रंग सुधार|प्राकृतिक|गर्म|ठंडा|सिनेमा|कोमल|श्वेत-श्याम|प्रकाश|कंट्रास्ट|रंग|तापमान","ja":"品質|高速|きれい|最高|雨|濡れ|カラー調整|ナチュラル|暖色|寒色|シネマ|ソフト|白黒|明るさ|コントラスト|彩度|色温度","zh":"质量|快速|精美|最高|雨|潮湿|调色|自然|暖色|冷色|电影|柔和|黑白|亮度|对比度|色彩|色温"};
+const tr = s => { try { if (typeof LANG === 'undefined' || LANG === 'fr') return s; return (NOMST[LANG] && NOMST[LANG].split('|')[NOMS.indexOf(s)]) || (typeof I18N !== 'undefined' && I18N[LANG] && I18N[LANG][s]) || EN[s] || s; } catch (e) { return s; } };
 const low = matchMedia('(pointer:coarse)').matches, calme = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---- shaders ---- */
@@ -35,6 +39,9 @@ uniform mat4 uVP, uSh; uniform vec3 uEye, uSun, uSunC, uZen, uHor, uGlow; unifor
 vec2 souffle(vec2 q,float H){float ra=.5+.32*sin(uTv*.55-q.x*.11-q.y*.07)+.18*sin(uTv*1.27-q.x*.23+q.y*.05),f=H*H/(H+5.);
   return uVent*f*(vec2(.92,.38)*ra*.075+vec2(.7,-.5)*sin(uTv*1.45+q.x*.31+q.y*.27)*.028*(.4+ra));}
 uniform mat4 uM; uniform float uWy, uFlat, uNear, uShR, uCone, uBat; uniform vec2 uCen; uniform vec3 uFwd;
+#if PLUIE
+uniform float uPl,uMo; // pluie en cours, surfaces mouillées
+#endif
 uniform vec4 uLp[6], uLc[6]; // lampes de la scène : position, couleur
 bool devant(vec3 w){vec3 v=w-uEye;float a=dot(v,uFwd);return a>0.&&a<uNear&&length(v-uFwd*a)<uCone*a+1.;}
 float relief(vec2 w){vec2 q=w-uCen;float r=length(q),k=clamp((r-uFlat)/60.,0.,1.);return k*(sin(q.x*.045+1.)*cos(q.y*.038)*1.6-1.4);}
@@ -71,6 +78,9 @@ vec3 sky(vec3 d){
 #if QUAL>1
   vol=uNon>.5;
 #endif
+#if PLUIE
+  mu*=1.-uPl;vol=vol&&uPl<.05;
+#endif
   if(d.y>.01&&!vol){vec2 p=d.xz/(d.y+.16);
     float n=fbm(p*vec2(.55,1.5)+vec2(uTv*.011,2.)),m=fbm(p*vec2(2.2,5.)+7.);
     float k=smoothstep(.50,.84,n*.78+m*.26)*smoothstep(.01,.16,d.y);
@@ -78,6 +88,9 @@ vec3 sky(vec3 d){
     c=mix(c,lit,k*.55);}
   c+=uGlow*pow(mu,700.)*5.;
   c+=uSunC*smoothstep(.99988,.99996,mu)*26.*smoothstep(-.01,.01,d.y);
+#if PLUIE
+  if(d.y>.005){vec2 p=d.xz/(d.y+.22);float n=fbm(p*vec2(.9,1.2)+vec2(uTv*.03,1.));c*=mix(1.,.62+.62*n,uPl*smoothstep(.005,.2,d.y));}
+#endif
 #if QUAL>1
   if(vol){vec4 k=nuages(d);c=c*(1.-k.a)+k.rgb;}
 #endif
@@ -85,7 +98,12 @@ vec3 sky(vec3 d){
 vec3 fog(vec3 c,vec3 w){
   vec3 v=w-uEye;float L=length(v);vec3 d=v/L;
   float mu=max(dot(d,uSun),0.);
-  float f=1.-exp(-L*(uMont>.5?.00105:.0017)*exp(-max(w.y,0.)*.004)); f=max(f,(1.-exp(-L*.011))*pow(mu,6.)*.20);
+#if PLUIE
+  float f=1.-exp(-L*((uMont>.5?.00105:.0017)+.0045*uPl)*exp(-max(w.y,0.)*.004)); f=max(
+#else
+  float f=1.-exp(-L*(uMont>.5?.00105:.0017)*exp(-max(w.y,0.)*.004)); f=max(
+#endif
+  f,(1.-exp(-L*.011))*pow(mu,6.)*.20);
   return mix(c,skyBase(normalize(vec3(d.x,max(d.y,.015),d.z)))*.92,f);}
 `;
 const SHADOW = `
@@ -114,6 +132,37 @@ vec3 ambient(vec3 n){
   vec3 s=normalize(vec3(uSun.x,.12,uSun.z));
   vec3 up=uZen*.95+uHor*.35,dn=uHor*.16+uSunC*max(uSun.y,0.)*vec3(.09,.08,.05);
   return mix(dn,up,n.y*.5+.5)+(uHor*.22+uGlow*.30)*max(dot(n,s)*.6+.4,0.);}
+#if QUAL>1
+// reflet lu dans l'image précédente : rgb, et a = confiance
+vec4 reflet(vec3 w,vec3 r,float ro){
+  if(uHist<.5||uMirror>.5)return vec4(0);float D=length(w-uEye),pas=.03+D*.012,t=pas*(.4+h21(gl_FragCoord.xy)),t0=0.;int n=int(uPas>.5?44.:22.);if(uPas<.5)pas*=1.8;
+  for(int i=0;i<44;i++){if(i>=n)break;vec4 q=uVPp*vec4(w+r*t,1.);if(q.w<=uNf.x)break;vec2 u=q.xy/q.w*.5+.5;if(any(lessThan(u,vec2(.001)))||any(greaterThan(u,vec2(.999))))break;
+    float z=loin(textureLod(uDep,u,0.).r),e=q.w-z;
+    if(e>0.&&e<max(pas*1.6,.10)){float a=t0,b=t;for(int k=0;k<5;k++){float m=(a+b)*.5;q=uVPp*vec4(w+r*m,1.);u=q.xy/q.w*.5+.5;if(q.w>loin(textureLod(uDep,u,0.).r))b=m;else a=m;}
+      vec2 c=smoothstep(vec2(0),vec2(.09),u)*smoothstep(vec2(0),vec2(.09),1.-u);vec2 f=vec2(1.,-1.)*(ro*.012+.0006);
+      vec3 s=textureLod(uPrev,u,0.).rgb*2.+textureLod(uPrev,u+f,0.).rgb+textureLod(uPrev,u-f,0.).rgb+textureLod(uPrev,u+f.xx,0.).rgb+textureLod(uPrev,u-f.xx,0.).rgb;
+      return vec4(min(s/6.,vec3(10.)),c.x*c.y*(1.-float(i*i)/float(n*n)));}
+    t0=t;t+=pas;pas*=1.10;}
+  return vec4(0);}
+#endif
+#if PLUIE
+uniform sampler2DShadow uAbT;uniform mat4 uAb;uniform float uAbR;
+// 1 à découvert, 0 sous un toit : carte de profondeur prise du ciel
+float abri(vec3 w,vec3 n){vec3 q=(uAb*vec4(w+n*.07,1.)).xyz*.5+.5;if(any(lessThan(q.xy,vec2(.002)))||any(greaterThan(q.xy,vec2(.998))))return 1.;
+  float a=h21(gl_FragCoord.xy)*6.283,s=0.;for(int i=0;i<8;i++){float r=sqrt((float(i)+.5)/8.),t=a+float(i)*2.39996;s+=texture(uAbT,vec3(q.xy+vec2(cos(t),sin(t))*r*(.10/uAbR),q.z-.00035));}return s/8.;}
+// ronds de pluie : une goutte par case, à un moment propre à la case
+vec2 ronds(vec2 p){vec2 g=vec2(0);for(int k=0;k<3;k++){vec2 q=p*(3.1+float(k)*1.3)+float(k)*7.3,c=floor(q);float a=h21(c+float(k)*31.),T=uTe*.9+a*9.,n=floor(T),t=fract(T);
+  vec2 o=vec2(h21(c+n*1.7),h21(c-n*2.3+5.))*.5+.25,e=q-c-o;float l=length(e),R=t*.42;g+=e/max(l,.001)*sin((l-R)*46.)*exp(-abs(l-R)*26.)*(1.-t)*smoothstep(.5,.4,l)*step(a,.35+uPl*.6);}return g*.34*uPl;}
+// film d'eau : creux = 0 (creux) à 1 (bosse). Rend la part mouillée et la part de flaque
+vec2 mouille(vec3 w,vec3 n,float creux){float ab=abri(w,n),up=smoothstep(.55,.95,n.y),m=uMo*ab*mix(.62,1.,up);
+  float fl=up*ab*smoothstep(.02,.22,uMo*.80-.46+(fbm(w.xz*.55+3.)-.47)*1.25+(.5-creux)*.42);return vec2(m,fl);}
+vec3 film(vec3 c,vec3 w,vec3 n,vec3 V,vec2 m,float bas,float sh){float loinr=exp(-length(w-uEye)*.05);vec2 g=n.y>.6?ronds(w.xz)*loinr*mix(.35,1.,m.y):vec2(0);vec3 N=normalize(n+vec3(g.x,0.,g.y));
+  float F=.035+.965*pow(1.-max(dot(N,V),0.),4.),k=max(m.x*mix(.30,.42,smoothstep(.55,.95,n.y)),m.y);vec3 r=reflect(-V,N);vec3 e=(r.y>0.?skyBase(r):ambient(vec3(0,-1,0)))*mix(bas,1.,.35);
+#if QUAL>1
+  if(k>.05){vec4 q=reflet(w,r,mix(.5,.05,m.y));e=mix(e,q.rgb,q.a);}
+#endif
+  vec3 H=normalize(uSun+V);c=mix(c,e,clamp(F*k,0.,1.));return c+uSunC*sh*F*k*pow(max(dot(N,H),0.),mix(90.,900.,m.y))*mix(.5,5.,m.y);}
+#endif
 vec3 lamps(vec3 w,vec3 n){vec3 c=vec3(0);for(int i=0;i<6;i++){vec3 l=uLp[i].xyz-w;float d=dot(l,l);c+=uLc[i].rgb*(max(dot(n,l/sqrt(d+1e-4)),0.)*.85+.15)/(d+.5);}return c*uLamp*1.5;}
 `;
 
@@ -129,6 +178,10 @@ const FS_OBJ = LIB+SHADOW+CAUS+`
 in vec3 vW,vN,vC;in vec2 vU,vM;uniform sampler2D uMap;uniform float uTexOn,uCut,uVeg,uGlass,uA2C;uniform vec4 uWat[4];uniform float uWl[4];out vec4 o;
 #if QUAL>0
 uniform vec4 uMat; // matière lue sur la photo : relief en mètres (signé), poli, métal, active
+uniform sampler2D uNrm,uRma;uniform float uPbr; // matière mesurée : pentes et creux, puis poli, métal, hauteur
+vec3 pente(vec3 N,vec3 w,vec2 u,vec2 s){
+  vec3 px=dFdx(w),py=dFdy(w);vec2 ux=dFdx(u),uy=dFdy(u);vec3 a=cross(py,N),b=cross(N,px);float d=dot(px,a);if(abs(d)<1e-12)return N;
+  vec3 gu=(a*ux.x+b*uy.x)/d,gv=(a*ux.y+b*uy.y)/d;vec3 g=gu/max(length(gu),1e-6)*s.x+gv/max(length(gv),1e-6)*s.y;g-=N*dot(N,g);return normalize(N-g);}
 float lum(vec2 u){return dot(texture(uMap,u).rgb,vec3(.3,.59,.11));}
 vec3 bosse(vec3 N,vec3 w,vec2 u){
   vec3 px=dFdx(w),py=dFdy(w);vec2 ux=dFdx(u),uy=dFdy(u);vec3 a=cross(py,N),b=cross(N,px);float d=dot(px,a);if(abs(d)<1e-12)return N;
@@ -136,19 +189,6 @@ vec3 bosse(vec3 N,vec3 w,vec2 u){
   vec2 e=max(max(abs(ux),abs(uy)),1.5/vec2(textureSize(uMap,0)));
   float hu=(lum(u+vec2(e.x,0))-lum(u-vec2(e.x,0)))/(2.*e.x),hv=(lum(u+vec2(0,e.y))-lum(u-vec2(0,e.y)))/(2.*e.y);
   vec3 g=(gu*hu+gv*hv)*uMat.x*2.;g-=N*dot(N,g);float l=length(g);g*=min(1.,.9/max(l,1e-4));return normalize(N-g);}
-#endif
-#if QUAL>1
-// reflet lu dans l'image précédente : rgb, et a = confiance
-vec4 reflet(vec3 w,vec3 r,float ro){
-  if(uHist<.5||uMirror>.5)return vec4(0);float D=length(w-uEye),pas=.03+D*.012,t=pas*(.4+h21(gl_FragCoord.xy)),t0=0.;int n=int(uPas>.5?44.:22.);if(uPas<.5)pas*=1.8;
-  for(int i=0;i<44;i++){if(i>=n)break;vec4 q=uVPp*vec4(w+r*t,1.);if(q.w<=uNf.x)break;vec2 u=q.xy/q.w*.5+.5;if(any(lessThan(u,vec2(.001)))||any(greaterThan(u,vec2(.999))))break;
-    float z=loin(textureLod(uDep,u,0.).r),e=q.w-z;
-    if(e>0.&&e<max(pas*1.6,.10)){float a=t0,b=t;for(int k=0;k<5;k++){float m=(a+b)*.5;q=uVPp*vec4(w+r*m,1.);u=q.xy/q.w*.5+.5;if(q.w>loin(textureLod(uDep,u,0.).r))b=m;else a=m;}
-      vec2 c=smoothstep(vec2(0),vec2(.09),u)*smoothstep(vec2(0),vec2(.09),1.-u);vec2 f=vec2(1.,-1.)*(ro*.012+.0006);
-      vec3 s=textureLod(uPrev,u,0.).rgb*2.+textureLod(uPrev,u+f,0.).rgb+textureLod(uPrev,u-f,0.).rgb+textureLod(uPrev,u+f.xx,0.).rgb+textureLod(uPrev,u-f.xx,0.).rgb;
-      return vec4(min(s/6.,vec3(10.)),c.x*c.y*(1.-float(i*i)/float(n*n)));}
-    t0=t;t+=pas;pas*=1.10;}
-  return vec4(0);}
 #endif
 void main(){
   if(uMirror>.5&&vW.y<uWy)discard;
@@ -159,9 +199,17 @@ void main(){
 #if QUAL>0
   vec3 Ng=N;vec4 ind=indirect(vW);bool devine=uTexOn<.5&&abs(vM.x-.75)<.001&&abs(vM.y-.28)<.001; // « gris clair = métal » : supposition, donc pas de reflet net
   if(uMat.w>.5&&uTexOn>.5){N=bosse(N,vW,vU);if(dot(N,V)<.02)N=normalize(N+V*(.02-dot(N,V)));me=uMat.z;ro=uMat.y;}
+  float creux=1.,hau=.5;if(uPbr>.5){vec3 q=texture(uNrm,vU).rgb,k=texture(uRma,vU).rgb;vec2 n2=q.xy*2.-1.;n2=n2/sqrt(max(1.-dot(n2,n2),.12));N=pente(N,vW,vU,vec2(-n2.x,n2.y));if(dot(N,V)<.02)N=normalize(N+V*(.02-dot(N,V)));creux=q.z;hau=k.z;ro=clamp(k.x,.08,1.);me=k.y;}
   float sh=shadow(vW,Ng);
 #else
   float sh=shadow(vW,N);
+#endif
+#if PLUIE
+  vec2 eau=vec2(0);if(uVeg<.5&&uGlass<.5){vec3 n0=normalize(vN);if(dot(n0,V)<0.)n0=-n0;float hp=.5;
+#if QUAL>0
+    hp=uPbr>.5?hau:clamp(.5+(lum(vU)-.45)*uMat.w*sign(uMat.x),0.,1.);
+#endif
+    eau=mouille(vW,n0,hp);float po=smoothstep(.12,.6,ro)*(1.-me);a*=mix(1.,mix(.92,.52,po),max(eau.x,eau.y));a=mix(a,a*a/max(max(a.r,max(a.g,a.b)),.001),.18*eau.x*po);ro=mix(ro,max(.08,ro*.6),eau.x);N=normalize(mix(N,n0,eau.y*.92));}
 #endif
   float nl=max(dot(N,L),0.);
   if(uGlass>.5){float fr=.05+.95*pow(1.-max(dot(N,V),0.),5.);vec3 r=reflect(-V,N),r0=r;r.y=max(r.y,.01);vec3 H=normalize(L+V);vec3 ci=sky(r);
@@ -180,7 +228,7 @@ void main(){
     vec3 R=refract(-V,vec3(0,1,0),.75);float w=dep/max(-R.y,.2)+dep*.6;vec3 ab=exp(-w*vec3(.34,.075,.045));c=c*ab+(1.-ab)*ambient(vec3(0,1,0))*vec3(.02,.075,.085);
   }else{
 #if QUAL>0
-    c=d*(uSunC*nl*sh/3.1416*(.75+.25*ind.a)+ambient(N)*ind.a+ind.rgb+lamps(vW,N)*(.4+.6*ind.a));bas=ind.a;
+    c=d*(uSunC*nl*sh/3.1416*(.75+.25*ind.a)+ambient(N)*ind.a*creux+ind.rgb+lamps(vW,N)*(.4+.6*ind.a));bas=ind.a*creux;
 #else
     c=d*(uSunC*nl*sh/3.1416+ambient(N)*bas+lamps(vW,N));
 #endif
@@ -192,6 +240,9 @@ void main(){
     e*=bas;if(ro<.5&&uVeg<.5&&!devine){vec4 rf=reflet(vW,reflect(-V,normalize(mix(Ng,N,.35))),ro);e=mix(e,rf.rgb,rf.a);}float po=devine?0.:1.-smoothstep(.12,.5,ro);vec3 Fp=max(F0,vec3(.10*po));fr=Fp+(1.-Fp)*pow(1.-max(dot(Ng,V),0.),5.)*mix(.5,1.,po);c=c*(1.-fr*po*(1.-me))+e*fr*(1.-ro*.75);
 #else
     c+=e*fr*(1.-ro*.75)*bas;
+#endif
+#if PLUIE
+    if(uVeg<.5&&max(eau.x,eau.y)>.01){vec3 n0=normalize(vN);if(dot(n0,V)<0.)n0=-n0;c=film(c,vW,n0,V,eau,bas,sh);}
 #endif
   }
   o=vec4(fog(c,vW),cov);}`;
@@ -229,7 +280,7 @@ vec3 montagne(vec3 w,inout vec3 N,out float ciel){float px=length(uEye-w)*1.03/u
   return a;}
 uniform sampler2D uHole,uFoot;uniform vec4 uHb,uFb;uniform float uHon;out vec4 o;
 void main(){if(uMirror>.5&&vW.y<uWy)discard;
-  vec3 N=normalize(vN),V=normalize(uEye-vW),a;float om=1.,ao=vM.y;
+  vec3 N=normalize(vN),V=normalize(uEye-vW),a;float om=1.,ao=vM.y,dur=0.;
   if(vM.x<5.5){
     if(uHon>.5){vec2 h=(vW.xz-uHb.xy)/uHb.zw;if(h.x>0.&&h.y>0.&&h.x<1.&&h.y<1.&&texture(uHole,h).r>.5)discard;}
     vec2 q=vW.xz-uCen;float r=max(length(q)-uFlat+16.,0.),n1=fbm(vW.xz*.35),n2=fbm(vW.xz*3.1),n3=fbm(vW.xz*.021);
@@ -244,6 +295,7 @@ void main(){if(uMirror>.5&&vW.y<uWy)discard;
       float mid=abs(k-(r0+r1)*.5);if(k>r0&&k<r1&&mid<.07+w*.5&&fract(lon/6.)<.5)a=mix(a,vec3(.62),.75);
       if(k>r1)a=trot;if(k>r1+(D==3?200.:2.))a=g; if(D==3&&k>r1+3.)a=mix(asph,trot,step(.35,fract(k/46.)));
       if(abs(k-r0)<.08||abs(k-r1)<.08)a=vec3(.42);
+      dur=D==3?1.:step(r0-2.2,k)*step(k,r1+2.);
     }else if(D==4){float s=cote(q);vec3 sable=vec3(.52,.42,.28)*(.86+.22*n2+.10*vn(vW.xz*vec2(9.,3.)));
       a=mix(a,sable,smoothstep(-9.,-3.,s+n1*5.));float hu=smoothstep(-.55,-1.25,vW.y);a=mix(a,sable*vec3(.50,.48,.46),hu);
     }else if(D==5&&uMont>.5){float ci;a=mix(g,vec3(.135,.122,.046)*(.6+.75*n2),.16+.42*smoothstep(.42,.66,n3*.6+n1*.4));vec3 b=montagne(vW,N,ci);a=mix(a,b,smoothstep(12.,60.,r+n1*20.));ao*=ci;om=ombreM(vW,h21(gl_FragCoord.xy));
@@ -264,12 +316,19 @@ void main(){if(uMirror>.5&&vW.y<uWy)discard;
       float s2=1.;vec3 c0=a*(uSunC*max(dot(N,uSun),0.)/3.1416+ambient(N)*mix(.62,1.,smoothstep(0.,6.,vW.y)));c0=mix(c0,vit,ou);o=vec4(fog(c0,vW),1.);return;}
     else if(vM.x<8.5){float u=abs(N.x)>abs(N.z)?vW.z:vW.x;a*=(.72+.42*vn(vec2(u*5.,vW.y*7.)))*(.80+.20*smoothstep(.1,.5,abs(fract(u*4.5)-.5)));}}
   float sh=shadow(vW,N)*om;
+#if PLUIE
+  vec2 eau=vM.x<5.5?mouille(vW,N,.5):vec2(uMo*.7,0.);if(dur<.5)eau.y=0.;a*=mix(1.,dur>.5?.55:.66,max(eau.x,eau.y));
+#endif
 #if QUAL>0
   vec4 ind=indirect(vW);ao*=ind.a;
 #else
   vec4 ind=vec4(0);
 #endif
-  vec3 c=a*(uSunC*max(dot(N,uSun),0.)*sh/3.1416+ambient(N)*ao+ind.rgb+lamps(vW,N));o=vec4(fog(c,vW),1.);}`;
+  vec3 c=a*(uSunC*max(dot(N,uSun),0.)*sh/3.1416+ambient(N)*ao+ind.rgb+lamps(vW,N));
+#if PLUIE
+  if(dur>.5)c=film(c,vW,N,V,eau,ao,sh);
+#endif
+  o=vec4(fog(c,vW),1.);}`;
 const FS_EAU = LIB+SHADOW+`
 in vec3 vW,vC;uniform sampler2D uRef,uScn;uniform vec2 uRes;uniform float uRefOn;out vec4 o;
 vec2 grad(vec2 p){vec2 g=vec2(0);
@@ -348,6 +407,15 @@ void main(){vec3 V=normalize(uEye-vW);float sh=shadow(vW,vec3(0,.6,0)),tr=pow(ma
   float ao=mix(.62,1.,vK);
   vec3 c=vC*(uSunC*sh*(max(dot(vN,uSun),0.)/3.1416+vec3(1.05,.95,.4)*(.035+tr*.20)*vK)+ambient(vN)*ao+lamps(vW,vN));
   o=vec4(fog(c,vW),1.);}`;
+// pluie : filets dans un volume qui suit l'œil, arrêtés par les toits
+const VS_PLUIE = LIB+`uniform sampler2DShadow uAbT;uniform mat4 uAb;uniform vec3 uR;out float vA;out vec2 vQ;
+void main(){float i=float(gl_InstanceID);vec3 h=vec3(h21(vec2(i,1.3)),h21(vec2(i,7.7)),h21(vec2(i,13.1)));float g=fract(i*.5)<.25?1.:2.6;vec3 B=vec3(9.,8.,9.)*g;
+  float v=(7.5+h.x*2.)*g*.75;vec2 inc=vec2(.92,.38)*(.04+uVent*.16);vec3 dir=normalize(vec3(inc.x,-1.,inc.y)),c=uEye+uFwd*B.x*.36;
+  vec3 p=h*B+dir*v*uTe*1.35;p=mod(p-c+B*.5,B)-B*.5+c;vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1);float L=.34*g*(.7+h.z*.6),D=length(p-uEye);
+  vec3 lat=normalize(cross(dir,normalize(p-uEye)));vec3 w=p+dir*L*(q.y-.5)+lat*(q.x-.5)*max(.0022*g,D*.0011);
+  vec3 k=(uAb*vec4(p,1.)).xyz*.5+.5;float ok=(any(lessThan(k.xy,vec2(.002)))||any(greaterThan(k.xy,vec2(.998))))?1.:texture(uAbT,vec3(k.xy,k.z-.0002));
+  vA=ok*smoothstep(.35,1.1,D)*(1.-smoothstep(B.x*.38,B.x*.52,D))*step(h.y,.15+uPl*.9)*step(.0,p.y);vQ=q;gl_Position=vA>.01?uVP*vec4(w,1.):vec4(2.,2.,2.,1.);}`;
+const FS_PLUIE = LIB+`in float vA;in vec2 vQ;out vec4 o;void main(){float a=vA*(1.-abs(vQ.x*2.-1.))*sin(vQ.y*3.1416);o=vec4(uHor*1.15+uZen*.35+vec3(.02)*uLamp,a*.34*(.5+.5*uPl));}`;
 const FS_NONE = LIB+`void main(){}`;
 const FS_LEAFD = LIB+`in vec3 vT;uniform sampler2D uTex;void main(){if(texture(uTex,vT.xy).r<.4)discard;}`;
 const VS_FULL = LIB+`out vec2 v;void main(){v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,.99999,1.);}`;
@@ -415,12 +483,13 @@ float loin(float z){return 2.*uNf.x*uNf.y/(uNf.y+uNf.x-(z*2.-1.)*(uNf.y-uNf.x));
 void main(){float z=loin(textureLod(uDep,v,0.).r),w=0.;vec4 s=vec4(0);for(int i=-4;i<=4;i++){vec2 u=v+sp*float(i);float k=exp(-float(i*i)*.09)*exp(-abs(loin(textureLod(uDep,u,0.).r)-z)/(z*.012+.01));s+=textureLod(a,u,0.)*k;w+=k;}o=s/w;}`;
 const FS_UP = POST+`void main(){vec3 s=texture(a,v).rgb*4.;for(int i=0;i<4;i++){vec2 e=vec2(i&1,i>>1)*2.-1.;s+=texture(a,v+e*px).rgb;s+=texture(a,v+(i<2?vec2(e.x,0.):vec2(0.,e.x))*px*1.4).rgb*2.;}o=vec4(s/16.*k,1.);}`;
 const FS_RAYS = POST+`void main(){vec2 e=(sp-v)/28.*.85;vec2 p=v+e*h(gl_FragCoord.xy);vec3 s=vec3(0);float w=1.,t=0.;for(int i=0;i<28;i++){s+=min(texture(a,p).rgb,vec3(3.))*w;t+=w;w*=.955;p+=e;}o=vec4(s/t*k,1.);}`;
-const FS_FINAL = POST+`
+const FS_FINAL = POST+`uniform vec4 uE0,uE1,uE2;uniform float uEx;
 vec3 tone(vec3 x){const mat3 A=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);x=A*x;x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.432951)+.238081);return clamp(B*x,0.,1.);}
-void main(){vec3 c=texture(a,v).rgb*ex;
+void main(){vec3 c=texture(a,v).rgb*ex;if(uE0.w>.5)c*=uEx;
   c+=texture(b,v).rgb*.16+texture(d,v).rgb*.34;c*=1.45;c=tone(c);
     float l=dot(c,vec3(.3,.6,.1));c=mix(vec3(l),c,1.08);c+=vec3(-.006,.0,.012)*(1.-smoothstep(0.,.35,l));
     c=pow(c,vec3(1./2.2));vec2 q=v-.5;c*=1.-dot(q,q)*.42;
+    if(uE0.w>.5){c*=uE0.rgb;float m=dot(c,vec3(.3,.59,.11));c=mix(vec3(m),c,uE1.w);c=pow(max(c,0.)/.45,vec3(uE2.w))*.45;c+=uE1.rgb*(1.-m)*(1.-m)+uE2.rgb*m*m;c=clamp(c,0.,1.);}
   o=vec4(c+(h(gl_FragCoord.xy+fract(tm)*61.)-.5)*.012,1.);}`;
 // Mer : houle, ciel réfléchi, écume au rivage
 const VS_MER = LIB+`layout(location=0)in vec3 p;out vec3 vW;void main(){vW=p;gl_Position=uVP*vec4(p,1.);}`;
@@ -574,25 +643,26 @@ const gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPrefer
 gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_color_buffer_half_float'); const ANI = gl.getExtension('EXT_texture_filter_anisotropic');
 /* compilation en deux temps : « lance » ne bloque pas, « acheve » attend et relève les uniformes */
 const PAR = gl.getExtension('KHR_parallel_shader_compile');
-const lance = (vs, fs, q = 0) => { [vs, fs] = [vs, fs].map(s => s.replace('#version 300 es', '#version 300 es\n#define QUAL '+q)); const sh = [], p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); sh.push(o); }
+const lance = (vs, fs, q = 0, pl = 0) => { [vs, fs] = [vs, fs].map(s => s.replace('#version 300 es', '#version 300 es\n#define QUAL '+q+'\n#define PLUIE '+pl)); const sh = [], p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); gl.attachShader(p, o); sh.push(o); }
   gl.linkProgram(p); return { p, sh }; };
 const pret = o => !PAR || gl.getProgramParameter(o.p, PAR.COMPLETION_STATUS_KHR);
 const acheve = ({ p, sh }) => { if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(sh.map(o => gl.getShaderInfoLog(o)).join(' ')+gl.getProgramInfoLog(p)); sh.forEach(o => gl.deleteShader(o)); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n.replace('[0]', '')] = gl.getUniformLocation(p, n); } return { p, u }; };
 const prog = (vs, fs, q) => acheve(lance(vs, fs, q));
-const jeux = []; let P = null, Q = 0; // Q : niveau en service
+const jeux = []; let P = null, Q = 0, PL = 0, plKO = false, plu = 0, mou = 0; // Q : niveau en service ; PL : programmes de pluie ; plu, mou : pluie et mouillé, en fondu
 const P0 = { objD: prog(VS_OBJ, FS_OBJD), decD: prog(VS_DEC, FS_NONE), leafD: prog(VS_LEAF, FS_LEAFD), vegD: prog(VS_VEG, FS_LEAFD), sapD: prog(VS_SAP, FS_LEAFD), trvD: prog(VS_TRV, FS_NONE),
   bright: prog(VS_FULL, FS_BRIGHT), down: prog(VS_FULL, FS_DOWN), up: prog(VS_FULL, FS_UP), rays: prog(VS_FULL, FS_RAYS), fin: prog(VS_FULL, FS_FINAL) };
-const LISTE = q => Object.assign({ obj: [VS_OBJ, FS_OBJ], dec: [VS_DEC, FS_DEC], leaf: [VS_LEAF, FS_LEAF], blade: [VS_BLADE, FS_BLADE], sky: [VS_FULL, FS_SKY], eau: [VS_OBJ, FS_EAU], veg: [VS_VEG, FS_VEG], sap: [VS_SAP, FS_VEG], trv: [VS_TRV, FS_DEC], mer: [VS_MER, FS_MER], ville: [VS_VILLE, FS_VILLE] }, q ? { gi: [VS_FULL, FS_GI], flou: [VS_FULL, FS_FLOU] } : {}, q > 1 ? { nua: [VS_FULL, FS_NUA] } : {});
-const tout = q => { const l = LISTE(q); for (const k in l) l[k] = lance(l[k][0], l[k][1], q); return l; };
+const LISTE = (q, pl) => Object.assign(pl ? { goutte: [VS_PLUIE, FS_PLUIE] } : {}, { obj: [VS_OBJ, FS_OBJ], dec: [VS_DEC, FS_DEC], leaf: [VS_LEAF, FS_LEAF], blade: [VS_BLADE, FS_BLADE], sky: [VS_FULL, FS_SKY], eau: [VS_OBJ, FS_EAU], veg: [VS_VEG, FS_VEG], sap: [VS_SAP, FS_VEG], trv: [VS_TRV, FS_DEC], mer: [VS_MER, FS_MER], ville: [VS_VILLE, FS_VILLE] }, q ? { gi: [VS_FULL, FS_GI], flou: [VS_FULL, FS_FLOU] } : {}, q > 1 ? { nua: [VS_FULL, FS_NUA] } : {});
+const tout = (q, pl = 0) => { const l = LISTE(q, pl); for (const k in l) l[k] = lance(l[k][0], l[k][1], q, pl); return l; };
 /* un niveau se prépare pendant que la vue tourne au niveau d'avant ; si la carte le refuse, on s'en tient au précédent */
 let plafond = 2, prep = null, hist = 0, VPp = null, NFp = [1, 2], calmeN = 0, camP = ''; const nPas = () => calmeN > 3 ? 1 : 0;
-const prend = q => { P = jeux[q]; Q = q; hist = 0; };
-this.pose = q => { q = Math.min(q, plafond); if (!jeux[0]) { const l = tout(0); for (const k in l) l[k] = acheve(l[k]); jeux[0] = Object.assign(l, P0); prend(0); }
-  if (jeux[q]) { prep = null; if (q !== Q) prend(q); return; } if (Q > plafond) prend(jeux[1] && plafond ? 1 : 0);
-  try { if (!prep || prep.q !== q) prep = { q, l: tout(q), n: {} };
+const prend = (q, pl = 0) => { P = jeux[q+3*pl]; if (q !== Q) hist = 0; Q = q; PL = pl; };
+const veutPluie = () => +!plKO && +(st.pluie > 0 || st.mouille > 0 || PL && (plu > .004 || mou > .004));
+this.pose = (q, pl = veutPluie()) => { q = Math.min(q, plafond); if (!jeux[0]) { const l = tout(0); for (const k in l) l[k] = acheve(l[k]); jeux[0] = Object.assign(l, P0); prend(0); hist = 0; }
+  const n = q+3*pl; if (jeux[n]) { prep = null; if (q !== Q || pl !== PL) prend(q, pl); return; } if (Q > plafond) prend(jeux[1] && plafond ? 1 : 0);
+  try { if (!prep || prep.n0 !== n) prep = { q, n0: n, l: tout(q, pl), n: {} };
     const k = Object.keys(prep.l).find(k => !prep.n[k] && pret(prep.l[k])); if (k) prep.n[k] = acheve(prep.l[k]);
-    if (Object.keys(prep.n).length === Object.keys(prep.l).length && (q < 2 || nua && nua.n)) { jeux[q] = Object.assign(prep.n, P0); prep = null; prend(q); } }
-  catch (e) { console.warn('[ambiance] niveau '+q+' refusé :', String(e && e.message).slice(0, 300)); plafond = q-1; prep = null; } };
+    if (Object.keys(prep.n).length === Object.keys(prep.l).length && (q < 2 || nua && nua.n)) { jeux[n] = Object.assign(prep.n, P0); prep = null; prend(q, pl); } }
+  catch (e) { console.warn('[ambiance] niveau '+q+(pl ? ' avec pluie' : '')+' refusé :', String(e && e.message).slice(0, 300)); if (pl) plKO = true; else plafond = q-1; prep = null; } };
 
 const vide = gl.createVertexArray(), attr = (l, n, s, o, d = 0) => { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, s*4, o*4); gl.vertexAttribDivisor(l, d); };
 const maille = (fmt, d) => { const o = { vao: gl.createVertexArray(), b: gl.createBuffer(), n: 0 }, S = fmt.reduce((a, b) => a+b); o.set = d => { gl.bindVertexArray(o.vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); let k = 0; fmt.forEach((s, i) => { attr(i, s, S, k); k += s; }); o.n = d.length/S; }; o.fin = () => { gl.deleteVertexArray(o.vao); gl.deleteBuffer(o.b); }; if (d) o.set(d); return o; };
@@ -626,6 +696,11 @@ const txs = {}; const texture = k => { let o = txs[k]; const pool = typeof TEX_P
   // BPO remplit certaines tuiles sur place (arbres, personnes) : on surveille aussi le contenu
   const now = performance.now(); let som = o.som; if (!(now-o.tv < 800)) { o.tv = now; som = 0; const d = im.data, pas = Math.max(1, d.length/1500|0); for (let i = 0; i < d.length; i += pas) som = (som*31+d[i])|0; }
   if (o.src !== im.data || o.som !== som) { o.som = som; o.src = im.data; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, o.t); const d = im.data; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, im.w, im.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, d instanceof Uint8Array ? d : new Uint8Array(d.buffer || d, d.byteOffset || 0, im.w*im.h*4)); regle(); } return o.t; };
+
+/* matières PBR (data/textures/pbr) : couleur, relief et poli mesurés. Tant que les trois images ne sont pas là, la photo simple sert. */
+const pbrs = {}, cartes = k => { if (!Q || !/^pbr_/.test(k || '')) return null; let o = pbrs[k]; if (!o) { o = pbrs[k] = { n: 0 }; const d = (typeof TEX_PHOTO !== 'undefined' && TEX_PHOTO.dir) || 'data/textures/';
+    for (const [c, f] of [['c', d+k+'.jpg'], ['nr', d+'pbr/'+k+'_n.jpg'], ['rm', d+'pbr/'+k+'_r.jpg']]) { const im = new Image(); im.onload = () => { if (gl.isContextLost()) return; const t = o[c] = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); ANI && gl.texParameterf(gl.TEXTURE_2D, ANI.TEXTURE_MAX_ANISOTROPY_EXT, 8); o['i'+c] = im; o.n++; }; im.src = f; } }
+  return o.n === 3 ? o : null; };
 
 /* ---- nuages en volume : bruit 3D calculé une fois, carte du ciel de 1 536 points refaite par tuiles ---- */
 const NC = 1536, NT = 6; let nua = null, bru = null; const NUA = () => { if (nua) return true; const n = 64; bru = bru || { d: new Uint8Array(n*n*n*4), k: 0 }; const d = bru.d, al = new Uint32Array(4096); let g = 91; for (let i = 0; i < 4096; i++) { g = (g*1664525+1013904223)>>>0; al[i] = g; }
@@ -775,53 +850,65 @@ const CLE = [[-9,[.012,.022,.075],[.05,.06,.13],[.24,.08,.07],2.5], [-4,[.022,.0
 const ciel = el => { let i = 0; while (i < CLE.length-2 && el > CLE[i+1][0]) i++; const a = CLE[i], b = CLE[i+1], k = Math.min(1, Math.max(0, (el-a[0])/(b[0]-a[0]))), mx = (x, y) => x.map ? x.map((v, j) => v+(y[j]-v)*k) : x+(y-x)*k, s = Math.max(Math.sin(el*RAD), 0), am = 1/(s+.15*Math.pow(Math.max(el,0)+3.885, -1.253)), v = Math.min(1, Math.max(0, (el+.3)/2.6)), I = 11*v*v*(3-2*v);
   return { zen: mx(a[1],b[1]), hor: mx(a[2],b[2]), glow: mx(a[3],b[3]), ex: mx(a[4],b[4]), sun: [.055,.115,.25].map(t => I*Math.exp(-t*Math.min(am, 14))), lamp: Math.min(1, Math.max(0, (5-el)/7)) }; };
 
+/* sous la pluie : soleil voilé, ciel gris */
+const couvert = (C, p) => { if (!(p > 0)) return C; const g = (C.hor[0]*.3+C.hor[1]*.59+C.hor[2]*.11)*.80, mx = (a, b, k) => a.map((v, i) => v+(b[i]-v)*k), k = Math.min(1, p*1.35); return { zen: mx(C.zen, [g*.60, g*.66, g*.76], k), hor: mx(C.hor, [g*.90, g*.95, g*1.02], k), glow: C.glow.map(v => v*(1-.94*k)), ex: C.ex*(1+.85*k*Math.min(1, Math.max(.1, (1.6-C.ex)/.6))), sun: C.sun.map(v => v*(1-.93*k)), lamp: C.lamp }; };
+/* étalonnage : gain par couleur, saturation, contraste, teinte des ombres et des hautes lumières. null = image d'origine */
+const etal = () => { const p = ETAL.find(x => x[0] === st.et) || ETAL[0], [, , t0, s0, c0, om, ha] = p, t = t0+st.tmp/100*.8, s = Math.max(0, s0*(1+st.sat/50*(st.sat > 0 ? .8 : 1))), c = c0*(1+st.con/50*.35), x = Math.pow(2, st.ex/50*1.2); if (!t && s === 1 && c === 1 && x === 1 && !om) return null;
+  return { g: [1+.13*t, 1+.012*t, 1-.15*t], s, c, x, om: om || [0,0,0], ha: ha || [0,0,0] }; };
+
 /* ---- une image ---- */
-let tv = 40, te = 40, hVu = heure(), modeVu = MODE, ombreCle = '', ombreAge = 0;
+let abT = null, abF = null, abM = null, abR = 1, abCle = '', tv = 40, te = 40, hVu = heure(), modeVu = MODE, ombreCle = '', ombreAge = 0;
 this.image = (t, dt, immobile) => {
-  if (!P || niveau() !== Q) this.pose(niveau()); place.call(this, immobile); decor.call(this); taille(); if (MODE !== modeVu) { modeVu = MODE; hVu = heure(); } hVu += (heure()-hVu)*(dt > .5 || calme ? 1 : 1-Math.exp(-dt*5));
+  if (!P || niveau() !== Q || veutPluie() !== PL) this.pose(niveau()); place.call(this, immobile); decor.call(this); taille(); if (MODE !== modeVu) { modeVu = MODE; hVu = heure(); } hVu += (heure()-hVu)*(dt > .5 || calme ? 1 : 1-Math.exp(-dt*5));
   /* vent, eau : 0 à 100. Si l'appareil demande moins d'animations, tout reste fixe tant qu'on n'a pas touché aux curseurs */
   const fige = calme && !st.anime, v0 = st.vent/100, V1 = fige ? 0 : v0*(.7+2*v0), E1 = fige ? .2 : st.eau/100, pas = Math.min(dt, .1); if (V1 > 0) tv += pas*(.6+v0*1.7); if (E1 > 0 && !fige) te += pas*(.45+E1*1.7);
-  const K = WGL.cam, tg = [K.tx||0, K.ty||0, K.tz||0], So = this.soleil(hVu), C = ciel(So.el), asp = T.w/T.h, eye = [tg[0]+K.r*Math.sin(K.ph)*Math.sin(K.th), tg[1]+K.r*Math.cos(K.ph), tg[2]+K.r*Math.sin(K.ph)*Math.cos(K.th)];
+  { const kP = dt > .5 || calme ? 1 : 1-Math.exp(-dt*2.2), a = PL ? st.pluie/100 : 0, m = PL ? Math.max(st.mouille/100, Math.min(1, st.pluie/45)) : 0; plu += (a-plu)*kP; mou += (m-mou)*kP; if (!PL) plu = mou = 0; }
+  const K = WGL.cam, tg = [K.tx||0, K.ty||0, K.tz||0], So = this.soleil(hVu), C = couvert(ciel(So.el), plu), asp = T.w/T.h, eye = [tg[0]+K.r*Math.sin(K.ph)*Math.sin(K.th), tg[1]+K.r*Math.cos(K.ph), tg[2]+K.r*Math.sin(K.ph)*Math.cos(K.th)];
   const zN = Math.max(.05, Math.min(DEC === 8 ? 6 : 1.5, K.r*(DEC === 8 ? .01 : .006))), zF = DEC === 8 ? 7000 : 3600, V = vue(eye, tg), VP = mul(persp(.95, asp, zN, zF), V.m), IVP = inv(VP), Rs = Math.min(95, R+13), ce = [CEN[0], 0, CEN[1]];
   const sd = v3.norm([So.d[0], Math.max(So.d[1], .035), So.d[2]]), LV = vue(v3.add(ce, sd, 160), ce), LVP = mul(new Float32Array([1/Rs,0,0,0, 0,1/Rs,0,0, 0,0,-1/160,0, 0,0,-1,1]), LV.m), eauOn = eaux.length > 0, wy = eauOn ? eaux[0].y : -1e4;
   const lampes = ((enScene() && SCENE.lights) || []).filter(l => l && l.on !== false).map(l => ({ p: [(l.x||0)/100, (l.y||0)/100, (l.z||0)/100], c: (l.color || [255,220,170]).map(x => Math.pow(x/255, 2.2)*(l.intensity == null ? 30 : l.intensity)/30) })).sort((a, b) => Math.hypot(...v3.sub(a.p, tg))-Math.hypot(...v3.sub(b.p, tg))).slice(0, 6), lp = new Float32Array(24), lc = new Float32Array(24); lampes.forEach((l, i) => { lp.set(l.p, i*4); lc.set(l.c, i*4); });
   /* carte d'ombre proche : centrée sur ce qu'on regarde, calée sur ses propres texels pour ne pas frémir */
   const sCam = eye.concat(tg).map(z => z.toFixed(4)).join(); calmeN = sCam === camP ? calmeN+1 : 0; camP = sCam;
   const Rn = Math.max(3.4, 2**(Math.round(Math.log2(K.r*.72)*4)/4)), proche = Q > 0 && Rn < Rs*.75; let SNP = null; if (proche) { const pt = 2*Rn/SN, a = Math.round(v3.dot(tg, LV.x)/pt)*pt, b = Math.round(v3.dot(tg, LV.y)/pt)*pt, c0 = v3.dot(tg, LV.z), cn = v3.add(v3.add(v3.add([0,0,0], LV.x, a), LV.y, b), LV.z, c0), LN = vue(v3.add(cn, sd, 160), cn); SNP = mul(new Float32Array([1/Rn,0,0,0, 0,1/Rn,0,0, 0,0,-1/160,0, 0,0,-1,1]), LN.m); }
+  /* pluie : ce qui est sous un toit reste sec. Carte prise du ciel, refaite quand la scène change */
+  if (PL) { if (!abT) { gl.activeTexture(gl.TEXTURE0); abT = tex(2048, 2048, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); abF = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, abF); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, abT, 0); gl.drawBuffers([gl.NONE]); }
+    abR = Math.min(95, R+3); const AV = vue(v3.add(ce, v3.norm([.03, 1, .02]), 160), ce); abM = mul(new Float32Array([1/abR,0,0,0, 0,1/abR,0,0, 0,0,-1/160,0, 0,0,-1,1]), AV.m); }
   let ciN = null; // carte des nuages
   const wat = new Float32Array(16), wl = new Float32Array(4).fill(-1e5); eaux.slice(0, 4).forEach((e, i) => { wat.set([e.bb[0]-.06, e.bb[1]-.06, e.bb[2]+.06, e.bb[3]+.06], i*4); wl[i] = e.y; });
   const clip = DEC === 8 && V3 && window.BPO_ville.st.degage && this.B; if (DEC === 8 && V3) { V3.pose = this.y0 || 0; dalle(clip, V3.pose); V3.choisit(eye, VP, T.h); }
   if (BV) rangePlantes(this.sigV, eye, [-V.z[0],-V.z[1],-V.z[2]], K.r);
   // téléphone : ombres calculées sans vent, une fois ; ordinateur : elles suivent les branches
   const ombreFixe = low || V1 === 0;
-  const UNITE = { uShT: 0, uTex: 1, uRef: 2, uMap: 3, uHole: 4, uFoot: 5, uScn: 6, uShN: 7, uDep: 8, uPrev: 9, uGi: 10, uRel: 3, uN0: 11, uN1: 12 };
+  const UNITE = { uShT: 0, uTex: 1, uRef: 2, uMap: 3, uHole: 4, uFoot: 5, uScn: 6, uShN: 7, uDep: 8, uPrev: 9, uGi: 10, uRel: 3, uN0: 11, uN1: 12, uAbT: 13, uNrm: 14, uRma: 15 };
   const U = (p, vp, mir, right, upv) => { gl.useProgram(p.p); const u = p.u, m4 = (n, x) => u[n] && gl.uniformMatrix4fv(u[n], false, x), f3 = (n, x) => u[n] && gl.uniform3fv(u[n], x), f1 = (n, x) => u[n] && gl.uniform1f(u[n], x), f4 = (n, x) => u[n] && gl.uniform4fv(u[n], x); m4('uVP', vp); m4('uSh', LVP); m4('uIVP', IVP);
     f3('uEye', mir ? [eye[0], 2*wy-eye[1], eye[2]] : eye); f3('uSun', So.d); f3('uSunC', C.sun); f3('uZen', C.zen); f3('uHor', C.hor); f3('uGlow', C.glow); f3('uR', right || V.x); f3('uU', upv || V.y); f3('uFwd', [-V.z[0],-V.z[1],-V.z[2]]);
     f1('uTv', tv); f1('uDec', DEC); f1('uMont', +(mont.n > 0)); f1('uOmb', +(vp === LVP || !!SNP && vp === SNP)); f1('uTe', te); f1('uVent', ombreFixe && (vp === LVP || (SNP && vp === SNP)) ? 0 : V1); f1('uEau', E1); f1('uLamp', C.lamp); f1('uMirror', +mir); f1('uWy', wy); f1('uFlat', FLAT); f1('uNear', K.r > R*.8 ? K.r-R*.55 : -1e6); f1('uBat', K.r*Math.sin(K.ph) > R+19 ? K.r-R-3 : -1e6); f1('uCone', (R+1.5)/Math.max(1, K.r)); f1('uShR', Rs); u.uCen && gl.uniform2fv(u.uCen, CEN); u.uCam2 && gl.uniform2f(u.uCam2, tg[0]+(eye[0]-tg[0])*Math.max(0, 1-12/Math.max(12, K.r))*.9, tg[2]+(eye[2]-tg[2])*Math.max(0, 1-12/Math.max(12, K.r))*.9);
     f4('uLp', lp); f4('uLc', lc); f4('uWat', wat); u.uWl && gl.uniform1fv(u.uWl, wl); f4('uHb', trou.bb); f4('uFb', pied.bb); f1('uHon', +!!this.trous); f1('uA2C', +(!mir && T.n > 1)); f1('uRefOn', +eauOn); u.uRes && gl.uniform2f(u.uRes, T.w, T.h); for (const n in UNITE) u[n] && gl.uniform1i(u[n], UNITE[n]);
+    if (PL) { f1('uPl', plu); f1('uMo', mou); m4('uAb', abM); f1('uAbR', abR); }
     if (Q > 0) { m4('uSn', SNP || LVP); f1('uSnR', Rn); f1('uSnOn', +proche); m4('uVPp', VPp || VP); f1('uHist', hist); f1('uPas', nPas()); f1('uNon', +!!ciN); f1('uNk', ciN ? ciN.i/(NT*NT) : 0); u.uNf && gl.uniform2f(u.uNf, NFp[0], NFp[1]); } };
   const tri = o => { if (o.n) { gl.bindVertexArray(o.vao); gl.drawArrays(gl.TRIANGLES, 0, o.n); } }, ins = o => { if (o.n) { gl.bindVertexArray(o.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, o.v, o.n); } }, met = (u, t) => { gl.activeTexture(gl.TEXTURE0+u); gl.bindTexture(gl.TEXTURE_2D, t); };
-  for (const e of S) for (const l of e.o.lots) if (l.tex) l.t = texture(l.tex);
+  for (const e of S) for (const l of e.o.lots) if (l.tex) { l.t = texture(l.tex); l.pb = cartes(l.tex); if (l.pb && l.t) l.t = l.pb.c; }
   const objets = (p, genre) => { for (const e of G) { for (const l of e.o.lots) { if ((genre === 0 && (l.eau || l.verre)) || (genre === 1 && !l.verre) || (genre === 2 && !l.eau)) continue;
-    p.u.uMap && met(3, l.t || null); p.u.uTexOn && gl.uniform1f(p.u.uTexOn, +!!l.t); p.u.uCut && gl.uniform1f(p.u.uCut, +(l.cut && !!l.t)); p.u.uVeg && gl.uniform1f(p.u.uVeg, +l.veg); p.u.uGlass && gl.uniform1f(p.u.uGlass, +(genre === 1)); p.u.uMat && gl.uniform4fv(p.u.uMat, matiere(l.t && !l.cut ? l.tex : null)); if (l.cut && !l.t) continue; if (l.m.n) { gl.bindVertexArray(l.m.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, l.m.n, e.n); } } } };
+    p.u.uMap && met(3, l.t || null); p.u.uTexOn && gl.uniform1f(p.u.uTexOn, +!!l.t); p.u.uCut && gl.uniform1f(p.u.uCut, +(l.cut && !!l.t)); p.u.uVeg && gl.uniform1f(p.u.uVeg, +l.veg); p.u.uGlass && gl.uniform1f(p.u.uGlass, +(genre === 1)); p.u.uMat && gl.uniform4fv(p.u.uMat, matiere(l.t && !l.cut ? l.tex : null)); if (p.u.uPbr) { gl.uniform1f(p.u.uPbr, +!!(l.pb && l.t)); if (l.pb) { met(14, l.pb.nr); met(15, l.pb.rm); } } if (l.cut && !l.t) continue; if (l.m.n) { gl.bindVertexArray(l.m.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, l.m.n, e.n); } } } };
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); met(0, null); met(2, null); met(6, null); met(1, leafT); met(4, trou.t); met(5, pied.t);
   /* ombres : elles ne dépendent pas de l'œil, on ne les refait que si le soleil ou la scène bouge */
   const cleO = [this.sigV, So.d.map(x => x.toFixed(4)), decCle, dernR, S.reduce((n, e) => n+e.o.lots.filter(l => l.t).length, 0)].join('|');
   if (cleO !== ombreCle || ++ombreAge > (ombreFixe ? 45 : 1)) { ombreCle = cleO; ombreAge = 0; gl.bindFramebuffer(gl.FRAMEBUFFER, shF); gl.viewport(0, 0, SH, SH); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); U(P.objD, LVP, false); objets(P.objD, 0); U(P.decD, LVP, false); tri(troncs); U(P.leafD, LVP, false, LV.x, LV.y); ins(feu); if (BV) { U(P.trvD, LVP, false); dessinePlantes(null, 1, 0); met(1, atT); U(P.vegD, LVP, false, LV.x, LV.y); dessinePlantes(P.vegD, 0, 1); if (sap.n) { U(P.sapD, LVP, false, LV.x, LV.y); met(1, sapT); dessineSapins(sap.pres); } met(1, leafT); } gl.disable(gl.POLYGON_OFFSET_FILL); snCle = ''; }
   if (proche) { const k = ombreFixe ? cleO+'|'+SNP.join() : ''; if (!k || k !== snCle) { snCle = k; gl.bindFramebuffer(gl.FRAMEBUFFER, shNF); gl.viewport(0, 0, SN, SN); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.3, 2); met(7, null); U(P.objD, SNP, false); objets(P.objD, 0); U(P.decD, SNP, false); tri(troncs); U(P.leafD, SNP, false, LV.x, LV.y); ins(feu); if (BV) { U(P.trvD, SNP, false); dessinePlantes(null, 1, 0); met(1, atT); U(P.vegD, SNP, false, LV.x, LV.y); dessinePlantes(P.vegD, 0, 1); if (sap.n) { U(P.sapD, SNP, false, LV.x, LV.y); met(1, sapT); dessineSapins(sap.pres); } met(1, leafT); } gl.disable(gl.POLYGON_OFFSET_FILL); } }
+  if (PL) { const k = this.sigV+dernR+S.reduce((n, e) => n+e.o.lots.filter(l => l.t).length, 0); if (k !== abCle) { abCle = k; met(13, null); gl.bindFramebuffer(gl.FRAMEBUFFER, abF); gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT); U(P.objD, abM, false); objets(P.objD, 0); objets(P.objD, 1); } }
   if (Q > 1 || niveau() > 1 && prep && prep.q > 1 && NUA() && prep.n.nua) try { const N = ciels(So, C, (Q > 1 ? P : prep.n).nua); if (Q > 1) ciN = N; } catch (e) { console.warn('[ambiance] nuages en volume refusés :', String(e && e.message).slice(0, 300)); plafond = 1; prep = null; this.pose(1); taille(); }
   if (ciN) { met(11, ciN.c[0].t); met(12, ciN.c[1].t); }
-  met(0, shT); if (Q > 0) { met(7, shN); met(8, T.sc.dz); met(9, T.sc.t); met(10, T.g1.t); }
+  if (PL) met(13, abT); met(0, shT); if (Q > 0) { met(7, shN); met(8, T.sc.dz); met(9, T.sc.t); met(10, T.g1.t); }
   const A2C = on => on && T.n > 1 ? gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE) : gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   const monde = mir => { U(P.obj, VP, mir); A2C(!mir); objets(P.obj, 0); A2C(false); if (DEC === 8 && !mir) { U(P.ville, VP, false); gl.uniform4fv(P.ville.u.uClip, clip ? [clip[0]-1, clip[1]-1, clip[2]+1, clip[3]+1] : [1e9,1e9,1e9,1e9]); gl.uniform1f(P.ville.u.uPort, window.BPO_ville.portee); V3.dessine(P.ville); } U(P.dec, VP, mir); if (mont.n) met(3, relT); if (mont.n) { gl.bindVertexArray(mont.vao); gl.drawElements(gl.TRIANGLES, mont.n, gl.UNSIGNED_INT, 0); } else if (DEC !== 8) tri(sol); tri(troncs); tri(bati); if (DEC === 4 && !mir) { U(P.mer, VP, false); tri(mer); } U(P.leaf, VP, mir); A2C(!mir); ins(feu); A2C(false); if (BV) { U(P.trv, VP, mir); dessinePlantes(null, 1, 0); met(1, atT); U(P.veg, VP, mir); A2C(!mir); dessinePlantes(P.veg, 0, mir ? 2 : 0); if (sap.n) { U(P.sap, VP, mir); met(3, relT); met(1, sapT); dessineSapins(sap.n); } A2C(false); met(1, leafT); } if (!mir && DEC !== 3 && DEC !== 8) { U(P.blade, VP, false); ins(brins); } U(P.sky, VP, false); if (mir) gl.uniform1f(P.sky.u.uMirror, 1); gl.bindVertexArray(vide); gl.drawArrays(gl.TRIANGLES, 0, 3); };
   if (eauOn) { gl.bindFramebuffer(gl.FRAMEBUFFER, T.rf.f); gl.viewport(0, 0, T.rf.w, T.rf.h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); monde(true); }
   const resout = fin => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.sc.f); gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, T.w, T.h, gl.COLOR_BUFFER_BIT | (Q > 0 && fin ? gl.DEPTH_BUFFER_BIT : 0), gl.NEAREST); };
   gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms.f); gl.viewport(0, 0, T.w, T.h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); monde(false);
   if (eauOn) { resout(); gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms.f); met(2, T.rf.t); met(6, T.sc.t); U(P.eau, VP, false); objets(P.eau, 2); met(6, null); }
-  U(P.obj, VP, false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); objets(P.obj, 1); gl.depthMask(true); gl.disable(gl.BLEND); resout(true);
+  U(P.obj, VP, false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); objets(P.obj, 1); if (PL && plu > .01) { U(P.goutte, VP, false); gl.bindVertexArray(vide); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, low ? 3000 : 9000); } gl.depthMask(true); gl.disable(gl.BLEND); resout(true);
   gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(vide); // halo, rayons, étalonnage
   const pass = (p, src, dst, o = {}) => { gl.useProgram(p.p); gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.f : null); gl.viewport(0, 0, dst ? dst.w : T.w, dst ? dst.h : T.h); [src.t, o.b, o.d].forEach((x, i) => { met(i, x || null); const l = p.u['abd'[i]]; l && gl.uniform1i(l, i); });
-    p.u.px && gl.uniform2f(p.u.px, 1/src.w, 1/src.h); p.u.ex && gl.uniform1f(p.u.ex, C.ex); p.u.k && gl.uniform1f(p.u.k, o.k ?? 1); p.u.sp && gl.uniform2fv(p.u.sp, o.sp || [0,0]); p.u.tm && gl.uniform1f(p.u.tm, calme ? 0 : t % 10); gl.drawArrays(gl.TRIANGLES, 0, 3); }, B = T.bl;
+    p.u.px && gl.uniform2f(p.u.px, 1/src.w, 1/src.h); p.u.ex && gl.uniform1f(p.u.ex, C.ex); p.u.k && gl.uniform1f(p.u.k, o.k ?? 1); p.u.sp && gl.uniform2fv(p.u.sp, o.sp || [0,0]); p.u.tm && gl.uniform1f(p.u.tm, calme ? 0 : t % 10); if (p === P.fin) { const e = etal(); gl.uniform4f(p.u.uE0, ...(e ? e.g : [1,1,1]), +!!e); if (e) { gl.uniform1f(p.u.uEx, e.x); gl.uniform4f(p.u.uE1, ...e.om, e.s); gl.uniform4f(p.u.uE2, ...e.ha, e.c); } } gl.drawArrays(gl.TRIANGLES, 0, 3); }, B = T.bl;
   /* occlusion et rebond, à demi-taille, pour l'image suivante */
   if (Q > 0) { VPp = VP; NFp = [zN, zF]; hist = 1; met(8, T.sc.dz); met(9, T.sc.t); gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, null); const g = P.gi, f = P.flou, plein = (p, d) => { gl.bindFramebuffer(gl.FRAMEBUFFER, d.f); gl.viewport(0, 0, d.w, d.h); gl.drawArrays(gl.TRIANGLES, 0, 3); };
     gl.useProgram(g.p); gl.uniform1i(g.u.uDep, 8); g.u.uPrev && gl.uniform1i(g.u.uPrev, 9); gl.uniformMatrix4fv(g.u.uIVP, false, IVP); gl.uniformMatrix4fv(g.u.uVPp, false, VP); gl.uniform3fv(g.u.uEye, eye); g.u.uNf && gl.uniform2f(g.u.uNf, zN, zF); gl.uniform2f(g.u.uRes, T.w, T.h); gl.uniform1f(g.u.uPas, nPas()); plein(g, T.g1);
@@ -831,10 +918,10 @@ this.image = (t, dt, immobile) => {
   pass(P.rays, B[Math.min(1, B.length-1)], T.ra, { sp: [sx, sy], k: W > 0 ? Math.max(0, 1-Math.max(0, off-.4)*1.7) : 0 });
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = B.length-1; i > 0; i--) pass(P.up, B[i], B[i-1], { k: .8 }); gl.disable(gl.BLEND); pass(P.fin, T.sc, null, { b: B[0].t, d: T.ra.t }); };
 this.perdu = () => gl.isContextLost();
-this.bilan = () => ({ objets: S.length, geometries: new Set(S.map(e => e.o)).size, sommets: [...new Set(S.map(e => e.o))].reduce((n, o) => n+o.lots.reduce((a, l) => a+l.m.n, 0), 0), lectures: nLu, niveau: Q, plafond, attend: !!prep && niveau() !== Q });
-this.matiere = k => { if (!Q) return null; const v = matiere(k); return v[3] ? v : null; };
+this.bilan = () => ({ objets: S.length, geometries: new Set(S.map(e => e.o)).size, sommets: [...new Set(S.map(e => e.o))].reduce((n, o) => n+o.lots.reduce((a, l) => a+l.m.n, 0), 0), lectures: nLu, niveau: Q, plafond, attend: !!prep, pluie: PL, pbr: Object.keys(pbrs).filter(k => pbrs[k].n === 3) });
+this.matiere = k => { if (!Q) return null; const pb = cartes(k); if (pb) { if (!pb.px) { const lis = im => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, 512, 512); return { data: g.getImageData(0, 0, 512, 512).data, w: 512, h: 512 }; }; pb.px = { n: lis(pb.inr), r: lis(pb.irm) }; } return pb.px; } const v = matiere(k); return v[3] ? v : null; };
 /* ---- pour le rendu photo (bpo-render-hook.js) : ce que montre la vue, en données. Les plantes effacées devant l'œil le restent. ---- */
-this.ciel = el => ciel(el);
+this.ciel = el => couvert(ciel(el), plu);
 this.rendu = () => { this.lit(); hVu = heure(); this.image(performance.now()/1000, .01, true); const So = this.soleil(heure()), K = WGL.cam, tg = [K.tx||0, K.ty||0, K.tz||0];
   seed = 7; const pl = plantes(low, CEN, R, false), d = BV ? peuple(DEC, R) : { B: new Mesh() }, t = new Mesh(), foretP = []; if (mont.n) { /* versants : la couleur du triangle porte l'ombre du relief, que le moteur photo ne calcule pas */
     const [o, e] = versants(), D = t.d = new Float32Array(e.length*11); for (let i = 0; i < e.length; i += 3) { const q = [0,1,2].map(k => e[i+k]*11), m = k => (o[q[0]+k]+o[q[1]+k]+o[q[2]+k])/3, om = Math.pow(ombreM(m(0), m(1)+.5, m(2), So.d), 1/2.2); for (let k = 0; k < 3; k++) { D.set(o.subarray(q[k], q[k]+11), (i+k)*11); D[(i+k)*11+6] = om; } }
@@ -842,7 +929,7 @@ this.rendu = () => { this.lit(); hVu = heure(); this.image(performance.now()/100
       l.forEach((L, k) => { if (L.length) foretP.push({ /* trois rameaux dressés, l'un dans l'autre : de loin, un épicéa */ cartes: [[.50, .50, 0], [.40, .40, .5], [.62, .38, -.5]].map(([y, t, i], q) => { const c = m.cartes[q*7].slice(); c[0] = i*.03; c[1] = y; c[2] = -i*.03; c[3] = t; c[4] = i*.10; c[5] = 1; c[6] = i*.06; if (k) for (let q = 8; q < 11; q++) c[q] *= .62; c[11] = 7.8; return c; }), tronc: [], entier: 2, l: L }); }); }
   } else terrain(t); const mv = [];
   if (DEC === 4) { const N = 72, r = [0]; for (let q = 6; q < 3300; q *= 1.22) r.push(q); const A = Math.atan2(MER[1], MER[0]), pt = (i, j) => { const a = A+(j/N-.5)*Math.PI*1.25; return [CEN[0]+Math.cos(a)*(r[i]+(i ? FLAT-14 : 0)), -1.05, CEN[1]+Math.sin(a)*(r[i]+(i ? FLAT-14 : 0))]; }; for (let i = 0; i+1 < r.length; i++) for (let j = 0; j < N; j++) for (const [a, b] of [[i,j],[i+1,j],[i+1,j+1],[i,j],[i+1,j+1],[i,j+1]]) mv.push(...pt(a, b)); }
-  return { nuages: carteNuages(), dir: So.d, el: So.el, ciel: ciel(So.el), dec: DEC, cen: CEN.slice(), flat: FLAT, R, tv, te, eau: calme && !st.anime ? .2 : st.eau/100, mailles: [t.d, pl.trunks.d, d.B.d], mer: mv, feu: DEC === 0 || DEC === 1 || DEC === 7 ? pl.leaves : [],
+  return { nuages: plu > .05 ? null : carteNuages(), pluie: plu, mouille: mou, etal: etal(), dir: So.d, el: So.el, ciel: couvert(ciel(So.el), plu), dec: DEC, cen: CEN.slice(), flat: FLAT, R, tv, te, eau: calme && !st.anime ? .2 : st.eau/100, mailles: [t.d, pl.trunks.d, d.B.d], mer: mv, feu: DEC === 0 || DEC === 1 || DEC === 7 ? pl.leaves : [],
     plantes: [...protos.values()].filter(p => p.l.length).map(p => ({ cartes: p.m.cartes, tronc: p.m.tronc, entier: p.m.entier, l: p.l.filter(a => !(a[7] && a[7][5] != null && a[7][5] <= .5)).map(a => a.slice(0, 7)) })).concat(foretP), relief5: mont.n > 0,
     pied: pied, trou: this.trous ? trou : null, oeil: [tg[0]+K.r*Math.sin(K.ph)*Math.sin(K.th), tg[1]+K.r*Math.cos(K.ph), tg[2]+K.r*Math.sin(K.ph)*Math.cos(K.th)], cible: tg, relief, cote }; };
 }
@@ -855,12 +942,16 @@ function panneau() {
   bar = document.createElement('div'); bar.id = 'bpo-amb'; bar.style.cssText = 'position:absolute;left:9px;top:62px;z-index:7;width:248px;max-width:calc(100% - 18px);background:rgba(26,29,35,.88);border:1px solid #343a45;border-radius:10px;padding:8px 10px;color:#e8e9ec;font:12px system-ui;user-select:none;';
   const bt = 'height:30px;padding:0 9px;border-radius:6px;border:1px solid #3a4150;background:#242a33;color:#e8e9ec;font:600 11px system-ui;cursor:pointer;';
   bar.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><button type="button" id="amb-h" aria-expanded="true" style="border:0;background:none;color:inherit;padding:0;height:30px;font:700 17px system-ui;font-variant-numeric:tabular-nums;cursor:pointer"></button><button type="button" id="amb-on" style="' + bt + '"></button></div><div id="amb-r"><input id="amb-s" type="range" min="6" max="22" step="0.05" style="width:100%;height:28px;margin:2px 0;accent-color:#ff8a3d"><div id="amb-p" style="display:flex;flex-wrap:wrap;gap:6px">' +
-    '<select id="amb-d" style="width:100%;height:38px;font:600 16px system-ui;border-radius:8px;border:1px solid #3a4150;background:#242a33;color:#e8e9ec;padding:0 8px"></select>' + '<label style="display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px;width:100%;font-weight:600"><span id="amb-ql"></span><select id="amb-q" style="width:100%;height:34px;font:600 14px system-ui;border-radius:8px;border:1px solid #3a4150;background:#242a33;color:#e8e9ec;padding:0 8px"></select></label>' + '<div id="amb-vl" style="display:none;width:100%"></div><button type="button" id="amb-v" style="' + bt + '"></button><button type="button" id="amb-i" style="' + bt + '"></button>' + ['vent', 'eau'].map(k => '<label style="display:grid;grid-template-columns:38px 1fr 30px;align-items:center;gap:8px;width:100%;font-weight:600"><span></span><input type="range" min="0" max="100" step="1" data-k="' + k + '" style="width:100%;height:30px;margin:0;accent-color:#ff8a3d"><output style="text-align:right;font-variant-numeric:tabular-nums;opacity:.8"></output></label>').join('') + '</div></div>';
+    '<select id="amb-d" style="width:100%;height:38px;font:600 16px system-ui;border-radius:8px;border:1px solid #3a4150;background:#242a33;color:#e8e9ec;padding:0 8px"></select>' + '<label style="display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px;width:100%;font-weight:600"><span id="amb-ql"></span><select id="amb-q" style="width:100%;height:34px;font:600 14px system-ui;border-radius:8px;border:1px solid #3a4150;background:#242a33;color:#e8e9ec;padding:0 8px"></select></label>' + '<div id="amb-vl" style="display:none;width:100%"></div><button type="button" id="amb-v" style="' + bt + '"></button><button type="button" id="amb-i" style="' + bt + '"></button>' + ['vent', 'eau', 'pluie', 'mouille'].map(k => '<label style="display:grid;grid-template-columns:54px 1fr 30px;align-items:center;gap:8px;width:100%;font-weight:600"><span></span><input type="range" min="0" max="100" step="1" data-k="' + k + '" style="width:100%;height:30px;margin:0;accent-color:#ff8a3d"><output style="text-align:right;font-variant-numeric:tabular-nums;opacity:.8"></output></label>').join('') +
+    '<details id="amb-e" style="width:100%"><summary style="cursor:pointer;min-height:32px;line-height:32px;font-weight:600"><span id="amb-el"></span></summary><select id="amb-et" style="width:100%;height:34px;margin:2px 0 4px;font:600 14px system-ui;border-radius:8px;border:1px solid #3a4150;background:#242a33;color:#e8e9ec;padding:0 8px"></select>' +
+    ['ex', 'con', 'sat', 'tmp'].map(k => '<label style="display:grid;grid-template-columns:82px 1fr 30px;align-items:center;gap:8px;width:100%;font-weight:600"><span></span><input type="range" min="-50" max="50" step="1" data-e="' + k + '" style="width:100%;height:30px;margin:0;accent-color:#ff8a3d"><output style="text-align:right;font-variant-numeric:tabular-nums;opacity:.8"></output></label>').join('') + '</details></div></div>';
   $('vp').appendChild(bar); for (const n of ['pointerdown', 'pointermove', 'wheel', 'click', 'dblclick', 'touchstart']) bar.addEventListener(n, e => e.stopPropagation());
   const q = s => bar.querySelector(s); q('#amb-s').oninput = e => { enScene() ? st.h = +e.target.value : st.hs = +e.target.value; garde(); texte(); }; q('#amb-on').onclick = () => { st.on = st.on ? 0 : 1; garde(); texte(); }; q('#amb-d').onchange = e => { enScene() ? st.decor = e.target.value : st.ds = e.target.value; garde(); if (e.target.value === 'ville') recule(); texte(); };
   const tl = () => document.documentElement.classList.contains('tel'); // téléphone : une simple pastille, qui se déplie
   const pli = v => { const t = tl(); q('#amb-on').style.display = t && !v ? 'none' : ''; q('#amb-r').hidden = t && !v; bar.style.top = t ? '8px' : '62px'; bar.style.zIndex = t && v ? 45 : 7; bar.style.background = t && v ? 'rgb(26,29,35)' : 'rgba(26,29,35,.88)'; bar.style.borderRadius = t && !v ? '22px' : '10px'; bar.style.padding = t && !v ? '6px 14px' : '8px 10px'; q('#amb-p').style.display = v ? 'flex' : 'none'; q('#amb-h').setAttribute('aria-expanded', v); bar.style.width = v ? '248px' : t ? 'auto' : '190px'; }; pli(!tl() && $('vp').clientWidth > 500); q('#amb-h').onclick = () => { if (st.on || tl()) { pli(q('#amb-p').style.display === 'none'); texte(); } };
   bar.querySelectorAll('[data-k]').forEach(i => i.oninput = () => { st[i.dataset.k] = +i.value; st.anime = 1; garde(); texte(); });
+  bar.querySelectorAll('[data-e]').forEach(i => i.oninput = () => { st[i.dataset.e] = +i.value; garde(); texte(); });
+  q('#amb-et').onchange = e => { st.et = e.target.value; st.ex = st.con = st.sat = st.tmp = 0; garde(); texte(); };
   q('#amb-q').onchange = e => { st.q = +e.target.value; garde(); if (mot) mot.ech = 1; texte(); };
   q('#amb-v').onclick = () => { WGL.cam.ph = 1.46; WGL.cam.ty = Math.max(1.2, Math.min(WGL.cam.ty, 3)); WGL.render(); };
   q('#amb-i').onclick = () => { mot.image(performance.now()/1000, .01, true); const a = document.createElement('a'); a.download = 'BPO-scene.png'; a.href = cv.toDataURL('image/png'); a.click(); };
@@ -884,7 +975,7 @@ function mentions(on) { if (!BVI) return; if (!cred) { if (!on) return; cred = d
   if (!gm) { const g = document.createElement('b'); g.textContent = 'Google Maps'; g.style.cssText = 'font:600 13px system-ui'; l.prepend(g); } cred.appendChild(l); if (S0.length) { const t = document.createElement('div'); t.textContent = S0.join('; '); cred.appendChild(t); } }
 function texte() { if (!bar) return; const q = s => bar.querySelector(s), m = Math.round(heure()*60); let s = false; try { s = !!SUN.on; } catch (e) {}
   q('#amb-h').textContent = !st.on ? (document.documentElement.classList.contains('tel') ? '☀ ▾' : tr('Environnement')) : (s ? tr('Soleil BPO') : (m/60|0) + ' h ' + String(m%60).padStart(2, '0')) + ' ▾'; q('#amb-on').textContent = st.on ? tr('Classique') : tr('Décor naturel'); q('#amb-r').style.display = st.on && !q('#amb-r').hidden ? '' : 'none'; q('#amb-s').value = heure(); q('#amb-s').disabled = s; q('#amb-s').title = s ? tr('Heure et date du panneau Soleil') : ''; q('#amb-s').setAttribute('aria-label', tr('Heure'));
-  { const d = q('#amb-d'); d.innerHTML = DECORS.map(x => `<option value="${x[0]}">${tr(x[1])}</option>`).join(''); d.value = leDecor(); d.setAttribute('aria-label', tr('Décor')); } bar.querySelectorAll('[data-k]').forEach(i => { i.value = st[i.dataset.k]; i.previousSibling.textContent = tr(i.dataset.k === 'vent' ? 'Vent' : 'Eau'); i.nextSibling.textContent = st[i.dataset.k]; }); { const vl = q('#amb-vl'), on = leDecor() === 'ville'; if (vl.maj) vl.maj(); q('#amb-i').style.display = on ? 'none' : ''; bar.style.maxHeight = 'calc(100% - 16px)'; bar.style.overflowY = 'auto'; } { const l = q('#amb-q'); q('#amb-ql').textContent = tr('Qualité'); l.innerHTML = ['Rapide', 'Belle', 'Maximale'].map((n, i) => `<option value="${i}">${tr(n)}</option>`).join(''); l.value = niveau(); } q('#amb-v').textContent = tr('Vue basse'); q('#amb-i').textContent = tr('Image'); }
+  { const d = q('#amb-d'); d.innerHTML = DECORS.map(x => `<option value="${x[0]}">${tr(x[1])}</option>`).join(''); d.value = leDecor(); d.setAttribute('aria-label', tr('Décor')); } bar.querySelectorAll('[data-k]').forEach(i => { i.value = st[i.dataset.k]; i.previousSibling.textContent = tr({ vent: 'Vent', eau: 'Eau', pluie: 'Pluie', mouille: 'Mouillé' }[i.dataset.k]); i.nextSibling.textContent = st[i.dataset.k]; }); { const vl = q('#amb-vl'), on = leDecor() === 'ville'; if (vl.maj) vl.maj(); q('#amb-i').style.display = on ? 'none' : ''; bar.style.maxHeight = 'calc(100% - 16px)'; bar.style.overflowY = 'auto'; } { const l = q('#amb-q'); q('#amb-ql').textContent = tr('Qualité'); l.innerHTML = ['Rapide', 'Belle', 'Maximale'].map((n, i) => `<option value="${i}">${tr(n)}</option>`).join(''); l.value = niveau(); } { const l = q('#amb-et'); q('#amb-el').textContent = tr('Étalonnage'); l.innerHTML = ETAL.map(x => `<option value="${x[0]}">${tr(x[1])}</option>`).join(''); l.value = st.et; if (l.selectedIndex < 0) l.value = 'naturel'; l.setAttribute('aria-label', tr('Étalonnage')); bar.querySelectorAll('[data-e]').forEach(i => { const k = i.dataset.e; i.value = st[k]; i.previousSibling.textContent = tr({ ex: 'Lumière', con: 'Contraste', sat: 'Couleur', tmp: 'Température' }[k]); i.nextSibling.textContent = (st[k] > 0 ? '+' : '')+st[k]; }); } q('#amb-v').textContent = tr('Vue basse'); q('#amb-i').textContent = tr('Image'); }
 /* affichage coupé (mémoire) ou erreur : on refait un moteur neuf, un peu plus léger ; au quatrième échec en deux minutes, environnement classique */
 let pertes = 0, dPerte = 0, reprise = 0, branche = false;
 function panne() { if (!cv) return; const m = performance.now(); if (m-dPerte > 120000) pertes = 0; dPerte = m; pertes++; const v = cv; cv = null; mot = null; vu = false; v.remove(); if (WGL.cachee) WGL.cachee(false); if (pertes > 3) { mort = true; try { WGL.render(); } catch (e) {} } else reprise = m+700*pertes; }

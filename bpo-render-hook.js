@@ -140,7 +140,7 @@
   function envDecor(D) {
     var C = D.ciel, t = D.trou;
     return { sunDir: D.dir.slice(), sunColor: C.sun, sunIntensity: 1, sunAngle: 0.008, skyTop: C.zen, skyHor: C.hor, skyGround: [0, 0, 0], skyInt: 1, expo: 1, warm: 0,
-      amb: { glow: C.glow, ex: C.ex, lamp: C.lamp, tv: D.tv, te: D.te, eau: D.eau, flat: D.flat, dec: D.relief5 ? 5.25 : D.dec, cen: D.cen, trou: t ? t.bb : null, nua: D.nuages ? 1 : 0 } };
+      amb: { glow: C.glow, ex: C.ex, lamp: C.lamp, tv: D.tv, te: D.te, eau: D.eau, flat: D.flat, dec: D.relief5 ? 5.25 : D.dec, cen: D.cen, trou: t ? t.bb : null, nua: D.nuages ? 1 : 0, etal: D.etal || null } };
   }
 
   /* ---- extraction de la scène (triangles + matériaux) ---- */
@@ -399,6 +399,7 @@
     });
     /* eau d'un bassin : même critère que bpo-ambiance.js */
     function estEau(f) { if (!DECOR || f.al == null || f.al >= 0.98 || !f.n || f.n[1] <= 0.9 || !f.col || f.col[2] <= f.col[0] + 8) return false; for (var q = 0; q < f.verts.length; q++) if (f.verts[q][1] < 0.3) return true; return false; }
+    var pbrT = {};   /* cartes des matières PBR : tex#n (relief, creux) puis tex#r (poli, métal, hauteur), deux couches qui se suivent */
     var masqL = {}, masques = [];   /* toles percees (TEX_IMAGES[..].perce) : masque a sa taille, matiere mate a sa teinte */
     function matIndex(f) {
       var col = f.col, al = f.al, tex = f.tex || '';
@@ -432,9 +433,9 @@
            déjà dans le rendu quand il était peint d'un aplat (0.62), pour que
            passer au veinage change son DESSIN et non son éclat. */
         var _rg = (f.txm && f.rgh != null) ? +f.rgh : (_mur ? 0.62 : (opaque ? 0.95 : 0.85));
-        var _mt = (f.txm && f.met != null) ? +f.met : 0, _re = 0;
+        var _mt = (f.txm && f.met != null) ? +f.met : 0, _re = 0, _pb = null;
         /* matière de la vue (niveaux Belle et Maximale) : relief en mètres, poli, métal */
-        if (_mur && DECOR && BPO_ambiance.matiere) { var _ma = BPO_ambiance.matiere(tex); if (_ma) { _re = _ma[0]; _rg = _ma[1]; _mt = _ma[2]; } }
+        if (_mur && DECOR && BPO_ambiance.matiere) { var _ma = BPO_ambiance.matiere(tex); if (_ma && _ma.n) _pb = _ma; else if (_ma) { _re = _ma[0]; _rg = _ma[1]; _mt = _ma[2]; } }
         if (f.txm) { _rg = Math.max(0.02, Math.min(1, _rg)); _mt = Math.max(0, Math.min(1, _mt)); }
         var kV = (f.txm ? ('mat_' + _rg.toFixed(2) + '_' + _mt.toFixed(2) + '_')
                         : (_mur ? 'mur_' : (opaque ? 'stf_' : 'veg_'))) + tex;  /* cles distinctes : meme tuile, materiau different */
@@ -443,6 +444,7 @@
           if (!tuileS) { try { tuileS = TEX_IMAGES[tex].w || 0; } catch (e) {} }
           vegLayers[tex] = vegList.length; vegList.push(tex);
         }
+        if (_pb && vegLayers[tex + '#n'] == null) { vegLayers[tex + '#n'] = vegList.length; vegList.push(tex + '#n', tex + '#r'); pbrT[tex + '#n'] = _pb.n; pbrT[tex + '#r'] = _pb.r; }
         var vs = vegStat(tex);
         /* opaque : STAFFAGE PHOTOGRAPHIQUE et humains maillés.
            Meme tuile, meme decoupe a l'alpha du texel, mais OPAQUE — le mode 4
@@ -450,7 +452,7 @@
            feuille et un fantome sur une personne. Rugosite plus haute et albedo
            moins reflechissant : une etoffe n'est pas un limbe cire. */
         var mV = { albedo: [srgb2lin(vs.col[0] / 255), srgb2lin(vs.col[1] / 255), srgb2lin(vs.col[2] / 255)],
-                   metal: _mt, rough: _rg, alpha: 1, ior: _re ? 10 + _re : 1.5,
+                   metal: _mt, rough: _rg, alpha: 1, ior: _pb ? 20 + vegLayers[tex + '#n'] : _re ? 10 + _re : 1.5,
                    leaf: opaque ? 2 : 1, leafLayer: vegLayers[tex] + 1, emissive: [0, 0, 0] };
         var iV = mats.length; mats.push(mV); matMap[kV] = iV; return iV;
       }
@@ -512,7 +514,7 @@
       var lots = lotsDecor(DECOR, mats, 0), nb = 0; lots.forEach(function (b) { nb += b.n; });
       if (bb[0] > bb[3]) bb = [-1, 0, -1, 1, 1, 1];
       try { window.__RTSCENE = { nTris: tris.length, nMats: mats.length, bulk: nb, vegTiles: vegList.slice() }; } catch (_e) {}
-      return { triangles: tris, materials: mats, bb: bb, vegTiles: vegList, masques: rangeMasques(mats, vegList, masques), bulk: lots, total: tris.length + nb };
+      return { triangles: tris, materials: mats, bb: bb, vegTiles: vegList, masques: rangeMasques(mats, vegList, masques), pbrT: pbrT, bulk: lots, total: tris.length + nb };
     }
     // Sol : plan d'herbe à y = 0, EXACTEMENT comme le plancher du viewer WebGL
     // (WGL.floorBuf est un quad à Y=0). L'ancien `min(0, bb[1])` suivait le point
@@ -926,7 +928,8 @@
       renderer.setScene({ triangles: sc.triangles, materials: sc.materials, bulk: sc.bulk });
       _tick('setScene/BVH');
       var _Q = sc.masques, _M = _Q.M;
-      if (DECOR && renderer.activeRelief && (DECOR.nuages || sc.materials.some(function (m) { return m.ior > 5; }))) renderer.activeRelief(_M.length > 0);
+      var _eau = DECOR && DECOR.mouille > 0.01 ? [DECOR.mouille, DECOR.pluie] : null;
+      if (DECOR && renderer.activeRelief && (DECOR.nuages || _eau || sc.materials.some(function (m) { return m.ior > 5; }))) renderer.activeRelief(_M.length > 0, _eau);
       if (_M.length) renderer.activeMasques(_Q.nx, _Q.ny, _Q.S);
       /* tuiles de feuillage -> tableau de textures du moteur (ordre = couches) */
       if (sc.vegTiles && (sc.vegTiles.length || _M.length) && renderer.setVegTiles) {
@@ -935,7 +938,7 @@
            cohabitent -> recalibrage canvas des discordantes, memoise. */
         var _tl = sc.vegTiles.map(function (n) {
           if (n.indexOf('__decor') === 0) return tuilesVeg()[+n.slice(7)];
-          var T = (window.TEX_IMAGES && TEX_IMAGES[n]); return (T && T.data) ? T : null;
+          var T = (window.TEX_IMAGES && TEX_IMAGES[n]) || (sc.pbrT && sc.pbrT[n]); return (T && T.data) ? T : null;
         });
         /* 512 FIXE : prendre la taille de la premiere tuile faisait gonfler
            TOUT le tableau a 2048 des qu'un humain (peau 2048) passait devant —
