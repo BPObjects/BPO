@@ -928,7 +928,7 @@
       renderer.setScene({ triangles: sc.triangles, materials: sc.materials, bulk: sc.bulk });
       _tick('setScene/BVH');
       var _Q = sc.masques, _M = _Q.M;
-      var _eau = DECOR && DECOR.mouille > 0.01 ? [DECOR.mouille, DECOR.pluie] : null;
+      var _eau = DECOR && DECOR.mouille > 0.01 ? [DECOR.mouille, DECOR.pluie, DECOR.vent] : null;
       if (DECOR && renderer.activeRelief && (DECOR.nuages || _eau || sc.materials.some(function (m) { return m.ior > 5; }))) renderer.activeRelief(_M.length > 0, _eau);
       if (_M.length) renderer.activeMasques(_Q.nx, _Q.ny, _Q.S);
       /* tuiles de feuillage -> tableau de textures du moteur (ordre = couches) */
