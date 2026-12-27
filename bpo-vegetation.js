@@ -17,7 +17,7 @@ const TAU = Math.PI*2; let s = 1; const rnd = () => { s = (s*1664525 + 101390422
 const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; }, cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]], mix = (a, b, k) => a.map((x, i) => x+(b[i]-x)*k);
 /* cases de l'atlas : 0 aiguilles · 1 grandes feuilles · 2 petites feuilles · 3 rameau de conifère · 4 touffe d'herbe · 5 fleurs · 6 écailles (cyprès) · 7 rameau d'épicéa, couché le long de sa branche
    (décor MONTAGNE : pour la case 7, la « normale » d'une carte est la direction de la branche) */
-const VERTS = { chene: [.31,.38,.19], platane: [.38,.45,.23], peuplier: [.35,.43,.22], bouleau: [.42,.49,.25], fruitier: [.35,.43,.23], pin: [.34,.42,.21], sapin: [.27,.32,.17], epicea: [.215,.262,.158], cypres: [.26,.31,.17], buisson: [.33,.41,.21], fleuri: [.34,.41,.23], haie: [.29,.38,.18], touffe: [.50,.51,.30], vigne: [.36,.45,.20] };
+const VERTS = { chene: [.31,.38,.19], platane: [.38,.45,.23], peuplier: [.35,.43,.22], bouleau: [.42,.49,.25], fruitier: [.35,.43,.23], pin: [.34,.42,.21], sapin: [.27,.32,.17], epicea: [.215,.262,.158], hetre: [.265,.315,.165], chenef: [.255,.295,.155], bouleauf: [.31,.355,.20], gaulis: [.285,.345,.175], fougere: [.285,.345,.165], ronce: [.205,.255,.135], cypres: [.26,.31,.17], buisson: [.33,.41,.21], fleuri: [.34,.41,.23], haie: [.29,.38,.18], touffe: [.50,.51,.30], vigne: [.36,.45,.20] };
 const AUTOMNE = { chene: [[.55,.33,.12],[.44,.26,.10],[.62,.42,.14]], platane: [[.64,.46,.16],[.52,.34,.13],[.48,.45,.18]], peuplier: [[.76,.60,.15],[.68,.52,.13]], bouleau: [[.80,.64,.18],[.72,.55,.15]], fruitier: [[.62,.28,.12],[.70,.42,.14],[.45,.40,.15]], buisson: [[.55,.25,.12],[.62,.38,.14]], fleuri: [[.52,.33,.14],[.42,.36,.15]], haie: [[.46,.34,.14],[.34,.34,.13]], touffe: [[.66,.54,.30],[.58,.46,.24]] };
 const FLEURS = [[.82,.78,.75],[.80,.58,.64],[.82,.71,.46],[.76,.46,.58]];
 
@@ -42,7 +42,23 @@ function fabrique(ess, graine, saison, h, lon) {
       const f = rr(.85, 1.15); masse(e, [o.Rh*o.b*f, o.Rv*o.b*.86*f, o.Rh*o.b*f], o.n, o.t, o.ty, ce, or); }
     return { ce, or }; };
   const fleurit = (z, n, t, cols, ao) => { for (let i = 0; i < n; i++) { const u = rnd()*TAU, y = rr(-.45, 1), q = Math.sqrt(1-Math.min(1, y*y)), d = [Math.cos(u)*q, y, Math.sin(u)*q], k = rr(.86, 1), c = cols[rnd()*cols.length|0], g = rr(.88, 1.05); carte([0,1,2].map(j => z.ce[j]+d[j]*z.or[j]*k), t*rr(.7, 1.25), norm([d[0], d[1]+.3, d[2]]), c.map(x => x*g), 5, ao); } };
-  if (ess === 'platane') feuillu({ tr: .46, co: .06, r0: .026, ec: [.70,.66,.55], yc: .66, Rh: .38, Rv: .33, nb: 40, b: .33, n: 56, t: .050, ty: 1, plein: 1 });
+  /* décor FORÊT : arbre de futaie, fût élancé et houppier haut, feuillage en étages le long des branches */
+  const futaie = o => { const K = [-.022, .008, .05, .2, .35, .5, .65, .8, .94], a0 = rnd()*TAU, li = rr(.01, .035), pts = K.map(k => [Math.cos(a0)*li*k*k+Math.sin(k*7+a0)*o.si*k, k, Math.sin(a0)*li*k*k+Math.cos(k*6+a0)*o.si*k]);
+    tube(pts, K.map((k, i) => o.r0*(i === 0 ? 2.0 : i === 1 ? 1.45 : i === 2 ? 1.1 : Math.pow(1-k*.93, .8))), o.ec, o.sg || 9);
+    const axe = y => { let i = 0; while (i < K.length-2 && K[i+1] < y) i++; const q = (y-K[i])/(K[i+1]-K[i]); return mix(pts[i], pts[i+1], q); };
+    const br = (y, a, L, le, n, k) => { const P = axe(y), c = Math.cos(a), s2 = Math.sin(a), M = [P[0]+c*L*.5, y+le*L*.62, P[2]+s2*L*.5], e = [P[0]+c*L, y+le*L*.86, P[2]+s2*L], tb = teinte(); if (o.bo) tube([P, M, e], [o.r0*o.bo*(1-.6*k), o.r0*o.bo*.5*(1-.6*k), .0012], o.ec, 4);
+      for (let j = 0; j < n; j++) { const q = Math.sqrt(rr(.06, 1.12)), w = (rnd()+rnd()-1)*L*.62*(1.2-.5*q), A = q < .5 ? mix(P, M, q*2) : mix(M, e, q*2-1), h2 = rr(-1, 1)*L*.085-Math.abs(w)*.16, n2 = norm([c*.40-s2*w/L*.7+rr(-.22, .22), .80, s2*.40+c*w/L*.7+rr(-.22, .22)]);
+        carte([A[0]-s2*w, A[1]+h2, A[2]+c*w], o.t*rr(.7, 1.25), n2, mix(tb, teinte(), .5), o.ty, (.22+.78*Math.min(1, q))*(.52+.48*k)*(.84+.16*h2/(L*.085))); } };
+    for (let i = 0; i < o.nb; i++) { const k = (i+.5)/o.nb, y = o.hb+(.93-o.hb)*Math.pow(k, .92), pr = Math.pow(Math.sin(Math.PI*Math.min(1, .20+.77*k)), .72); br(y, i*2.39996+a0+rr(-.3, .3), o.R*pr*rr(.72, 1.22), rr(.25, .75)+.55*k, o.n, k); }
+    for (let i = 0; i < (o.bas || 0); i++) br(rr(o.hb*.45, o.hb), rnd()*TAU, o.R*rr(.25, .5), rr(-.05, .3), o.n*.28|0, .1);
+    masse([pts[8][0], .945, pts[8][2]], [o.R*.30, .045, o.R*.30], o.n, o.t, o.ty, [pts[8][0], .90, pts[8][2]], [o.R*.4, .09, o.R*.4]); };
+  if (ess === 'hetre') futaie({ hb: rr(.36, .50), R: rr(.17, .215), r0: .0105, si: .006, ec: [.50,.485,.45], nb: 30, n: 58, t: .0215, ty: 2, bo: .42, bas: 5 });
+  else if (ess === 'chenef') futaie({ hb: rr(.40, .50), R: rr(.20, .25), r0: .0140, si: .020, ec: [.34,.285,.235], nb: 24, n: 66, t: .0235, ty: 1, bo: .55, bas: 4 });
+  else if (ess === 'bouleauf') futaie({ hb: rr(.44, .54), R: rr(.115, .145), r0: .0072, si: .012, ec: [.74,.725,.68], nb: 24, n: 44, t: .0185, ty: 2, bo: .40, bas: 2 });
+  else if (ess === 'gaulis') futaie({ hb: rr(.10, .20), R: rr(.30, .40), r0: .0075, si: .030, ec: [.42,.38,.33], nb: 15, n: 26, t: .055, ty: 2, bo: .5, sg: 5 });
+  else if (ess === 'fougere') { const nf = 9+(rnd()*5|0), a0 = rnd()*TAU; for (let i = 0; i < nf; i++) { const a = a0+i/nf*TAU+rr(-.25, .25), L = rr(.75, 1.1), up = rr(.62, .95), tb = teinte(), c = Math.cos(a), s2 = Math.sin(a); let x = 0, y = .02; for (let j = 0; j < 3; j++) { const pe = [1.25, .45, -.42][j]*up, l = L*[.36, .40, .34][j], d = norm([c, pe, s2]), h2 = Math.hypot(1, pe), nx = x+l/h2*.5, ny = y+l*pe/h2*.5; carte([c*nx, ny, s2*nx], l*.66, d, tb.map(q => q*(.82+.12*j)), 7, .30+.30*j); x += l/h2; y += l*pe/h2; } } }
+  else if (ess === 'ronce') { for (let i = 0; i < 9; i++) { const a = i*2.4+rnd(), d = Math.sqrt(i/9)*1.1; masse([Math.cos(a)*d, rr(.22, .42), Math.sin(a)*d], [.55, .30, .55], 44, .095, 1, [0, .1, 0], [1.6, .75, 1.6]); } }
+  else if (ess === 'platane') feuillu({ tr: .46, co: .06, r0: .026, ec: [.70,.66,.55], yc: .66, Rh: .38, Rv: .33, nb: 40, b: .33, n: 56, t: .050, ty: 1, plein: 1 });
   else if (ess === 'peuplier') { tube([[0,-.01,0],[.004,.3,.003],[.002,.62,0],[0,.9,0]], [.017,.012,.007,.002], [.46,.41,.34], 8); for (let i = 0; i < 26; i++) { const k = i/25, a = i*2.4, R = .125*Math.pow(Math.sin(Math.PI*Math.min(1, .16+k*.86)), .7), c = [Math.cos(a)*R*.38, .13+k*.80, Math.sin(a)*R*.38]; masse(c, [R*.72, .068, R*.72], 78, .030, 2, [0, c[1]-.03, 0], [R*1.1, .12, R*1.1]); } }
   else if (ess === 'bouleau') { feuillu({ tr: .74, co: .05, r0: .013, ec: [.86,.85,.80], yc: .62, Rh: .23, Rv: .36, nb: 38, b: .30, n: 38, t: .036, ty: 2, pas: 2 }); }
   else if (ess === 'fruitier') { const z = feuillu({ tr: .34, co: .12, r0: .030, ec: [.36,.28,.22], yc: .62, Rh: .40, Rv: .33, nb: 28, b: .38, n: 60, t: .064, ty: 2, plein: 1 }); aut ? fleurit(z, 46, .034, [[.72,.10,.07],[.78,.22,.09]], .9) : fleurit(z, 300, .050, [FLEURS[0], FLEURS[1]], .92); }
@@ -72,7 +88,7 @@ function fabrique(ess, graine, saison, h, lon) {
 const memo = new Map();
 /* modèle partagé : hauteur 1 (à multiplier par la hauteur), sauf la haie, en mètres */
 function modele(ess, graine, saison, h, lon) { if (!VERTS[ess]) ess = 'chene'; const haie = ess === 'haie', v = (graine|0)%(haie ? 2 : 6), sa = saison === 'automne' ? 'automne' : 'ete', H = haie ? Math.round(h*20)/20 : 1, L = haie ? Math.round((lon || 3)*10)/10 : 0, cle = [ess, v, sa, H, L].join('|');
-  let m = memo.get(cle); if (!m) { m = fabrique(ess, v, sa, H, L); m.cle = cle; m.entier = ess === 'touffe'; m.haie = haie; memo.set(cle, m); } return m; }
+  let m = memo.get(cle); if (!m) { m = fabrique(ess, v, sa, H, L); m.cle = cle; m.entier = ess === 'touffe' || ess === 'fougere'; m.haie = haie; memo.set(cle, m); } return m; }
 
 /* atlas 4 × 2 cases de 256 px : rouge = découpe, vert = nuance propre à chaque feuille */
 function atlas() { const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 512); g.lineCap = 'round'; s = 77;

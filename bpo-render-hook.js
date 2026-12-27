@@ -120,7 +120,7 @@
     var RG = RENDER_GRASS_R / 3.4;
     if (RG > 0 && D.dec !== 3 && o[1] < 40 && !(window.PREFS && PREFS.grass === 0)) {
       var px = function (m) { if (!m) return null; var W = m.c.width, d = m.g.getImageData(0, 0, W, W).data, b = m.bb; return function (x, z) { var u = (x - b[0]) / b[2], v = (z - b[1]) / b[3]; return u > 0 && v > 0 && u < 1 && v < 1 && d[((v * W | 0) * W + (u * W | 0)) * 4] > 76; }; };
-      var surPied = px(D.pied), surTrou = px(D.trou), k0 = Math.max(0, 1 - 12 / Math.max(12, Math.hypot(o[0] - D.cible[0], o[1] - D.cible[1], o[2] - D.cible[2]))) * 0.9, X0 = D.cible[0] + (o[0] - D.cible[0]) * k0, Z0 = D.cible[2] + (o[2] - D.cible[2]) * k0;
+      var surPied = px(D.pied), surTrou = px(D.trou), k0 = Math.max(0, 1 - 12 / Math.max(12, Math.hypot(o[0] - D.cible[0], o[1] - D.cible[1], o[2] - D.cible[2]))) * 0.9, k0 = D.dec === 5 || D.dec === 6 ? Math.max(k0, 1 - 10 / Math.max(10, Math.hypot(o[0] - D.cible[0], o[1] - D.cible[1], o[2] - D.cible[2]))) : k0, /* décor MONTAGNE et FORÊT : comme la vue */ X0 = D.cible[0] + (o[0] - D.cible[0]) * k0, Z0 = D.cible[2] + (o[2] - D.cible[2]) * k0;
       var nb = Math.min(170000, Math.round(Math.PI * RG * RG * 78)), bh = lot(nb * 3, mat(7, { alpha: 0.9 }), { vn: 1, col: 1 }), w3 = 0;
       for (var ib = 0; ib < nb; ib++) {
         var ra = Math.sqrt(rnd()) * RG, an = rnd() * 6.2832, x = X0 + Math.cos(an) * ra, z = Z0 + Math.sin(an) * ra, H = (0.05 + 0.075 * rnd()) * (1 - smooth(0.6 * RG, RG, ra)), av = rnd() * 6.2832, pe = 0.2 + 0.7 * rnd(), to = rnd(), qx = x - D.cen[0], qz = z - D.cen[1];

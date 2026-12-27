@@ -374,6 +374,15 @@ fn montagne(w : vec3f, M : vec3f, Np : ptr<function, vec3f>) -> vec3f {
   let pn = 1.0 - smoothstep(0.42, 0.70, N.y); let sn = smoothstep(-16.0, 20.0, h - 262.0 + (g1 - 0.5) * 130.0 + (g2 - 0.5) * 60.0 - d * 70.0 - pn * 165.0 - M.z * 36.0 + 12.0);
   a = mix(a, vec3f(0.80, 0.84, 0.90) * (0.93 + 0.10 * g2), sn); *Np = normalize(mix(N, M, sn * 0.62));
   return a; }
+/* decor FORÊT : litiere de feuilles mortes, jumelle de litiere() dans bpo-ambiance.js ; rend couleur et couverture */
+fn litiere(w : vec2f, cv : f32, px : f32) -> vec4f {
+  let lo = 1.0 - smoothstep(0.010, 0.045, px); let moy = vec3f(0.092, 0.062, 0.033); if (lo <= 0.0) { return vec4f(moy, smoothstep(0.0, 1.0, cv)); }
+  var c = moy; var top = 0.0;
+  for (var l = 0; l < 2; l = l + 1) { let p = w / select(0.068, 0.095, l == 0) + f32(l) * 13.7; let g = floor(p);
+    for (var y = -1; y <= 1; y = y + 1) { for (var x = -1; x <= 1; x = x + 1) { let id = g + vec2f(f32(x), f32(y)); let h1 = hash12(id + 0.5); let h2 = hash12(id + 17.0); let z = hash12(id + 41.0) + f32(l) * 0.0007; if (z < 1.0 - cv || z <= top) { continue; }
+      let d0 = p - id - 0.5 - (vec2f(h1, h2) - 0.5) * 0.9; let k = cos(h1 * 6.2832); let q = sin(h1 * 6.2832); let d = vec2f(k * d0.x + q * d0.y, -q * d0.x + k * d0.y); let e = length(d * vec2f(1.0, 1.75 + 0.8 * d.x));
+      if (e < 0.66) { top = z; c = mix(mix(vec3f(0.085, 0.048, 0.025), vec3f(0.205, 0.120, 0.056), h2), vec3f(0.150, 0.130, 0.055), step(0.9, h1)) * (0.62 + 0.55 * z) * (1.0 - 0.32 * (1.0 - smoothstep(0.0, 0.05, abs(d.y)))) * (1.0 - 0.35 * smoothstep(0.45, 0.66, e)); } } } }
+  let vu = step(0.0001, top); return vec4f(mix(moy, c, lo * vu), mix(smoothstep(0.0, 1.0, cv), vu, lo)); }
 fn solDecor(w : vec3f, N : vec3f) -> vec3f {
   let q = w.xz - U.cen.xy; let R0 = U.eau.z; let D = i32(U.eau.w + 0.5);
   let r = max(length(q) - R0 + 16.0, 0.0); let n1 = fbm4(w.xz * 0.35); let n2 = fbm4(w.xz * 3.1); let n3 = fbm4(w.xz * 0.021);
@@ -406,7 +415,10 @@ fn solDecor(w : vec3f, N : vec3f) -> vec3f {
     a = mix(a, alp * (0.7 + 0.6 * n2), smoothstep(20.0, 50.0, r)); a = mix(a, roc, max(al, pe * smoothstep(120.0, 260.0, r)));
     a = mix(a, vec3f(0.86, 0.89, 0.95), smoothstep(185.0, 275.0, w.y + n3 * 120.0 - pe * 110.0));
   } else if (D == 6) {
-    a = mix(a, mix(vec3f(0.10, 0.075, 0.042), vec3f(0.045, 0.065, 0.022), n1) * (0.6 + 0.8 * n2), smoothstep(16.0, 24.0, r + n1 * 6.0));
+    let px = pixel(w); let bo = smoothstep(5.0, 24.0, r + n1 * 16.0); let hu = mix(vec3f(0.052, 0.036, 0.021), vec3f(0.030, 0.024, 0.014), n1) * (0.7 + 0.6 * n2);
+    a = mix(mix(g, vec3f(0.115, 0.105, 0.040) * (0.6 + 0.75 * n2), 0.15 + 0.35 * smoothstep(0.45, 0.62, n1)), hu, bo); let li = litiere(w.xz, mix(0.05, 0.93, bo) * (0.62 + 0.55 * smoothstep(0.30, 0.62, n1)), px); a = mix(a, li.rgb * (0.72 + 0.5 * n1), li.a);
+    a = mix(a, mix(vec3f(0.030, 0.052, 0.012), vec3f(0.072, 0.100, 0.024), n2) * (0.75 + 0.5 * vnoise(w.xz * 23.0) * (1.0 - smoothstep(0.01, 0.05, px))), bo * smoothstep(0.53, 0.61, fbm4(w.xz * 0.19 + 9.0) + 0.10 * (n2 - 0.5)) * 0.92);
+    a = mix(a, vec3f(0.030, 0.044, 0.017) * (0.6 + 0.8 * n1), smoothstep(90.0, 220.0, r));
   } else if (D == 7) {
     let v = smoothstep(R0 - 10.0, R0 - 7.0, length(q)); let te = vec3f(0.235, 0.150, 0.090) * (0.7 + 0.6 * n2);
     a = mix(a, mix(te, g, 0.35 * smoothstep(0.45, 0.6, n1)), v * (1.0 - smoothstep(120.0, 190.0, r)));
@@ -647,7 +659,7 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
         }
         else if (md < 8.5) { al = solDecor(h.p, n);
           if (mont5()) { ombreV = vc.r; if (n.y < 0.0) { n = -n; } let rm5 = max(length(h.p.xz - U.cen.xy) - U.eau.z + 16.0, 0.0); let kv = smoothstep(12.0, 60.0, rm5 + fbm4(h.p.xz * 0.35) * 20.0); if (kv > 0.001) { var nv = n; al = mix(al, montagne(h.p, n, &nv), kv); n = nv; } } }
-        else if (md < 9.5) { al = vc * (0.45 + 0.95 * (fbm4(vec2f(atan2(n.z, n.x) * 5.0, h.p.y * 2.6)) + 0.3 * vnoise(h.p.xy * 17.0))); }
+        else if (md < 9.5) { let re = fbm4(vec2f(atan2(n.z, n.x) * 5.0, h.p.y * 2.6)) + 0.3 * vnoise(h.p.xy * 17.0); al = vc * (0.45 + 0.95 * re); if (i32(U.eau.w + 0.5) == 6) { al = mix(al, vec3f(0.040, 0.060, 0.016) * (0.6 + 0.9 * re), 0.75 * smoothstep(0.40, 0.62, fbm4(h.p.xz * 1.7 + h.p.y * 0.55) + 0.22 * n.y - 0.16 * n.z - 0.012 * max(h.p.y, 0.0))); } }
         else if (md < 10.5) {
           let hh = select(h.p.x, h.p.z, abs(n.x) > abs(n.z)); let gf = vec2f(hh / 2.7, (h.p.y - 0.25) / 3.05); let id = floor(gf); let f = fract(gf); let w = clamp(pixel(h.p), 0.0, 0.4);
           al = vc * (0.90 + 0.14 * fbm4(vec2f(hh, h.p.y) * 0.7));
