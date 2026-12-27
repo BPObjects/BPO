@@ -469,13 +469,14 @@ fn traverse(ro : vec3f, rd : vec3f, tmax : f32, occ : bool) -> Hit {
           else if (mdT > 13.5) { trou = cote((ro + rd * r.x).xz - U.cen.xy) < 1.0; }             // mer : rien sur la terre ferme
           else if (mdT > 3.5) {
             let layer = i32(mats[u32(mi) * 3u + 2u].w + 0.5) - 1;
-            if (layer >= 0) {
+            if (layer >= 0/*MASQUES:OU*/) {
               let uvh = uvAt(u32(first + k), r.zw);
+              /*MASQUES:TUILE*/
               /* la DECOUPE reste au niveau 0 : moyenner l'alpha d'une meche
                  de cheveux ou d'une grille de calandre dissoudrait la
                  silhouette au lieu de l'adoucir. */
-              let aH = textureSampleLevel(vtex, gsamp, uvh, layer, 0.0).a;
-              trou = (rnd() > aH);
+              let aH = textureSampleLevel(vtex, gsamp, uvh/*MASQUES:UV*/, layer/*MASQUES:COUCHE*/, 0.0).a;
+              trou = (rnd()/*MASQUES:SEUIL*/ > aH);
             }
           }
           if (occ && decor() && mats[u32(mi) * 3u + 1u].y < 0.999) { trou = true; }              // vitrages et eau laissent passer le soleil, comme dans la vue
@@ -938,6 +939,20 @@ fn main(@builtin(global_invocation_id) g : vec3u) {
     R.vtex = device.createTexture({ size: [1, 1, 1], format: 'rgba8unorm',
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
     device.queue.writeTexture({ texture: R.vtex }, new Uint8Array([80, 120, 60, 255]), { bytesPerRow: 4 }, [1, 1, 1]);
+    /* TOLES PERCEES : leur masque garde sa resolution, decoupe en nx x ny tuiles rangees a la suite dans le
+       tableau des feuillages (voir bpo-render-hook) ; une matiere du mode 5 y renvoie par leafLayer = -(couche + 2).
+       Bord franc au demi-niveau du masque interpole : l'accumulation lisse. Ce programme n'est compile que si la
+       scene contient une tole percee, les autres gardent le leur a l'identique. (Mesure : une seconde texture
+       dans la boucle de parcours, ou des select() a la place du if, doublent le temps de rendu.) */
+    R.activeMasques = function (nx, ny, S) {
+      var c = WGSL_TRACE, dem = 0.5 / S, m = function (a, b) { c = c.replace(a, b); };
+      m('/*MASQUES:OU*/', ' || layer <= -2');
+      m('/*MASQUES:TUILE*/', 'var uvt = uvh; var cou = layer; var seuil = 0.5; if (layer <= -2) { let u = fract(uvh) * vec2f(' + nx + '.0, ' + ny + '.0); let t = floor(u);' +
+        ' uvt = clamp(u - t, vec2f(' + dem + '), vec2f(' + (1 - dem) + ')); cou = -2 - layer + i32(t.y) * ' + nx + ' + i32(t.x); } else { seuil = rnd(); }');
+      m('uvh/*MASQUES:UV*/', 'uvt'); m('layer/*MASQUES:COUCHE*/', 'cou'); m('rnd()/*MASQUES:SEUIL*/', 'seuil');
+      R.pipe = device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code: c }), entryPoint: 'main' } });
+      if (R.buffers.tris) { R._makeBinds(); R.reset(); }
+    };
     R.setVegTiles = function (tiles) {
       try {
         tiles = tiles || [];

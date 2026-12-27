@@ -223,6 +223,17 @@
      couverture de la tuile (TEX_IMAGES[nom].data, RGBA brut) — le moteur en fait
      des cartes à trous stochastiques translucides au lieu de panneaux pleins. */
   var VEG_STATS = {};
+  /* TOLES PERCEES : le masque part au moteur a sa resolution, en nx x ny tuiles de S rangees apres les feuillages.
+     Fait des l'extraction : le bouton Herbe reextrait la scene en cours de rendu. */
+  function rangeMasques(mats, veg, M) {
+    var S = 512, mx = 0, r = { M: M };
+    try { veg.forEach(function (n) { var T = n.indexOf('__decor') === 0 ? tuilesVeg()[+n.slice(7)] : (window.TEX_IMAGES && TEX_IMAGES[n]); if (T && T.data && T.w > mx) mx = T.w; }); } catch (e) {}
+    if (veg.length <= 6 && (mx >= 1024 || !veg.length)) S = 1024;
+    r.S = S; if (!M.length) return r;
+    r.nx = Math.max(1, Math.round(M[0].w / S)); r.ny = Math.max(1, Math.round(M[0].h / S));
+    mats.forEach(function (m) { if (m.leafLayer <= -2) m.leafLayer = -(veg.length + (-2 - m.leafLayer) * r.nx * r.ny + 2); });
+    return r;
+  }
   function vegStat(tex) {
     if (VEG_STATS[tex]) return VEG_STATS[tex];
     var out = { col: [88, 132, 62], cover: 0.55 };
@@ -384,6 +395,7 @@
     });
     /* eau d'un bassin : même critère que bpo-ambiance.js */
     function estEau(f) { if (!DECOR || f.al == null || f.al >= 0.98 || !f.n || f.n[1] <= 0.9 || !f.col || f.col[2] <= f.col[0] + 8) return false; for (var q = 0; q < f.verts.length; q++) if (f.verts[q][1] < 0.3) return true; return false; }
+    var masqL = {}, masques = [];   /* toles percees (TEX_IMAGES[..].perce) : masque a sa taille, matiere mate a sa teinte */
     function matIndex(f) {
       var col = f.col, al = f.al, tex = f.tex || '';
       if (estEau(f)) { if (matMap.__eau == null) { matMap.__eau = mats.length; mats.push({ albedo: [0.5, 0.7, 0.8], metal: 0, rough: 0.05, alpha: 0.25, ior: 1.33, emissive: [0, 0, 0], mode: 13 }); } return matMap.__eau; }
@@ -402,6 +414,13 @@
          etre lisse et speculaire sans toucher au shader. C'est l'appelant qui
          connait ses roles (carrosserie, pneu, chrome) : les derive ici serait
          une seconde source de verite, donc une divergence a venir. */
+      var TP = (tex && f.opq && window.TEX_IMAGES) ? TEX_IMAGES[tex] : null;
+      if (TP && TP.perce && TP.data && (masqL[tex] != null || !masques.length || (masques.length < 12 && masques[0].w === TP.w && masques[0].h === TP.h))) {
+        if (masqL[tex] == null) { masqL[tex] = masques.length; masques.push(TP); }
+        var kP = 'perce_' + tex, cP = TP.data;   /* meme matiere mate que le mode 5 d'avant : seule la decoupe change */
+        if (matMap[kP] == null) { matMap[kP] = mats.length; mats.push({ albedo: [srgb2lin(cP[0] / 255), srgb2lin(cP[1] / 255), srgb2lin(cP[2] / 255)], metal: 0, rough: 0.95, alpha: 1, ior: 1.5, leaf: 2, leafLayer: -(masqL[tex] + 2), emissive: [0, 0, 0] }); }
+        return matMap[kP];
+      }
       var _mur = tuileMur(f);
       if (tex && (f.veg || f.opq || f.txm || _mur)) {
         var opaque = f.opq || f.txm || _mur || !f.veg;      /* humain texturé = staffage opaque */
@@ -487,7 +506,7 @@
       var lots = lotsDecor(DECOR, mats, 0), nb = 0; lots.forEach(function (b) { nb += b.n; });
       if (bb[0] > bb[3]) bb = [-1, 0, -1, 1, 1, 1];
       try { window.__RTSCENE = { nTris: tris.length, nMats: mats.length, bulk: nb, vegTiles: vegList.slice() }; } catch (_e) {}
-      return { triangles: tris, materials: mats, bb: bb, vegTiles: vegList, bulk: lots, total: tris.length + nb };
+      return { triangles: tris, materials: mats, bb: bb, vegTiles: vegList, masques: rangeMasques(mats, vegList, masques), bulk: lots, total: tris.length + nb };
     }
     // Sol : plan d'herbe à y = 0, EXACTEMENT comme le plancher du viewer WebGL
     // (WGL.floorBuf est un quad à Y=0). L'ancien `min(0, bb[1])` suivait le point
@@ -550,7 +569,7 @@
     try{ window.__RTSCENE = { nTris: tris.length, nMats: mats.length, vegTiles: vegList.slice(),
       avecUV: tris.filter(function(t){ return !!t.uv; }).length,
       tuiles: mats.map(function(m,i){ return m.leaf ? {i:i, leaf:m.leaf, layer:m.leafLayer, rough:m.rough, metal:m.metal} : null; }).filter(Boolean) }; }catch(_e){}
-    return { triangles: tris, materials: mats, bb: bb, vegTiles: vegList };
+    return { triangles: tris, materials: mats, bb: bb, vegTiles: vegList, masques: rangeMasques(mats, vegList, masques) };
   }
 
   /* ---- caméra : WGL.cam (vue WebGL à l'écran), repli sur cam global ---- */
@@ -900,8 +919,10 @@
       if (!sc.triangles.length && !sc.bulk) { alert('Aucune géométrie à rendre.'); close(); return; }
       renderer.setScene({ triangles: sc.triangles, materials: sc.materials, bulk: sc.bulk });
       _tick('setScene/BVH');
+      var _Q = sc.masques, _M = _Q.M;
+      if (_M.length) renderer.activeMasques(_Q.nx, _Q.ny, _Q.S);
       /* tuiles de feuillage -> tableau de textures du moteur (ordre = couches) */
-      if (sc.vegTiles && sc.vegTiles.length && renderer.setVegTiles) {
+      if (sc.vegTiles && (sc.vegTiles.length || _M.length) && renderer.setVegTiles) {
         /* Le tableau de textures du moteur impose UNE taille de couche (celle de
            la premiere tuile) : les tuiles humains (1024/256) et staffage (512)
            cohabitent -> recalibrage canvas des discordantes, memoise. */
@@ -913,12 +934,11 @@
            TOUT le tableau a 2048 des qu'un humain (peau 2048) passait devant —
            centaines de Mo envoyes au GPU, latence de plusieurs secondes au
            demarrage du rendu (vecu 24/08). */
-        var _S = 512;
-        /* 1024 quand la scene est LEGERE en tuiles (<= 6 couches) et qu'une tuile le vaut
+        var _S = _Q.S;
+        /* (_S est arrete a l'extraction, voir rangeMasques) 1024 quand la scene est LEGERE en tuiles (<= 6 couches) et qu'une tuile le vaut
            (carte du site drapee sur le relief, 12/09) : a 512, une carte de 530 m tombe a
            1 m par texel et rend flou ce que WebGL montre net. Les scenes a humains (2048,
            souvent > 6 couches) gardent 512 — c'est leur memoire qui avait fait plafonner. */
-        try { var _mx = 0; _tl.forEach(function (T) { if (T && T.w > _mx) _mx = T.w; }); if (_tl.length <= 6 && _mx >= 1024) _S = 1024; } catch (e) {}
         if (_S) {
           window.__RT_TRS = window.__RT_TRS || {};
           _tl = _tl.map(function (T, _j) {
@@ -933,6 +953,13 @@
             __RT_TRS[ck] = R2; return R2;
           });
         }
+        _M.forEach(function (T) {
+          for (var ty = 0; ty < _Q.ny; ty++) for (var tx = 0; tx < _Q.nx; tx++) {
+            var D = new Uint8Array(_S * _S * 4);
+            for (var y = 0; y < _S; y++) { var o = ((ty * _S + y) * T.w + tx * _S) * 4; D.set(T.data.subarray(o, o + _S * 4), y * _S * 4); }
+            _tl.push({ data: D, w: _S, h: _S });
+          }
+        });
         if (_tl.length > 180) console.warn('[rendu] ' + _tl.length + ' couches de tuiles : proche de la limite du tableau de textures (256 typique) — au-dela, des tuiles seraient perdues.');
         renderer.setVegTiles(_tl);
         _tick('tuiles');
