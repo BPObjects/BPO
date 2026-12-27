@@ -47,7 +47,7 @@
     var at = window.BPO_vegetation.atlas(), out = [];
     for (var k = 0; k < 8; k++) {
       var c = document.createElement('canvas'); c.width = c.height = 512; var g = c.getContext('2d', { willReadFrequently: true });
-      if (k < 7) g.drawImage(at, (k % 4) * 256, (k >> 2) * 256, 256, 256, 0, 0, 512, 512); else { g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512); }
+      g.drawImage(at, (k % 4) * 256, (k >> 2) * 256, 256, 256, 0, 0, 512, 512);
       var im = g.getImageData(0, 0, 512, 512), d = im.data;
       for (var i = 0; i < d.length; i += 4) { var a = d[i], v = a > 8 ? Math.min(255, d[i + 1] * 255 / a) : 0; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = a > 150 ? 255 : a < 64 ? 0 : (a - 64) * 255 / 86; }
       out.push({ data: d, w: 512, h: 512 });
@@ -80,15 +80,19 @@
     /* plantes : cartes de feuillage, plus ou moins nombreuses selon la distance, comme dans la vue */
     var LOD = [1, 0.55, 0.22], MAX = 300000, tot = 0, L2 = [], nT = 0, o = D.oeil;
     D.plantes.forEach(function (P) { P.l.forEach(function (a) {
-      var d = Math.hypot(a[0] - o[0], a[1] + a[6] * 0.5 - o[1], a[2] - o[2]) / Math.max(1.5, a[6]), q = LOD[d < 4.5 ? 0 : d < 12 ? 1 : 2];
+      var d = Math.hypot(a[0] - o[0], a[1] + a[6] * 0.5 - o[1], a[2] - o[2]) / Math.max(1.5, a[6]), q = P.entier === 2 ? 1 : LOD[d < 4.5 ? 0 : d < 12 ? 1 : 2];
       tot += P.cartes.length * q; nT += P.tronc.length / 33; L2.push([P, a, q]); }); });
     var part = Math.min(1, MAX / Math.max(1, tot)), nF = D.feu.length / 12, nC = nF;
-    L2.forEach(function (e) { e[2] = Math.max(e[0].entier ? 0.3 : 0.02, e[2] * part); e[3] = Math.max(1, Math.round(e[0].cartes.length * e[2])); nC += e[3]; });
+    L2.forEach(function (e) { e[2] = e[0].entier === 2 ? 1 : Math.max(e[0].entier ? 0.3 : 0.02, e[2] * part); e[3] = Math.max(1, Math.round(e[0].cartes.length * e[2])); nC += e[3]; });
     if (idM[9] == null) idM[9] = mat(9);
     var bt = lot(nT, idM[9], { vn: 1, col: 1 }), it = 0, par = []; for (var t0 = 0; t0 < 8; t0++) par.push([]);
     /* une carte : centre, demi-taille, normale d'ensemble, rotation, couleur, type. Tournée à moitié vers l'œil, à moitié au hasard. */
     function carte(x, y, z, t, nx, ny, nz, r, cr, cg, cb, ty) {
       var fx, fy, fz;
+      if (ty === 7) { /* rameau d'épicéa (décor MONTAGNE) : la « normale » est la direction de la branche, la carte se couche le long d'elle */
+        var ln = Math.hypot(nx, ny, nz) || 1, ax = nx / ln, ay = ny / ln, az = nz / ln, gx = o[0] - x, gy = o[1] - y, gz = o[2] - z, lg = Math.hypot(gx, gy, gz) || 1; gx = gx / lg + (rnd() - 0.5) * 0.9; gy = gy / lg + (rnd() - 0.5) * 0.9; gz = gz / lg + (rnd() - 0.5) * 0.9;
+        var bx = gy * az - gz * ay, by = gz * ax - gx * az, bz = gx * ay - gy * ax, lb = Math.hypot(bx, by, bz) || 1, tb = t * 0.62 / lb, mx = nx * 0.62, my = 0.62, mz = nz * 0.62, lm = Math.hypot(mx, my, mz);
+        par[7].push(x, y, z, ax * t, ay * t, az * t, bx * tb, by * tb, bz * tb, mx / lm, my / lm, mz / lm, cr, cg, cb); return; }
       if (ty === 4) { var aa = rnd() * 6.2832; fx = Math.cos(aa); fy = 0.06; fz = Math.sin(aa); }
       else { var ex = o[0] - x, ey = o[1] - y, ez = o[2] - z, le = Math.hypot(ex, ey, ez) || 1; fx = ex / le * 0.9 + nx * 0.3 + (rnd() - 0.5) * 1.3; fy = ey / le * 0.9 + ny * 0.3 + (rnd() - 0.5) * 1.1; fz = ez / le * 0.9 + nz * 0.3 + (rnd() - 0.5) * 1.3; }
       var lf = Math.hypot(fx, fy, fz) || 1; fx /= lf; fy /= lf; fz /= lf;
@@ -108,7 +112,7 @@
     for (var f = 0; f < nF; f++) { var F = D.feu, h2 = f * 12, cc = lin3(F[h2 + 8], F[h2 + 9], F[h2 + 10]); carte(F[h2], F[h2 + 1], F[h2 + 2], F[h2 + 3], F[h2 + 4], F[h2 + 5], F[h2 + 6], F[h2 + 7], cc[0], cc[1], cc[2], F[h2 + 11] < 1 ? 0 : 2); }
     if (it) { bt.n = it; B.push(bt); }
     var UV = [0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0], CO = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]];
-    par.forEach(function (d, ty) { var n = d.length / 15; if (!n) return; var b = lot(n * 2, mat(6, { leafLayer: couche0 + ty + 1 }), { vn: 1, uv: 1, col: 1 });
+    par.forEach(function (d, ty) { var n = d.length / 15; if (!n) return; var b = lot(n * 2, mat(6, { leafLayer: couche0 + ty + 1, rough: ty === 7 ? 0.5 : 0.9 }), { vn: 1, uv: 1, col: 1 });
       for (var i = 0; i < n; i++) { var q = i * 15, w = i * 18; for (var v = 0; v < 6; v++) for (var k = 0; k < 3; k++) { b.p[w + v * 3 + k] = d[q + k] + CO[v][0] * d[q + 3 + k] + CO[v][1] * d[q + 6 + k]; b.vn[w + v * 3 + k] = d[q + 9 + k]; }
         b.uv.set(UV, i * 12); b.col[i * 6] = b.col[i * 6 + 3] = d[q + 12]; b.col[i * 6 + 1] = b.col[i * 6 + 4] = d[q + 13]; b.col[i * 6 + 2] = b.col[i * 6 + 5] = d[q + 14]; }
       B.push(b); });
@@ -136,7 +140,7 @@
   function envDecor(D) {
     var C = D.ciel, t = D.trou;
     return { sunDir: D.dir.slice(), sunColor: C.sun, sunIntensity: 1, sunAngle: 0.008, skyTop: C.zen, skyHor: C.hor, skyGround: [0, 0, 0], skyInt: 1, expo: 1, warm: 0,
-      amb: { glow: C.glow, ex: C.ex, lamp: C.lamp, tv: D.tv, te: D.te, eau: D.eau, flat: D.flat, dec: D.dec, cen: D.cen, trou: t ? t.bb : null, nua: D.nuages ? 1 : 0 } };
+      amb: { glow: C.glow, ex: C.ex, lamp: C.lamp, tv: D.tv, te: D.te, eau: D.eau, flat: D.flat, dec: D.relief5 ? 5.25 : D.dec, cen: D.cen, trou: t ? t.bb : null, nua: D.nuages ? 1 : 0 } };
   }
 
   /* ---- extraction de la scène (triangles + matériaux) ---- */

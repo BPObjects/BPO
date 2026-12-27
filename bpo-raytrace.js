@@ -337,9 +337,10 @@ fn ambSky(dd : vec3f) -> vec3f {
   /*PLUS:NUAGES*/
   return c;
 }
+fn mont5() -> bool { return U.eau.w > 5.1 && U.eau.w < 5.4; }   // decor MONTAGNE a relief sculpte
 fn brumeF(w : vec3f, d : vec3f, t : f32) -> f32 {
   let mu = max(dot(d, U.sun.xyz), 0.0);
-  return max(1.0 - exp(-t * 0.0017 * exp(-max(w.y, 0.0) * 0.004)), (1.0 - exp(-t * 0.011)) * pow(mu, 6.0) * 0.20);
+  return max(1.0 - exp(-t * select(0.0017, 0.00105, mont5()) * exp(-max(w.y, 0.0) * 0.004)), (1.0 - exp(-t * 0.011)) * pow(mu, 6.0) * 0.20);
 }
 fn ambHaut() -> vec3f { return U.skyTop.rgb * 0.95 + U.skyHor.rgb * 0.35 + (U.skyHor.rgb * 0.22 + U.glow.rgb * 0.30) * 0.47; }
 fn ambSol(n : vec3f) -> vec3f {                 // ambient(n) de la vue
@@ -354,6 +355,25 @@ fn percee(p : vec3f) -> bool {
   return textureSampleLevel(gtex, gsamp, h, 0.0).r > 0.5;
 }
 fn pixel(p : vec3f) -> f32 { return length(p - U.camPos.xyz) * 2.0 * U.camPos.w / max(1.0, U.dims.y); }
+fn vnoise3(p : vec3f) -> f32 { let i = floor(p.y); var f = p.y - i; f = f * f * (3.0 - 2.0 * f); return mix(vnoise(p.xz + i * vec2f(17.3, 9.7)), vnoise(p.xz + (i + 1.0) * vec2f(17.3, 9.7)), f); }
+fn roche(pp : vec3f, px : f32) -> f32 { let p = pp * vec3f(1.0, 1.55, 1.0); var s = 0.0; var a = 0.5; var l = 19.0;
+  for (var i = 0; i < 5; i = i + 1) { let v = vnoise3(p / l + f32(i) * 7.3); s = s + a * (0.5 - abs(2.0 * v - 1.0)) * (1.0 - smoothstep(0.22, 0.6, px / l)); a = a * 0.56; l = l * 0.46; } return s; }
+fn foretM(q : vec2f, h : f32, ny : f32) -> f32 { let n = fbm4(q * 0.0125 + 4.0); return smoothstep(0.33, 0.47, n + 0.10 * (1.0 - smoothstep(20.0, 110.0, h))) * (1.0 - smoothstep(96.0, 150.0, h + (n - 0.5) * 150.0)) * smoothstep(0.58, 0.70, ny); }
+/* versants : memes matieres que montagne() dans bpo-ambiance.js ; rend la normale fracturee par Np */
+fn montagne(w : vec3f, M : vec3f, Np : ptr<function, vec3f>) -> vec3f {
+  let px = pixel(w); let q = w.xz - U.cen.xy; let r = length(q) - U.eau.z; let loin = smoothstep(15.0, 90.0, r); let h = w.y;
+  let g1 = fbm4(w.xz * 0.021); let g2 = fbm4(w.xz * 0.13); let d = roche(w, px); let pe = 1.0 - smoothstep(0.60, 0.73, M.y + d * 0.30 + (g1 - 0.5) * 0.10);
+  let e = max(0.30, px * 0.8); var g = (vec3f(roche(w + vec3f(e, 0.0, 0.0), px), roche(w + vec3f(0.0, e, 0.0), px), roche(w + vec3f(0.0, 0.0, e), px)) - d) / e;
+  g = g - M * dot(M, g); g = g * min(1.0, 0.42 / max(length(g), 1e-4)); var N = normalize(M - g * (0.35 + 4.2 * pe) * loin);
+  var roc = mix(vec3f(0.175, 0.170, 0.172), vec3f(0.335, 0.300, 0.262), smoothstep(0.34, 0.66, fbm4(w.xz * 0.0085 + h * 0.004))) * (0.80 + 0.95 * d) * (0.80 + 0.34 * vnoise(vec2f(h * 0.115 + 5.0 * g1, 2.0)));
+  roc = mix(roc, vec3f(0.105, 0.115, 0.070), 0.45 * smoothstep(0.50, 0.62, g2) * (1.0 - smoothstep(120.0, 230.0, h)));
+  let her = mix(vec3f(0.062, 0.098, 0.026), vec3f(0.150, 0.138, 0.052), smoothstep(10.0, 190.0, h + (g1 - 0.5) * 150.0)) * (0.62 + 0.75 * g2); let ebo = vec3f(0.300, 0.285, 0.262) * (0.62 + 0.72 * g2 + 0.35 * d);
+  var a = mix(her, ebo, smoothstep(140.0, 225.0, h + (g1 - 0.5) * 140.0 + (g2 - 0.5) * 70.0)); a = mix(a, roc, pe);
+  let fo = foretM(q, h, M.y) * smoothstep(20.0, 60.0, r); let ca = vnoise(w.xz * 0.34) * 0.6 + vnoise(w.xz * 0.9) * 0.4;
+  a = mix(a, mix(vec3f(0.013, 0.022, 0.009), vec3f(0.040, 0.062, 0.024), mix(ca, 0.45, smoothstep(0.5, 2.0, px))), fo * 0.92);
+  let pn = 1.0 - smoothstep(0.42, 0.70, N.y); let sn = smoothstep(-16.0, 20.0, h - 262.0 + (g1 - 0.5) * 130.0 + (g2 - 0.5) * 60.0 - d * 70.0 - pn * 165.0 - M.z * 36.0 + 12.0);
+  a = mix(a, vec3f(0.80, 0.84, 0.90) * (0.93 + 0.10 * g2), sn); *Np = normalize(mix(N, M, sn * 0.62));
+  return a; }
 fn solDecor(w : vec3f, N : vec3f) -> vec3f {
   let q = w.xz - U.cen.xy; let R0 = U.eau.z; let D = i32(U.eau.w + 0.5);
   let r = max(length(q) - R0 + 16.0, 0.0); let n1 = fbm4(w.xz * 0.35); let n2 = fbm4(w.xz * 3.1); let n3 = fbm4(w.xz * 0.021);
@@ -377,6 +397,8 @@ fn solDecor(w : vec3f, N : vec3f) -> vec3f {
   } else if (D == 4) {
     let s = cote(q); let sable = vec3f(0.52, 0.42, 0.28) * (0.86 + 0.22 * n2 + 0.10 * vnoise(w.xz * vec2f(9.0, 3.0)));
     a = mix(a, sable, smoothstep(-9.0, -3.0, s + n1 * 5.0)); let hu = 1.0 - smoothstep(-1.25, -0.55, w.y); a = mix(a, sable * vec3f(0.50, 0.48, 0.46), hu);
+  } else if (mont5()) {                          // clairiere ; les versants sont poses par montagne()
+    a = mix(g, vec3f(0.135, 0.122, 0.046) * (0.6 + 0.75 * n2), 0.16 + 0.42 * smoothstep(0.42, 0.66, n3 * 0.6 + n1 * 0.4));
   } else if (D == 5) {
     let al = smoothstep(60.0, 240.0, w.y + n3 * 90.0); let pe = 1.0 - smoothstep(0.62, 0.86, N.y);
     let roc = vec3f(0.21, 0.20, 0.20) * (0.6 + 0.8 * fbm4(w.xz * 0.03 + w.y * 0.02));
@@ -589,6 +611,7 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
         if (jour) {
           let ld = sampleSun(); let mu = max(dot(rd, sol), 0.0); var k = vec3f(0.0);
           if (brin) { k = vec3f(max(dot(nR, sol), 0.0) / PI) + vec3f(1.05, 0.95, 0.4) * (0.035 + pow(mu, 3.0) * 0.20) * 0.6; }
+          else if (rough < 0.7) { k = vec3f(max(dot(nR, sol) * 0.7 + 0.3, 0.0) / PI * 1.15) + vec3f(0.80, 0.85, 0.35) * (pow(mu, 5.0) * 0.16 + 0.025) * 0.7; }   // coniferes : peu translucides
           else { k = vec3f(max(dot(nR, sol) * 0.7 + 0.3, 0.0) / PI * 1.15) + vec3f(1.1, 0.95, 0.35) * (pow(mu, 5.0) * 0.55 + 0.07) * 0.7; }
           let sh = traverse(po + ld * 0.01, ld, INF, true); if (!sh.hit) { L = L + thr * al * sc * k; }
         }
@@ -618,11 +641,12 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
         thr = thr * fr * (1.0 - ec); var rm = reflect(rd, nM); rm.y = abs(rm.y) + 0.02; rd = normalize(rm); ro = h.p + vec3f(0.0, 0.01, 0.0); spec = false; continue;
       }
       if (md > 7.5 || sousEau) {                       // TERRAIN, ECORCE, BATI, et tout ce qui est sous l'eau : diffus
-        var al = albedo; var em = vec3f(0.0);
+        var al = albedo; var em = vec3f(0.0); var ombreV = 1.0;
         if (md < 5.5) {                                // objet immergé : couleur de sa tuile s'il en a une
           let ly = i32(m2.w + 0.5) - 1; if (md > 3.5 && ly >= 0) { let ld = lodAt(u32(h.tri), h.p, ng, rd, f32(textureDimensions(vtex).x)); al = pow(textureSampleLevel(vtex, gsamp, uvAt(u32(h.tri), h.bary), ly, ld).rgb, vec3f(2.2)); }
         }
-        else if (md < 8.5) { al = solDecor(h.p, n); }
+        else if (md < 8.5) { al = solDecor(h.p, n);
+          if (mont5()) { ombreV = vc.r; if (n.y < 0.0) { n = -n; } let rm5 = max(length(h.p.xz - U.cen.xy) - U.eau.z + 16.0, 0.0); let kv = smoothstep(12.0, 60.0, rm5 + fbm4(h.p.xz * 0.35) * 20.0); if (kv > 0.001) { var nv = n; al = mix(al, montagne(h.p, n, &nv), kv); n = nv; } } }
         else if (md < 9.5) { al = vc * (0.45 + 0.95 * (fbm4(vec2f(atan2(n.z, n.x) * 5.0, h.p.y * 2.6)) + 0.3 * vnoise(h.p.xy * 17.0))); }
         else if (md < 10.5) {
           let hh = select(h.p.x, h.p.z, abs(n.x) > abs(n.z)); let gf = vec2f(hh / 2.7, (h.p.y - 0.25) / 3.05); let id = floor(gf); let f = fract(gf); let w = clamp(pixel(h.p), 0.0, 0.4);
@@ -643,7 +667,7 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
           L = L + thr * al * U.lightN.z * vec3f(0.70, 0.95, 1.0) * (0.55 + 0.5 * cs) * 0.34;
           thr = thr * exp(-dep * 0.6 * vec3f(0.34, 0.075, 0.045)); L = L + thr * al * ambHaut() * 0.85 * exp(-dep * 0.16); break;   // fond du bassin : meme formule que la vue
         } else if (jour) {
-          let ld = sampleSun(); let nd = dot(n, ld); if (nd > 0.0) { let sh = traverse(po, ld, INF, true); if (!sh.hit) { L = L + thr * al * sc * nd / PI; } }
+          let ld = sampleSun(); let nd = dot(n, ld); if (nd > 0.0) { let sh = traverse(po, ld, INF, true); if (!sh.hit) { L = L + thr * al * sc * nd * ombreV / PI; } }
         }
         L = L + thr * al * lampesEn(po, n);
         thr = thr * al; rd = cosineDir(n); ro = po; spec = false; if (gain < 1.05) { if (md > 8.5) { L = L + thr * ambSol(n) * 0.35; } gain = select(1.2, 1.35, md > 8.5 || md < 5.5); }
