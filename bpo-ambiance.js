@@ -556,7 +556,7 @@ void main(){vec2 q=vW.xz-uCen,p=vW.xz;float s=cote(q);if(s<1.)discard;vec3 V=nor
     float e=exp(sin(ph)-1.);g+=d*cos(ph)*e*st*1.7*fa;ht+=e*fa*step(f,3.5)*.3;va+=st*st*.55*(1.-fa*fa);}
   g+=(vec2(vn(p*2.9+uTe*.9),vn(p*2.9+9.-uTe*.8))-.5)*.13*exp(-far*.03);
   // déferlantes : elles se lèvent sur le haut-fond et courent vers la plage
-  float al=dot(q,vec2(.6,-.8)),ph=s/10.5+uTe*.105+(vn(q*.030)-.5)*1.5,id=floor(ph),f=ph-id,zo=smoothstep(2.4,5.,s)*(1.-smoothstep(15.,31.,s))*(1.-.6*cp),sg=smoothstep(.30,.55,vn(vec2(al*.040+id*5.7,id*7.3)))*zo*(.55+.55*uEau);
+  float al=dot(q,vec2(.6,-.8)),ph=s/10.5+uTe*.105+(vn(q*.030)-.5)*1.5+(fbm(p*.55+uTe*.05)-.5)*.24+(vn(p*3.1)-.5)*.035,id=floor(ph),f=ph-id,zo=smoothstep(2.4,5.,s)*(1.-smoothstep(15.,31.,s))*(1.-.6*cp),sg=smoothstep(.30,.55,vn(vec2(al*.040+id*5.7,id*7.3)))*zo*(.55+.55*uEau);
   g+=MER*(.42*exp(-(1.-f)*8.)-.12*exp(-f*6.))*sg/max(A,.25);
   g*=A;vec3 N=normalize(vec3(-g.x,1.,-g.y));float sig=.0016+va*A*A+.0012*vent;
   float NV=max(dot(N,V),0.),fr=.02+.98*pow(1.-min(1.,NV+sqrt(sig)*.55),5.);vec3 r=reflect(-V,N);r.y=abs(r.y)+.015+sqrt(sig)*.8;
@@ -569,11 +569,11 @@ void main(){vec2 q=vW.xz-uCen,p=vW.xz;float s=cote(q);if(s<1.)discard;vec3 V=nor
   vec3 c=mix(bd,skyBase(normalize(r)),min(fr,.80));
   vec3 H=normalize(uSun+V);float nh=max(dot(N,H),1e-3),t2=(1.-nh*nh)/(nh*nh),hv=.02+.98*pow(1.-max(dot(H,V),0.),5.);c+=uSunC*min(exp(-t2/(2.*sig))/(25.*sig*nh*nh*nh*nh)*hv/max(V.y,.06)*max(uSun.y+.05,0.),2.6);
   // écume : dentelle derrière la crête, frange du rivage, ressac au pied des roches, quelques moutons
-  vec2 pe=p+vec2(vn(p*.7+uTe*.10),vn(p*.7+5.-uTe*.08))*1.4;float la=smoothstep(.62,.94,max(cre(vn(pe*1.15)),cre(vn(pe*2.7+3.))*.96))*(1.-smoothstep(.10,.6,pf))+.42*smoothstep(.10,.6,pf),n=fbm(p*1.6+uTe*.12);
+  vec2 pe=p+vec2(vn(p*.7+uTe*.10),vn(p*.7+5.-uTe*.08))*.6;float lp=smoothstep(.04,.24,pf),la=mix(smoothstep(.70,.97,max(cre(vn(pe*2.9)),cre(vn(pe*6.3+3.))*.95)),.34,lp)*(.18+1.05*smoothstep(.36,.62,fbm(p*.42-uTe*.03))),n=fbm(p*1.6+uTe*.12);
   float ec=sg*(1.15*exp(-f*12.)*smoothstep(.28,.50,n+.12)+.80*exp(-f*2.4)*la);
   ec+=(1.-smoothstep(3.,9.,s))*la*.60*(1.-cp);
   ec+=cp*(1.-smoothstep(1.5,7.+3.*sin(uTe*.5+al*.05),s))*smoothstep(.34,.60,n+.10);ec+=smoothstep(.70,.80,fbm(vec2(dot(p,MER),dot(p,vec2(.6,-.8))*.45)*.11+uTe*vec2(.05,.01))*.75+n*.30)*smoothstep(60.,140.,s)*smoothstep(.25,.9,uEau)*.8;
-  c=mix(c,vec3(.80,.84,.86)*am,clamp(ec,0.,1.)*.90);o=vec4(mix(c,fog(c,vW),.86),1.);}`;
+  c=mix(c,vec3(.80,.84,.86)*am,clamp(ec,0.,1.)*.90);o=vec4(mix(c,fog(c,vW),.86),smoothstep(3.4,5.,s)*smoothstep(3.6,8.6,s+(n-.5)*3.));}`; // la lame se fond dans la nappe du rivage
 
 // Ville photo : la photo porte déjà sa lumière ; on la teinte selon l'heure, avec un peu de relief et l'ombre du projet
 const VS_VILLE = LIB+`layout(location=0)in vec3 p;layout(location=1)in vec2 uv;out vec3 vW;out vec2 vU;void main(){vec4 w=uM*vec4(p,1.);vW=w.xyz;vU=uv;gl_Position=uVP*w;}`;
@@ -1014,7 +1014,7 @@ this.image = (t, dt, immobile) => {
   if (ciN) { met(11, ciN.c[0].t); met(12, ciN.c[1].t); }
   if (PL) met(13, abT); met(0, shT); if (Q > 0) { met(7, shN); met(8, T.sc.dz); met(9, T.sc.t); met(10, T.g1.t); }
   const A2C = on => on && T.n > 1 ? gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE) : gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-  const monde = mir => { U(P.obj, VP, mir); A2C(!mir); objets(P.obj, 0); A2C(false); if (DEC === 8 && !mir) { U(P.ville, VP, false); gl.uniform4fv(P.ville.u.uClip, clip ? [clip[0]-1, clip[1]-1, clip[2]+1, clip[3]+1] : [1e9,1e9,1e9,1e9]); gl.uniform1f(P.ville.u.uPort, window.BPO_ville.portee); V3.dessine(P.ville); } U(P.dec, VP, mir); if (mont.n) met(3, relT); if (mont.n) { gl.bindVertexArray(mont.vao); gl.drawElements(gl.TRIANGLES, mont.n, gl.UNSIGNED_INT, 0); } else if (DEC !== 8) tri(sol); tri(troncs); tri(bati); if (DEC === 4 && !mir) { U(P.mer, VP, false); tri(mer); } U(P.leaf, VP, mir); A2C(!mir); ins(feu); A2C(false); if (BV) { U(P.trv, VP, mir); dessinePlantes(null, 1, 0); met(1, atT); U(P.veg, VP, mir); A2C(!mir); dessinePlantes(P.veg, 0, mir ? 2 : 0); if (sap.n) { U(P.sap, VP, mir); met(3, relT); met(1, sapT); dessineSapins(sap.n); } A2C(false); met(1, leafT); } if (!mir && DEC !== 3 && DEC !== 8) { U(P.blade, VP, false); ins(brins); } U(P.sky, VP, false); if (mir) gl.uniform1f(P.sky.u.uMirror, 1); gl.bindVertexArray(vide); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  const monde = mir => { U(P.obj, VP, mir); A2C(!mir); objets(P.obj, 0); A2C(false); if (DEC === 8 && !mir) { U(P.ville, VP, false); gl.uniform4fv(P.ville.u.uClip, clip ? [clip[0]-1, clip[1]-1, clip[2]+1, clip[3]+1] : [1e9,1e9,1e9,1e9]); gl.uniform1f(P.ville.u.uPort, window.BPO_ville.portee); V3.dessine(P.ville); } U(P.dec, VP, mir); if (mont.n) met(3, relT); if (mont.n) { gl.bindVertexArray(mont.vao); gl.drawElements(gl.TRIANGLES, mont.n, gl.UNSIGNED_INT, 0); } else if (DEC !== 8) tri(sol); tri(troncs); tri(bati); if (DEC === 4 && !mir) { U(P.mer, VP, false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); tri(mer); gl.disable(gl.BLEND); } U(P.leaf, VP, mir); A2C(!mir); ins(feu); A2C(false); if (BV) { U(P.trv, VP, mir); dessinePlantes(null, 1, 0); met(1, atT); U(P.veg, VP, mir); A2C(!mir); dessinePlantes(P.veg, 0, mir ? 2 : 0); if (sap.n) { U(P.sap, VP, mir); met(3, relT); met(1, sapT); dessineSapins(sap.n); } A2C(false); met(1, leafT); } if (!mir && DEC !== 3 && DEC !== 8) { U(P.blade, VP, false); ins(brins); } U(P.sky, VP, false); if (mir) gl.uniform1f(P.sky.u.uMirror, 1); gl.bindVertexArray(vide); gl.drawArrays(gl.TRIANGLES, 0, 3); };
   if (eauOn) { gl.bindFramebuffer(gl.FRAMEBUFFER, T.rf.f); gl.viewport(0, 0, T.rf.w, T.rf.h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); monde(true); }
   const resout = fin => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.sc.f); gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, T.w, T.h, gl.COLOR_BUFFER_BIT | (Q > 0 && fin ? gl.DEPTH_BUFFER_BIT : 0), gl.NEAREST); };
   gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms.f); gl.viewport(0, 0, T.w, T.h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); monde(false);
