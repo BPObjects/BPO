@@ -71,8 +71,9 @@ vec3 skyBase(vec3 d){
   c+=uGlow*(exp(-y*6.)*az*az*az*.62+pow(mu,7.)*.26+pow(mu,48.)*.45);
   return c;}
 #if QUAL>1
-uniform sampler2D uN0,uN1;uniform float uNk,uNon;
-vec4 nuages(vec3 d){vec2 u=d.xz/(1.+max(d.y,0.))*.5+.5;return mix(textureLod(uN0,u,0.),textureLod(uN1,u,0.),uNk);} // rgb déjà pondéré, a = couverture
+uniform sampler2D uN0,uN1;uniform float uNk,uNon;uniform vec4 uNd; // uNd : chemin fait par le vent depuis la prise de chaque carte, en hauteurs de couche
+vec2 nuaUV(vec3 d,vec2 w){float y=max(d.y,0.);vec2 z=d.xz-w*(y+.035);return z/(sqrt(dot(z,z)+y*y)+y)*.5+.5;} // sans normalize() : écrit avec, le ciel sortait vide (D3D11)
+vec4 nuages(vec3 d){return mix(textureLod(uN0,nuaUV(d,uNd.xy),0.),textureLod(uN1,nuaUV(d,uNd.zw),0.),uNk);} // rgb déjà pondéré, a = couverture
 #endif
 vec3 sky(vec3 d){
   vec3 c=skyBase(d);
@@ -479,11 +480,11 @@ float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fra
 const FS_BRIGHT = POST+`void main(){vec3 s=vec3(0);for(int y=0;y<2;y++)for(int x=0;x<2;x++){vec3 c=min(texture(a,v+(vec2(x,y)-.5)*px).rgb*ex,vec3(24.));float l=max(c.r,max(c.g,c.b));s+=c*smoothstep(.75,2.2,l)/(1.+l*.12);}o=vec4(s*.25,1.);}`;
 const FS_DOWN = POST+`void main(){vec3 s=texture(a,v).rgb*4.;for(int i=0;i<4;i++){vec2 e=vec2(i&1,i>>1)*2.-1.;s+=texture(a,v+e*px).rgb*3.;}o=vec4(s/16.,1.);}`;
 const FS_NUA = `#version 300 es
-precision highp float;precision highp sampler3D;uniform highp sampler3D uB;uniform vec3 uS,uSC,uZe,uHo,uGl;uniform float uTn,uCote;out vec4 o;
+precision highp float;precision highp sampler3D;uniform highp sampler3D uB;uniform vec3 uS,uSC,uZe,uHo,uGl;uniform vec2 uDn;uniform float uCote;out vec4 o;
 float h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 const float BAS=1000.,HAUT=2300.;
 float dens(vec3 p,bool fin){
-  float k=(p.y-BAS)/(HAUT-BAS);if(k<0.||k>1.)return 0.;p.xz+=vec2(uTn*9.,uTn*3.5);
+  float k=(p.y-BAS)/(HAUT-BAS);if(k<0.||k>1.)return 0.;p.xz-=uDn;
   vec4 g=textureLod(uB,p*vec3(1./9200.,1./6400.,1./9200.),0.);float cv=textureLod(uB,vec3(p.x/31000.,.37,p.z/31000.),0.).r;
   float d=g.r*.62+g.g*.38+(cv-.5)*.75-mix(.50,.74,k)-.10*(1.-smoothstep(0.,.10,k));if(d<=0.)return 0.;
   if(fin){vec4 e=textureLod(uB,p/1450.+.31,0.);d-=(1.-e.g)*.085+(1.-e.b)*.05;}
@@ -814,13 +815,18 @@ const NC = 1536, NT = 6; let nua = null, bru = null; const NUA = () => { if (nua
   gl.activeTexture(gl.TEXTURE0); bru = null; nua = { b, c: [cible(NC, NC), cible(NC, NC), cible(NC, NC)], i: 0, n: 0, tv: 0, sun: null, cap: null }; return true; };
 /* une ou plusieurs tuiles par image ; quand la carte est complète elle prend la suite, en fondu */
 const ciels = (S, C, pr) => { const N = nua, neuf = !N.n || !N.sun || Math.abs(S.d[1]-N.sun[1])+Math.abs(S.d[0]-N.sun[0])+Math.abs(S.d[2]-N.sun[2]) > .03, tot = NT*NT; let q = !N.n ? 2 : neuf ? 6 : 1;
-  if (!N.cap) { N.cap = { d: S.d.slice(), C, t: tv }; }
+  if (!N.cap) { N.cap = { d: S.d.slice(), C, o: nd }; }
   gl.useProgram(pr.p); const u = pr.u; gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_3D, N.b); gl.uniform1i(u.uB, 13); gl.bindVertexArray(vide); gl.viewport(0, 0, NC, NC); gl.enable(gl.SCISSOR_TEST);
-  while (q-- > 0) { const c = N.cap; gl.uniform3fv(u.uS, c.d); gl.uniform3fv(u.uSC, c.C.sun); gl.uniform3fv(u.uZe, c.C.zen); gl.uniform3fv(u.uHo, c.C.hor); gl.uniform3fv(u.uGl, c.C.glow); gl.uniform1f(u.uTn, c.t); gl.uniform1f(u.uCote, NC); gl.bindFramebuffer(gl.FRAMEBUFFER, N.c[2].f); const t = NC/NT; gl.scissor(N.i%NT*t, (N.i/NT|0)*t, t, t); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (++N.i === tot) { N.i = 0; N.c = [N.c[1], N.c[2], N.c[0]]; if (!N.n) { gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, N.c[1].f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, N.c[0].f); gl.blitFramebuffer(0, 0, NC, NC, 0, 0, NC, NC, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.enable(gl.SCISSOR_TEST); } N.n++; N.sun = c.d; N.cap = { d: S.d.slice(), C, t: tv }; } }
+  while (q-- > 0) { const c = N.cap; gl.uniform3fv(u.uS, c.d); gl.uniform3fv(u.uSC, c.C.sun); gl.uniform3fv(u.uZe, c.C.zen); gl.uniform3fv(u.uHo, c.C.hor); gl.uniform3fv(u.uGl, c.C.glow); gl.uniform2fv(u.uDn, c.o); gl.uniform1f(u.uCote, NC); gl.bindFramebuffer(gl.FRAMEBUFFER, N.c[2].f); const t = NC/NT; gl.scissor(N.i%NT*t, (N.i/NT|0)*t, t, t); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (++N.i === tot) { N.i = 0; N.c = [N.c[1], N.c[2], N.c[0]]; N.c[1].o = c.o; if (!N.n) { N.c[0].o = c.o; gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, N.c[1].f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, N.c[0].f); gl.blitFramebuffer(0, 0, NC, NC, 0, 0, NC, NC, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.enable(gl.SCISSOR_TEST); } N.n++; N.sun = c.d; N.cap = { d: S.d.slice(), C, o: nd }; } }
   gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DEPTH_TEST); return N; };
+/* chemin fait par le vent depuis la prise d'une carte, en hauteurs de couche */
+const recale = (d, [wx, wz]) => { if (Math.abs(wx)+Math.abs(wz) < 1e-4) return d; const r = new Float32Array(d.length), m = NC-1.001; for (let j = 0, k = 0; j < NC; j++) for (let i = 0; i < NC; i++, k += 4) { const a = (i+.5)/NC*2-1, b = (j+.5)/NC*2-1, q = a*a+b*b; if (q > 1.02) continue;
+    const n = 1/(1+q), y = Math.max(1-q, 0)*n, X = 2*a*n-wx*(y+.035), Z = 2*b*n-wz*(y+.035), L = Math.hypot(X, y, Z), s = 1/(L+y), u = Math.min(m, Math.max(0, (X*s*.5+.5)*NC-.5)), v = Math.min(m, Math.max(0, (Z*s*.5+.5)*NC-.5)), U = u|0, V = v|0, f = u-U, g = v-V, o = (V*NC+U)*4, p = o+NC*4;
+    for (let c = 0; c < 4; c++) r[k+c] = (d[o+c]*(1-f)+d[o+4+c]*f)*(1-g)+(d[p+c]*(1-f)+d[p+4+c]*f)*g; } return r; };
+const derive = c => [(nd[0]-c.o[0])/1400, (nd[1]-c.o[1])/1400];
 /* pour le rendu photo : la carte montrée, en demi-flottants */
-const carteNuages = () => { if (Q < 2 || !nua || !nua.n) return null; const d = new Float32Array(NC*NC*4); gl.bindFramebuffer(gl.FRAMEBUFFER, nua.c[nua.i > NT*NT/2 ? 1 : 0].f); gl.readPixels(0, 0, NC, NC, gl.RGBA, gl.FLOAT, d); const e = gl.getError(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (e) return null;
+const carteNuages = () => { if (Q < 2 || !nua || !nua.n) return null; let d = new Float32Array(NC*NC*4); const ca = nua.c[nua.i > NT*NT/2 ? 1 : 0]; gl.bindFramebuffer(gl.FRAMEBUFFER, ca.f); gl.readPixels(0, 0, NC, NC, gl.RGBA, gl.FLOAT, d); const e = gl.getError(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (e) return null; d = recale(d, derive(ca));
   const f = new Float32Array(1), u = new Uint32Array(f.buffer), h = new Uint16Array(d.length); for (let i = 0; i < d.length; i++) { f[0] = Math.min(Math.max(d[i], 0), 60000); const b = u[0], x = (b >>> 23)-112; h[i] = x <= 0 ? 0 : x << 10 | b >>> 13 & 1023; } return { n: NC, d: h }; };
 
 /* matières lues sur la photo (niveaux Belle et Maximale) : relief en mètres, poli, métal. Le signe du relief vient de la photo : des joints
@@ -974,11 +980,11 @@ const etal = () => { const p = ETAL.find(x => x[0] === st.et) || ETAL[0], [, , t
   return { g: [1+.13*t, 1+.012*t, 1-.15*t], s, c, x, om: om || [0,0,0], ha: ha || [0,0,0] }; };
 
 /* ---- une image ---- */
-let abT = null, abF = null, abM = null, abR = 1, abCle = '', tv = 40, te = 40, hVu = heure(), modeVu = MODE, ombreCle = '', ombreAge = 0;
+let abT = null, abF = null, abM = null, abR = 1, abCle = '', tv = 40, te = 40, nd = [-360, -140], hVu = heure(), modeVu = MODE, ombreCle = '', ombreAge = 0;
 this.image = (t, dt, immobile) => {
   if (!P || niveau() !== Q || veutPluie() !== PL) this.pose(niveau()); place.call(this, immobile); decor.call(this); taille(); if (MODE !== modeVu) { modeVu = MODE; hVu = heure(); } hVu += (heure()-hVu)*(dt > .5 || calme ? 1 : 1-Math.exp(-dt*5));
   /* vent, eau : 0 à 100. Si l'appareil demande moins d'animations, tout reste fixe tant qu'on n'a pas touché aux curseurs */
-  const fige = calme && !st.anime, v0 = st.vent/100, V1 = fige ? 0 : v0*(.7+2*v0), E1 = fige ? .2 : st.eau/100, pas = Math.min(dt, .1); if (V1 > 0) tv += pas*(.6+v0*1.7); if (E1 > 0 && !fige) te += pas*(.45+E1*1.7);
+  const fige = calme && !st.anime, v0 = st.vent/100, V1 = fige ? 0 : v0*(.7+2*v0), E1 = fige ? .2 : st.eau/100, pas = Math.min(dt, .1); if (V1 > 0) { tv += pas*(.6+v0*1.7); nd = [nd[0]+pas*95*V1*.92, nd[1]+pas*95*V1*.38]; } if (E1 > 0 && !fige) te += pas*(.45+E1*1.7);
   { const kP = dt > .5 || calme ? 1 : 1-Math.exp(-dt*2.2), a = PL ? st.pluie/100 : 0, m = PL ? Math.max(st.mouille/100, Math.min(1, st.pluie/45)) : 0; plu += (a-plu)*kP; mou += (m-mou)*kP; if (!PL) plu = mou = 0; }
   const K = WGL.cam, tg = [K.tx||0, K.ty||0, K.tz||0], So = this.soleil(hVu), C = couvert(ciel(So.el), plu), asp = T.w/T.h, eye = [tg[0]+K.r*Math.sin(K.ph)*Math.sin(K.th), tg[1]+K.r*Math.cos(K.ph), tg[2]+K.r*Math.sin(K.ph)*Math.cos(K.th)];
   const zN = Math.max(.05, Math.min(DEC === 8 ? 6 : 1.5, K.r*(DEC === 8 ? .01 : .006))), zF = DEC === 8 ? 7000 : 3600, V = vue(eye, tg), VP = mul(persp(.95, asp, zN, zF), V.m), IVP = inv(VP), Rs = Math.min(95, R+13), ce = [CEN[0], 0, CEN[1]];
@@ -1002,7 +1008,7 @@ this.image = (t, dt, immobile) => {
     f1('uTv', tv); f1('uDec', DEC); f1('uMont', +(mont.n > 0 && DEC === 5)); f1('uOmb', +(vp === LVP || !!SNP && vp === SNP)); f1('uTe', te); f1('uVent', ombreFixe && (vp === LVP || (SNP && vp === SNP)) ? 0 : V1); f1('uEau', E1); f1('uLamp', C.lamp); f1('uMirror', +mir); f1('uWy', wy); f1('uFlat', FLAT); f1('uNear', K.r > R*.8 ? K.r-R*.55 : -1e6); f1('uBat', K.r*Math.sin(K.ph) > R+19 ? K.r-R-3 : -1e6); f1('uCone', (R+1.5)/Math.max(1, K.r)); f1('uShR', Rs); u.uCen && gl.uniform2fv(u.uCen, CEN); if (u.uCam2) { const kb = Math.max(Math.max(0, 1-12/Math.max(12, K.r))*.9, DEC === 4 || DEC === 5 || DEC === 6 ? 1-10/Math.max(10, K.r) : 0); gl.uniform2f(u.uCam2, tg[0]+(eye[0]-tg[0])*kb, tg[2]+(eye[2]-tg[2])*kb); }
     f4('uLp', lp); f4('uLc', lc); f4('uWat', wat); u.uWl && gl.uniform1fv(u.uWl, wl); f4('uHb', trou.bb); f4('uFb', pied.bb); f1('uHon', +!!this.trous); f1('uA2C', +(!mir && T.n > 1)); f1('uRefOn', +eauOn); u.uRes && gl.uniform2f(u.uRes, T.w, T.h); for (const n in UNITE) u[n] && gl.uniform1i(u[n], UNITE[n]);
     if (PL) { f1('uPl', plu); f1('uMo', mou); m4('uAb', abM); f1('uAbR', abR); }
-    if (Q > 0) { m4('uSn', SNP || LVP); f1('uSnR', Rn); f1('uSnOn', +proche); m4('uVPp', VPp || VP); f1('uHist', hist); f1('uPas', nPas()); f1('uNon', +!!ciN); f1('uNk', ciN ? ciN.i/(NT*NT) : 0); u.uNf && gl.uniform2f(u.uNf, NFp[0], NFp[1]); } };
+    if (Q > 0) { m4('uSn', SNP || LVP); f1('uSnR', Rn); f1('uSnOn', +proche); m4('uVPp', VPp || VP); f1('uHist', hist); f1('uPas', nPas()); f1('uNon', +!!ciN); f1('uNk', ciN ? ciN.i/(NT*NT) : 0); u.uNd && gl.uniform4f(u.uNd, ...(ciN ? derive(ciN.c[0]).concat(derive(ciN.c[1])) : [0,0,0,0])); u.uNf && gl.uniform2f(u.uNf, NFp[0], NFp[1]); } };
   const tri = o => { if (o.n) { gl.bindVertexArray(o.vao); gl.drawArrays(gl.TRIANGLES, 0, o.n); } }, ins = o => { if (o.n) { gl.bindVertexArray(o.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, o.v, o.n); } }, met = (u, t) => { gl.activeTexture(gl.TEXTURE0+u); gl.bindTexture(gl.TEXTURE_2D, t); };
   for (const e of S) for (const l of e.o.lots) if (l.tex) { l.t = texture(l.tex); l.pb = cartes(l.tex); if (l.pb && l.t) l.t = l.pb.c; }
   const objets = (p, genre) => { for (const e of G) { for (const l of e.o.lots) { if ((genre === 0 && (l.eau || l.verre)) || (genre === 1 && !l.verre) || (genre === 2 && !l.eau)) continue;
