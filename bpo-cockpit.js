@@ -1,5 +1,5 @@
 /* ============================================================================
-   bpo-cockpit.js : le Cockpit, disposition activable de BPO (étape 4, 27/12/2026)
+   bpo-cockpit.js : le Cockpit, disposition activable de BPO (étape 5, 27/12/2026)
    ----------------------------------------------------------------------------
    Actif seulement quand <html> porte la classe `cockpit` : Préférences, « Cockpit (essai) ». Sans elle, ce module n'ajoute rien
    à la page. Jamais sur téléphone (html.tel), sous 900 px de large, ni dans l'ancien moteur (BPO_OLD_ENGINE).
@@ -14,6 +14,8 @@
    BAS (étape 4) : le tableau de bord, une rangée sous la vue. Ses valeurs sont LUES sur le modèle construit (DIMS, planchers,
    métrés), jamais recalculées à partir des réglages ; un instrument ouvre sa section à droite. L'œil montre la barre « Demandez à
    BPO » de l'application ; « Rendu photo » et « Exporter » cliquent les boutons d'origine.
+   LANGUES (étape 5) : les textes sont écrits en français et traduits par l'application (translateDOM). Un mot qu'elle emploie déjà
+   dans un autre sens passe par mot() : la langue donne le sens du Cockpit sous « mot [cockpit] ».
    Choix gardé à part, clé BPO_UI {on, theme, pin} : PREFS (thème, couleurs) n'est jamais modifié.
    Un seul nom global : BPO_COCKPIT.
    ============================================================================ */
@@ -103,6 +105,8 @@
   '#ckBord button{font:500 13px/1.2 system-ui,sans-serif;border:0;background:none;color:var(--tx);cursor:pointer;white-space:nowrap}',
   '#ckBord button:focus-visible{outline:2px solid var(--am);outline-offset:2px}',
   '#ckBord .ck-i{height:60px;min-width:104px;padding:0 12px;border-radius:7px;text-align:center}',
+  '#ckBord.ck-b0 .ck-i{padding:0 8px;min-width:96px}',
+  '#ckBord.ck-b0 .ck-act{padding:0 12px}',
   '#ckBord .ck-i:hover:not(:disabled){background:var(--p2)}',
   '#ckBord .ck-i:disabled{cursor:default;color:var(--tx);opacity:1}',
   '#ckBord .ck-i span{display:block;font-size:12px;color:var(--dm)}',
@@ -181,13 +185,23 @@
   function clique(id){ var b=el(id); if(b) b.click(); }
   function zone(c){ var d=D.createElement('div'); d.className=c; for(var i=1;i<arguments.length;i++) d.appendChild(arguments[i]); return d; }
 
+  /* mots à double sens : « Construction » est ici une famille du catalogue, ailleurs un mode constructif. Même procédé que
+     « O [boussole] » (bpoCap) ; sans la clé, la traduction ordinaire */
+  var SENS=[], langue='';
+  function dit(fr){ if(typeof T!=='function') return fr; var k=fr+' [cockpit]', v=T(k); return v===k ? T(fr) : v; }
+  function mot(e, fr){ if(SENS.indexOf(e)<0) SENS.push(e); e._ckw=fr; var t=dit(fr); if(e.textContent!==t) e.textContent=t; return e; }
+  /* infobulle et nom changés en cours de route : translateDOM ne passe qu'aux changements de texte. On écrit la traduction et on lui laisse la source */
+  function nomme(e, fr, L){ (L||['title','aria-label']).forEach(function(a){ var t=typeof T==='function'?T(fr):fr; e['__fr_'+a]=fr; e['__vu_'+a]=[fr,t]; e.setAttribute(a,t); }); }
+  function redit(){ if(!bar || typeof LANG==='undefined') return;   /* dictionnaire en cache : il arrive avant la langue, etat() repassera */
+    langue=LANG; SENS.forEach(function(e){ mot(e, e._ckw); }); bord(); if(pret && actif()){ clearTimeout(tRes); tRes=setTimeout(resumes,150); } }
+
   function construit(){
     if(bar || !el('app')) return;
     var st=D.createElement('style'); st.id='ckStyle'; st.textContent=CSS; D.head.appendChild(st);
     var hd=D.querySelector('#app>header'), m=D.createElement('div'), v=D.createElement('select'), r=D.createElement('select');
     m.className='ck-m'; m.textContent='BPO';
     v.id='ckVue'; v.title='Vue'; v.setAttribute('aria-label','Vue');
-    [['persp','Perspective'],['top','Plan'],['front','Face'],['back','Arrière'],['left','Gauche'],['right','Droite'],['quad','4 vues']].forEach(function(o){ var e=D.createElement('option'); e.value=o[0]; e.textContent=o[1]; v.appendChild(e); });
+    [['persp','Perspective'],['top','Plan'],['front','Face'],['back','Arrière'],['left','Gauche'],['right','Droite'],['quad','4 vues']].forEach(function(o){ var e=D.createElement('option'); e.value=o[0]; v.appendChild(mot(e,o[1])); });
     v.onchange=function(){ var x=v.value; if(x==='quad') LAYOUT='quad'; else { LAYOUT='single'; SINGLEVIEW=x; } DIRTY=true; try{ updateViewOverlay(); }catch(e){} etat(); };
     r.id='ckRendu'; r.title='Rendu'; r.setAttribute('aria-label','Rendu'); r.onchange=function(){ rendu(r.value); };
     bar=D.createElement('div'); bar.id='ckBar';
@@ -206,6 +220,7 @@
     D.addEventListener('pointerdown', function(e){ if(!R.classList.contains('ck-menu')) return; if(!(e.target.closest && e.target.closest('#langbar,#ckMenu'))) menu(false); }, true);
     D.addEventListener('keydown', function(e){ if(e.key==='Escape' && R.classList.contains('ck-menu')){ menu(false); el('ckMenu').focus(); } });
     construitVolet(); construitReglages(); construitBord();
+    ['bpo-lang','bpo-i18n-plus'].forEach(function(n){ D.addEventListener(n, redit); });   /* langue choisie, dictionnaire arrivé */
     /* l'état se lit sur les commandes d'origine ; rien n'est interrogé en boucle */
     var mo=new MutationObserver(etat), a={attributes:true, attributeFilter:['class','style']};
     ['pt-params','pt-scene','pt-mep','undoBtn','redoBtn','app'].forEach(function(id){ if(el(id)) mo.observe(el(id), a); });
@@ -218,7 +233,7 @@
   function construitVolet(){
     var n=D.createElement('nav'), sb=el('sidebar'), t=D.createElement('div'), h=D.createElement('h2'), cl=el('cat-list'), avant=null;
     n.id='ckRail'; n.setAttribute('aria-label','Catalogue');
-    FAM.forEach(function(f){ var b=bouton('ckR-'+f[0], svg(f[2])+'<span>'+f[1]+'</span>', '', function(){ ouvre(ouvert(f[0]) ? '' : f[0], f[0]); }); b.setAttribute('aria-controls', f[0]==='biblio'?'libPanel':'sidebar'); b.setAttribute('aria-expanded','false'); n.appendChild(b); });
+    FAM.forEach(function(f){ var b=bouton('ckR-'+f[0], svg(f[2])+'<span>'+f[1]+'</span>', '', function(){ ouvre(ouvert(f[0]) ? '' : f[0], f[0]); }); b.setAttribute('aria-controls', f[0]==='biblio'?'libPanel':'sidebar'); b.setAttribute('aria-expanded','false'); mot(b.lastChild,f[1]); n.appendChild(b); });
     el('app').appendChild(n);
     t.id='ckTitre'; t.appendChild(h);
     t.appendChild(bouton('ckPin', svg('<path d="M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v6"/>'), 'Garder ouvert après un choix', function(){ ST.pin=ST.pin?0:1; garde(); appuie('ckPin',ST.pin); }));
@@ -253,7 +268,7 @@
   function ouvert(k){ return (k==='biblio' && flotte()) ? el('libPanel').style.display!=='none' : V===k; }
   function pose(k){   /* l'habillage du volet, sans rien demander à l'application */
     V=k; R.setAttribute('data-ckv', k); classe(R,'ck-volet',!!k); classe(R,'ck-solo',solo());
-    FAM.forEach(function(f){ var b=el('ckR-'+f[0]), x=String(ouvert(f[0])); if(b && b.getAttribute('aria-expanded')!==x) b.setAttribute('aria-expanded', x); if(f[0]===k && el('ckTitre')) el('ckTitre').firstChild.textContent=f[1]; });
+    FAM.forEach(function(f){ var b=el('ckR-'+f[0]), x=String(ouvert(f[0])); if(b && b.getAttribute('aria-expanded')!==x) b.setAttribute('aria-expanded', x); if(f[0]===k && el('ckTitre')) mot(el('ckTitre').firstChild, f[1]); });
   }
   function ouvre(k, clic, sansMur){
     var lib=el('app').classList.contains('libdock'), mur=el('fab-vitrine'), v0=V;
@@ -360,28 +375,30 @@
   function titre(){
     var h=el('ckPT') && el('ckPT').firstChild, c, t; if(!h || !pret) return;
     c=curCat(); t=MEP_MODE ? 'Mise en page' : (MODE==='scene' ? 'Scène' : (MODE==='furn' && FURN.label) || (c && c.label) || '');
-    if(h._fr!==t){ h._fr=t; h.textContent=t; }
+    if(h._ckw!==t) mot(h, t);
   }
-  /* le résumé : ce que montrent les réglages de la section, sans interroger le modèle */
+  /* le résumé : ce que montrent les réglages de la section, sans interroger le modèle. T() : le panneau est lu avant que l'application l'ait traduit */
   function resumes(){
     if(!actif()) return;
     tetes().forEach(function(h){ var c=interieur(h), i, r=''; c.forEach(function(x){ pose_(x, resume(x)); }); if(c.length){ for(i=0;i<c.length && !r;i++) r=resume(c[i]); } else r=resume(h); pose_(h, r); });
   }
   function pose_(h, r){ if(r){ if(h.getAttribute('data-ckr')!==r) h.setAttribute('data-ckr', r); } else h.removeAttribute('data-ckr'); }
+  function traduit(n){ if(n.nodeType!==3) return [].map.call(n.childNodes, traduit).join(''); var s=n.__fr||n.nodeValue||'', k=s.trim(); return k ? s.replace(k, function(){ return T(k); }) : s; }
   function resume(h){
     if(h.id==='finish-hd' || h.id==='render-hd') return '';
     var C=corps(h), tous=function(s){ var L=[]; C.forEach(function(c){ if(c.matches(s)) L.push(c); L.push.apply(L, c.querySelectorAll(s)); }); return L.filter(function(x){ for(var p=x; p && C.indexOf(p)<0; p=p.parentNode) if(p.style && p.style.display==='none') return false; return true; }); };
     if(h.parentNode.id==='objChiffrageBlk'){ var b=tous('.wall-total b')[0]; return b ? '≈ '+b.textContent.trim() : ''; }
-    var lit=function(n){ var f=n.closest('.fld'), l=f && f.querySelector('label'), u=l && l.querySelector('.u'); return l ? {v:n.value.replace('.', LANG==='en'?'.':','), u:u?u.textContent.trim():'', l:(l.firstChild.nodeValue||l.textContent).trim()} : null; };
+    var lit=function(n){ var f=n.closest('.fld'), l=f && f.querySelector('label'), u=l && l.querySelector('.u'), t=l; while(t && t.nodeType!==3) t=t.firstChild;
+      return l ? {v:n.value.replace('.', /^(en|zh|ja|hi|ar)$/.test(LANG)?'.':','), u:u?u.textContent.trim():'', l:traduit(l.firstChild.nodeType===3 ? l.firstChild : l).trim(), f:t?(t.__fr||t.nodeValue).trim():''} : null; };   /* f : le français d'avant translateDOM */
     var N=tous('.fld input[type=number]').map(lit).filter(function(x){ return x && x.v!==''; }), B=tous('button.on'), S, t;
-    if(/^(Dimensions|Emprise|Gabarit)/.test(nom(h)) && N.length>1 && N[0].u===N[1].u && /^(Longueur|Largeur|Portée|Avancée)/.test(N[0].l)) return N.slice(0, N[2] && N[2].u===N[0].u ? 3 : 2).map(function(x){ return x.v; }).join(' × ')+(N[0].u?' '+N[0].u:'');
-    if(/^Dimensions/.test(nom(h)) && (S=B.filter(function(x){ return /\d\s*×\s*\d/.test(x.textContent); })[0])) return S.textContent.trim();
+    if(/^(Dimensions|Emprise|Gabarit)/.test(nom(h)) && N.length>1 && N[0].u===N[1].u && /^(Longueur|Largeur|Portée|Avancée)/.test(N[0].f)) return N.slice(0, N[2] && N[2].u===N[0].u ? 3 : 2).map(function(x){ return x.v; }).join(' × ')+(N[0].u?' '+N[0].u:'');
+    if(/^Dimensions/.test(nom(h)) && (S=B.filter(function(x){ return /\d\s*×\s*\d/.test(x.textContent); })[0])) return T(S.textContent.trim());
     if(/^Dimensions/.test(nom(h)) && N.length) B=[];   /* une cote dit plus que le mode de saisie */
     if(B.length){ S=[].filter.call(B[0].parentNode.children, function(x){ return x.tagName==='BUTTON'; }); t=S.filter(function(x){ return x.classList.contains('on'); });
       if(t.length>1) return t.length+' / '+S.length;
-      t=B[0].textContent.replace(/\s+/g,' ').trim(); if(/[A-Za-z0-9\u00C0-\uFFFF]/.test(t)) return t; }
+      t=B[0].textContent.replace(/\s+/g,' ').trim(); if(/[A-Za-z0-9\u00C0-\uFFFF]/.test(t)) return T(t); }
     if(N.length) return N[0].l+' '+N[0].v+(N[0].u?' '+N[0].u:'');
-    S=tous('select')[0]; if(S && S.selectedIndex>=0) return S.options[S.selectedIndex].textContent.trim();
+    S=tous('select')[0]; if(S && S.selectedIndex>=0) return T(S.options[S.selectedIndex].textContent.trim());
     t=tous('.wall-toggle button')[0]; return t ? t.textContent.trim() : '';
   }
 
@@ -411,7 +428,7 @@
   /* la barre de l'assistant est celle de l'application : on la montre, on nomme ses boutons, on ne touche pas à ce qu'elle fait */
   function habilleBarre(){
     var p=el('bpoPromptBar'), k, s; if(!p || p._ck) return p; p._ck=1;
-    k=p.querySelectorAll('button'); if(k[0]){ k[0].classList.add('ck-mic'); k[0].setAttribute('aria-label','Dicter'); } if(k[1]){ k[1].classList.add('ck-cle'); k[1].setAttribute('aria-label','Clé API Claude (optionnelle)'); }
+    k=p.querySelectorAll('button'); if(k[0]){ k[0].classList.add('ck-mic'); nomme(k[0],'Dicter',['aria-label']); } if(k[1]){ k[1].classList.add('ck-cle'); nomme(k[1],'Clé API Claude (optionnelle)',['aria-label']); }
     s=p.nextElementSibling; if(s && !s.id && s.style.position==='fixed'){ s.id='ckDit'; s.setAttribute('role','status'); }
     return p;
   }
@@ -456,14 +473,14 @@
     if(r){ exporte(false); oeil(false); return; }
     try{ L=valeurs(); }catch(e){ L=[null,null,null,null]; }
     INST.forEach(function(x, i){ var v=L[i], s=x.b.firstChild, t=x.b.lastChild; x.b.hidden=!v; if(!v){ x.re=null; return; }
-      if(x.fr!==v[0]){ x.fr=v[0]; s.textContent=v[0]; } if(t.textContent!==v[1]) t.textContent=v[1];
+      if(x.fr!==v[0]){ x.fr=v[0]; mot(s, v[0]); } if(t.textContent!==v[1]) t.textContent=v[1];
       x.re=trouve(v[2]) ? v[2] : null; x.b.disabled=!x.re; });
     cale();
   }
-  function cale(){   /* les instruments cèdent la place avant que rien ne se touche : d'abord les extrêmes, puis tous */
+  function cale(){   /* les instruments cèdent la place avant que rien ne se touche : ils se serrent (langues aux mots longs), puis les extrêmes partent, puis tous */
     var b=el('ckBord'), k, n; if(!b || !b.offsetWidth) return;
-    for(k=0;k<3;k++){ classe(b,'ck-b1',k===1); classe(b,'ck-b2',k===2); n=0; [b.firstChild, b.lastChild].forEach(function(a){ var s=0; [].forEach.call(a.children, function(c){ if(c.id!=='ckExpM' && c.offsetWidth) s+=c.offsetWidth+4; }); n=Math.max(n,s); }); if(2*n+132+24<=b.clientWidth) break; }
-    classe(R,'ck-court',k>0);
+    for(k=0;k<4;k++){ classe(b,'ck-b0',k===1); classe(b,'ck-b1',k===2); classe(b,'ck-b2',k===3); n=0; [b.firstChild, b.lastChild].forEach(function(a){ var s=0; [].forEach.call(a.children, function(c){ if(c.id!=='ckExpM' && c.offsetWidth) s+=c.offsetWidth+4; }); n=Math.max(n,s); }); if(2*n+132+24<=b.clientWidth) break; }
+    classe(R,'ck-court',k>1);
   }
   /* un instrument ouvre sa section : mêmes en-têtes, mêmes clics que la main */
   function trouve(re){ var T=tetes(), i, j, h=null; for(i=0;i<re.length && !h;i++) T.forEach(function(t){ if(h) return; if(re[i].test(nom(t)) && !interieur(t).some(function(x){ return re[i].test(nom(x)); })){ h={h:t}; return; } interieur(t).forEach(function(x){ if(!h && re[i].test(nom(x))) h={p:t, h:x}; }); }); return h; }
@@ -477,6 +494,7 @@
   function classe(e, c, on){ if(e && e.classList.contains(c)!==!!on) e.classList.toggle(c, !!on); }
   function etat(){
     if(!bar || !actif()) return;
+    if(typeof LANG!=='undefined' && LANG!==langue) redit();
     var on=function(id){ var b=el(id); return !!b && b.classList.contains('on'); }, mep=on('pt-mep');
     appuie('ckObjet', on('pt-params')); appuie('ckScene', on('pt-scene')); appuie('ckMep', mep); classe(R,'ck-mep',mep);
     classe(el('ckUndo'),'ck-rien', el('undoBtn') && el('undoBtn').style.opacity==='0.5'); classe(el('ckRedo'),'ck-rien', el('redoBtn') && el('redoBtn').style.opacity==='0.5');
@@ -502,12 +520,12 @@
     etat();
   }
   function menu(on){ classe(R,'ck-menu',on); var b=el('ckMenu'); if(b) b.setAttribute('aria-expanded', String(!!on)); }
-  function seule(on){ menu(false); classe(R,'ck-seule',on); appuie('ckSeule',on); var b=el('ckSeule'); if(b){ var t=on?'Quitter la vue seule':'Vue seule'; b.title=t; b.setAttribute('aria-label',t); } redessine(); }
+  function seule(on){ menu(false); classe(R,'ck-seule',on); appuie('ckSeule',on); var b=el('ckSeule'); if(b){ nomme(b, on?'Quitter la vue seule':'Vue seule'); } redessine(); }
 
   /* Nuit ou Studio : mêmes classes et mêmes drapeaux que applyPrefs, sans toucher à PREFS */
   function theme(){
     var clair=(ST.theme==='studio'), b=el('ckTheme'); classe(R,'ck-studio',clair);
-    if(b){ b.lastChild.textContent=clair?'Studio':'Nuit'; b.title=clair?'Passer en Nuit':'Passer en Studio'; }
+    if(b){ b.lastChild.textContent=clair?'Studio':'Nuit'; nomme(b, clair?'Passer en Nuit':'Passer en Studio', ['title']); }
     if(!pret) return;
     UILIGHT=clair; UIKRAFT=false; UIMETAL=false;
     [R, D.body].forEach(function(e){ classe(e,'light',clair); ['kraft','metal','boisclair','boisfonce'].forEach(function(c){ classe(e,c,false); }); });
