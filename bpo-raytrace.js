@@ -347,7 +347,12 @@ fn ambSol(n : vec3f) -> vec3f {                 // ambient(n) de la vue
   let s = normalize(vec3f(U.sun.x, 0.12, U.sun.z)); let sc = U.sunCol.rgb * U.sunCol.w;
   let up = U.skyTop.rgb * 0.95 + U.skyHor.rgb * 0.35; let dn = U.skyHor.rgb * 0.16 + sc * max(U.sun.y, 0.0) * vec3f(0.09, 0.08, 0.05);
   return mix(dn, up, n.y * 0.5 + 0.5) + (U.skyHor.rgb * 0.22 + U.glow.rgb * 0.30) * max(dot(n, s) * 0.6 + 0.4, 0.0); }
-fn cote(q : vec2f) -> f32 { return dot(q, vec2f(-0.80, -0.60)) - (U.eau.z - 4.0) + (vnoise(q * 0.045 + 3.0) - 0.5) * 9.0; }
+/* decor BORD DE MER : crique et caps, memes formules que bpo-ambiance.js */
+fn capK(q : vec2f) -> f32 { return abs(dot(q, vec2f(0.6, -0.8))) - U.eau.z; }
+fn cote(q : vec2f) -> f32 { let u = dot(q, vec2f(0.6, -0.8)); let c = smoothstep(95.0, 330.0, abs(u) - U.eau.z);
+  return dot(q, vec2f(-0.80, -0.60)) - (U.eau.z - 4.0) + (vnoise(q * 0.045 + 3.0) - 0.5) * 9.0 - c * (150.0 + 130.0 * vnoise(vec2f(u * 0.006 + 11.0, 3.0))) - (vnoise(q * 0.021 + 7.0) - 0.5) * 52.0 * c; }
+fn pinede(q : vec2f) -> f32 { return smoothstep(0.40, 0.52, fbm4(q * 0.0095 + 4.0)); }
+fn cre(x : f32) -> f32 { return 1.0 - abs(2.0 * x - 1.0); }
 fn percee(p : vec3f) -> bool {
   if (U.lightN.w < 0.5) { return false; }
   let h = (p.xz - U.trou.xy) / U.trou.zw;
@@ -383,6 +388,34 @@ fn litiere(w : vec2f, cv : f32, px : f32) -> vec4f {
       let d0 = p - id - 0.5 - (vec2f(h1, h2) - 0.5) * 0.9; let k = cos(h1 * 6.2832); let q = sin(h1 * 6.2832); let d = vec2f(k * d0.x + q * d0.y, -q * d0.x + k * d0.y); let e = length(d * vec2f(1.0, 1.75 + 0.8 * d.x));
       if (e < 0.66) { top = z; c = mix(mix(vec3f(0.085, 0.048, 0.025), vec3f(0.205, 0.120, 0.056), h2), vec3f(0.150, 0.130, 0.055), step(0.9, h1)) * (0.62 + 0.55 * z) * (1.0 - 0.32 * (1.0 - smoothstep(0.0, 0.05, abs(d.y)))) * (1.0 - 0.35 * smoothstep(0.45, 0.66, e)); } } } }
   let vu = step(0.0001, top); return vec4f(mix(moy, c, lo * vu), mix(smoothstep(0.0, 1.0, cv), vu, lo)); }
+fn bosseMer(p : vec2f) -> f32 { return vnoise(p * 0.85) * 0.17 + vnoise(p * 2.1 + 4.0) * 0.060 + vnoise(p * 5.3) * 0.018; }
+/* decor BORD DE MER : g = pelouse deja calculee ; rend l'albedo, la normale par Np, la part mouillee par Mp */
+fn solMer(w : vec3f, N0 : vec3f, g : vec3f, r : f32, n1 : f32, n2 : f32, n3 : f32, Np : ptr<function, vec3f>, Mp : ptr<function, f32>) -> vec3f {
+  let q = w.xz - U.cen.xy; let s = cote(q); let px = pixel(w); let cp = smoothstep(50.0, 130.0, capK(q)); let ile = smoothstep(8.0, 14.0, s) * smoothstep(-0.9, -0.5, w.y); var N = N0; var mo = 0.0; let te = U.eau.x; let ea = U.eau.y;
+  let ter = mix(vec3f(0.170, 0.122, 0.072), vec3f(0.275, 0.225, 0.150), n2) * (0.70 + 0.5 * n1); let mq = mix(vec3f(0.026, 0.038, 0.016), vec3f(0.088, 0.098, 0.040), n2);
+  let ma = smoothstep(0.36, 0.52, fbm4(w.xz * 0.15 + 2.0) * 0.62 + n1 * 0.38 + 0.12 * smoothstep(80.0, 200.0, r)); var gar = mix(ter, mq, ma * 0.92);
+  gar = mix(gar, mix(vec3f(0.016, 0.026, 0.010), vec3f(0.050, 0.066, 0.024), vnoise(w.xz * 0.30) * 0.6 + vnoise(w.xz * 0.8) * 0.4), pinede(q) * smoothstep(55.0, 110.0, r) * 0.9);
+  var a = mix(mix(g, vec3f(0.185, 0.158, 0.066) * (0.6 + 0.75 * n2), 0.34 + 0.46 * smoothstep(0.40, 0.62, n1)), gar, smoothstep(12.0, 34.0, r + n1 * 18.0));
+  let sa = smoothstep(-9.0, -3.0, s + n1 * 5.0) * (1.0 - cp) * (1.0 - ile);
+  if (sa > 0.0) { var sb = mix(vec3f(0.475, 0.375, 0.245), vec3f(0.585, 0.480, 0.335), n2) * (0.90 + 0.16 * n1); let de = 1.0 - smoothstep(0.006, 0.030, px);
+    if (de > 0.0) { sb = sb * mix(1.0, 0.80 + 0.40 * vnoise(w.xz * 85.0), de); let cl = floor(w.xz / 0.13); let cd = fract(w.xz / 0.13) - 0.5 - (vec2f(hash12(cl), hash12(cl + 5.0)) - 0.5) * 0.6; let co = step(0.955, hash12(cl + 9.0)) * step(length(cd * vec2f(1.0, 1.6)), 0.10 + 0.12 * hash12(cl + 3.0)); sb = mix(sb, mix(vec3f(0.72, 0.68, 0.60), vec3f(0.26, 0.22, 0.18), step(0.6, hash12(cl + 2.0))), co * de); }
+    let se = 1.0 - smoothstep(-1.2, 0.6, s); let mv = 1.0 - smoothstep(0.05, 0.30, px); let b0 = bosseMer(w.xz);
+    N = normalize(N + vec3f(b0 - bosseMer(w.xz + vec2f(0.12, 0.0)), 0.0, b0 - bosseMer(w.xz + vec2f(0.0, 0.12))) / 0.12 * se * mv * sa);
+    let rp = dot(w.xz, vec2f(0.93, 0.37)) * 42.0 + vnoise(w.xz * 1.1) * 7.0 + vnoise(w.xz * 3.7) * 1.6; N = normalize(N + vec3f(0.93, 0.0, 0.37) * cos(rp) * 0.12 * se * sa * (1.0 - smoothstep(0.008, 0.035, px)) * smoothstep(0.35, 0.6, vnoise(w.xz * 0.4 + 3.0))); sb = sb * (1.0 + 0.07 * sin(rp) * se * (1.0 - smoothstep(0.01, 0.04, px)));
+    let lm = s + 1.9 + (vnoise(q * 0.30) - 0.5) * 2.4 + (vnoise(q * 1.3) - 0.5) * 0.7; sb = mix(sb, vec3f(0.055, 0.040, 0.026) * (0.6 + 0.9 * n2), 0.88 * exp(-lm * lm * 2.6) * smoothstep(0.40, 0.56, fbm4(w.xz * 4.5)));
+    let hu = smoothstep(-1.1, 0.5, s + (n1 - 0.5) * 1.2); sb = sb * mix(1.0, 0.44, hu); a = mix(a, sb, sa);
+    let W = 0.7 + 1.6 * (0.5 - 0.5 * sin(te * 0.42 + vnoise(q * 0.06) * 5.0)) * (0.6 + 0.6 * ea); let fi = smoothstep(W - 0.05, W + 0.35, s); let el = fbm4(w.xz * 3.2 + vec2f(te * 0.10, 0.0));
+    let ec = max((1.0 - smoothstep(0.02, 0.30, abs(s - W - 0.12 + (el - 0.5) * 0.7))) * smoothstep(0.30, 0.50, el + 0.12), fi * 0.55 * smoothstep(0.80, 0.96, cre(vnoise(w.xz * 2.6 + el * 2.0))));
+    a = mix(a, vec3f(0.33, 0.40, 0.36), fi * smoothstep(0.3, 2.6, s) * 0.42 * sa); a = mix(a, vec3f(0.80, 0.84, 0.85), clamp(ec, 0.0, 1.0) * 0.85 * sa); mo = sa * (hu * 0.45 + fi * 0.55) * (1.0 - clamp(ec, 0.0, 1.0)); N = normalize(mix(N, vec3f(0.0, 1.0, 0.0), mo * 0.8)); }
+  let pe = 1.0 - smoothstep(0.74, 0.90, N0.y); let ro = clamp(max(max(cp * smoothstep(-13.0, -5.0, s + (n1 - 0.5) * 9.0), cp * pe), max(ile * (0.45 + pe), smoothstep(70.0, 140.0, r) * pe)), 0.0, 1.0);
+  if (ro > 0.01) { let d = roche(w, px); let e = max(0.25, px * 0.8); var g4 = (vec3f(roche(w + vec3f(e, 0.0, 0.0), px), roche(w + vec3f(0.0, e, 0.0), px), roche(w + vec3f(0.0, 0.0, e), px)) - d) / e; g4 = g4 - N0 * dot(N0, g4); g4 = g4 * min(1.0, 0.45 / max(length(g4), 1e-4)); N = normalize(N - g4 * 5.2 * ro);
+    let bc = vnoise(vec2f(w.y * 0.42 + n1 * 1.6 + vnoise(w.xz * 0.03) * 4.0, 7.0)); let fi4 = vnoise(vec2f((w.x - w.z) * 0.16 + n1 * 1.5, w.y * 0.045));
+    var ca = mix(vec3f(0.265, 0.240, 0.200), vec3f(0.455, 0.420, 0.355), smoothstep(0.30, 0.70, fbm4(w.xz * 0.05 + w.y * 0.06))) * (0.74 + 1.35 * d) * (0.66 + 0.52 * bc) * (1.0 - 0.45 * (1.0 - smoothstep(0.12, 0.30, fi4)) * (1.0 - N.y));
+    ca = mix(ca, vec3f(0.42, 0.27, 0.15) * (0.8 + 0.8 * d), 0.45 * smoothstep(0.52, 0.66, fbm4(vec2f(w.x + w.z, w.y * 0.35) * 0.11)));
+    let bv = (n1 - 0.5) * 1.6; ca = mix(ca, vec3f(0.125, 0.115, 0.100) * (0.7 + d), 1.0 - smoothstep(-0.1, 1.7, w.y + bv)); ca = mix(ca, vec3f(0.050, 0.052, 0.030), 1.0 - smoothstep(-0.9, 0.0, w.y + bv * 0.4)); a = mix(a, ca, ro);
+    let vg = smoothstep(0.62, 0.84, N0.y + d * 0.25) * smoothstep(0.36, 0.50, n1 * 0.55 + fbm4(w.xz * 0.09) * 0.45) * smoothstep(3.0, 8.0, w.y); a = mix(a, mq * (0.8 + 0.5 * n1), vg * 0.92 * ro); mo = max(mo, ro * (1.0 - smoothstep(-0.9, 0.1, w.y)) * 0.35); }
+  *Np = N; *Mp = mo; return max(a, vec3f(0.0)); }
+var<private> solN : vec3f; var<private> solM : f32;
 fn solDecor(w : vec3f, N : vec3f) -> vec3f {
   let q = w.xz - U.cen.xy; let R0 = U.eau.z; let D = i32(U.eau.w + 0.5);
   let r = max(length(q) - R0 + 16.0, 0.0); let n1 = fbm4(w.xz * 0.35); let n2 = fbm4(w.xz * 3.1); let n3 = fbm4(w.xz * 0.021);
@@ -404,8 +437,7 @@ fn solDecor(w : vec3f, N : vec3f) -> vec3f {
     if (D == 3 && k > r1 + 3.0) { a = mix(asph, trot, step(0.35, fract(k / 46.0))); }
     if (abs(k - r0) < 0.08 || abs(k - r1) < 0.08) { a = vec3f(0.42); }
   } else if (D == 4) {
-    let s = cote(q); let sable = vec3f(0.52, 0.42, 0.28) * (0.86 + 0.22 * n2 + 0.10 * vnoise(w.xz * vec2f(9.0, 3.0)));
-    a = mix(a, sable, smoothstep(-9.0, -3.0, s + n1 * 5.0)); let hu = 1.0 - smoothstep(-1.25, -0.55, w.y); a = mix(a, sable * vec3f(0.50, 0.48, 0.46), hu);
+    var nm = N; var mm = 0.0; a = solMer(w, N, g, r, n1, n2, n3, &nm, &mm); solN = nm; solM = mm;
   } else if (mont5()) {                          // clairiere ; les versants sont poses par montagne()
     a = mix(g, vec3f(0.135, 0.122, 0.046) * (0.6 + 0.75 * n2), 0.16 + 0.42 * smoothstep(0.42, 0.66, n3 * 0.6 + n1 * 0.4));
   } else if (D == 5) {
@@ -642,23 +674,34 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
         spec = true; continue;
       }
       if (md > 13.5) {                                 // MER
-        let te = U.eau.x; let ea = U.eau.y; let q = h.p.xz - U.cen.xy; let s = cote(q); let far = length(U.camPos.xyz - h.p); var g = vec2f(0.0);
-        for (var i = 0; i < 6; i = i + 1) { let f = f32(i); let a = f * 1.9 + 0.4; let k = 0.32 * pow(1.75, f); let d = normalize(vec2f(cos(a), sin(a)) * 0.8 + vec2f(0.80, 0.60));
-          g = g + d * cos(dot(h.p.xz + 2.0 * vnoise(h.p.xz * 0.11 + f), d) * k + te * (0.75 + 0.4 * f)) * 0.036 * exp(-far * k * 0.0022); }
-        g = (g + (vec2f(vnoise(h.p.xz * 2.3 + te * 0.8), vnoise(h.p.xz * 2.3 + 9.0 - te * 0.7)) - 0.5) * 0.10 * exp(-far * 0.02)) * (0.35 + ea * 1.5);
-        let nM = normalize(vec3f(-g.x, 1.0, -g.y)); let pr = clamp((s - 1.0) * 0.055, 0.0, 1.0); let fr = min(0.02 + 0.98 * pow(1.0 - max(dot(nM, -rd), 0.0), 5.0), 0.78);
-        let am = ambHaut() + sc * max(sol.y, 0.0) * 0.28; var fond = mix(vec3f(0.10, 0.36, 0.34), vec3f(0.010, 0.062, 0.105), smoothstep(0.0, 0.8, pr)) * am; fond = mix(vec3f(0.46, 0.40, 0.28) * am, fond, smoothstep(0.0, 0.14, pr));
-        let va = s - 3.0 - 2.2 * sin(te * 0.42 + vnoise(q * 0.06) * 5.0) * (0.5 + 0.6 * ea); let nE = fbm4(h.p.xz * 1.7 + te * 0.12);
-        let ec = clamp((1.0 - smoothstep(0.0, 0.9, abs(va))) * smoothstep(0.32, 0.62, nE + 0.18) + (1.0 - smoothstep(0.0, 1.6, abs(s - 13.0 - 3.0 * sin(te * 0.3 + q.x * 0.03)))) * smoothstep(0.55, 0.75, nE) * ea, 0.0, 1.0) * 0.85;
-        L = L + thr * (mix(fond * (1.0 - fr), vec3f(0.86, 0.90, 0.92) * am, ec) + (1.0 - ec) * sc * pow(max(dot(nM, normalize(sol - rd)), 0.0), 260.0) * 1.6 * (fr + 0.08));
-        thr = thr * fr * (1.0 - ec); var rm = reflect(rd, nM); rm.y = abs(rm.y) + 0.02; rd = normalize(rm); ro = h.p + vec3f(0.0, 0.01, 0.0); spec = false; continue;
+        let te = U.eau.x; let ea = U.eau.y; let p = h.p.xz; let q = p - U.cen.xy; let s = cote(q); let V = -rd; let far = length(U.camPos.xyz - h.p); let pf = pixel(h.p) / max(sqrt(max(V.y, 0.0)), 0.08); let cp = smoothstep(40.0, 120.0, capK(q));
+        let vent = fbm4(q * 0.0075 + te * 0.004); let A = (0.35 + ea * 1.5) * (0.62 + 0.80 * vent) * (0.45 + 0.55 * smoothstep(4.0, 45.0, s)); let mer = vec2f(-0.80, -0.60);
+        var g = vec2f(0.0); let w = p + 2.6 * vec2f(vnoise(p * 0.045), vnoise(p * 0.045 + 17.0)); var va = 0.0; var ht = 0.0;
+        for (var i = 0; i < 10; i = i + 1) { let f = f32(i); let k = 0.1428 * pow(1.64, f); let an = sin(f * 4.1 + 0.6) * (0.35 + 0.10 * f); let d = mat2x2f(cos(an), sin(an), -sin(an), cos(an)) * (-mer); let ph = dot(w, d) * k - te * sqrt(9.8 * k) * 0.62 + f * 1.7; let x = pf * k * 0.42; let fa = 1.0 / (1.0 + x * x * x); let st = select(0.046, 0.030, i < 3);
+          let e = exp(sin(ph) - 1.0); g = g + d * cos(ph) * e * st * 1.7 * fa; ht = ht + e * fa * step(f, 3.5) * 0.3; va = va + st * st * 0.55 * (1.0 - fa * fa); }
+        g = g + (vec2f(vnoise(p * 2.9 + te * 0.9), vnoise(p * 2.9 + 9.0 - te * 0.8)) - 0.5) * 0.13 * exp(-far * 0.03);
+        let al = dot(q, vec2f(0.6, -0.8)); let ph = s / 10.5 + te * 0.105 + (vnoise(q * 0.030) - 0.5) * 1.5; let id = floor(ph); let f = ph - id; let zo = smoothstep(2.4, 5.0, s) * (1.0 - smoothstep(15.0, 31.0, s)) * (1.0 - 0.6 * cp); let sg = smoothstep(0.30, 0.55, vnoise(vec2f(al * 0.040 + id * 5.7, id * 7.3))) * zo * (0.55 + 0.55 * ea);
+        g = g + mer * (0.42 * exp(-(1.0 - f) * 8.0) - 0.12 * exp(-f * 6.0)) * sg / max(A, 0.25); g = g * A;
+        let nM = normalize(vec3f(-g.x, 1.0, -g.y)); let sig = 0.0016 + va * A * A + 0.0012 * vent; let NV = max(dot(nM, V), 0.0); let fr = min(0.02 + 0.98 * pow(1.0 - min(1.0, NV + sqrt(sig) * 0.55), 5.0), 0.80);
+        let am = ambHaut() + sc * max(sol.y, 0.0) * 0.28; let Vy = max(V.y, 0.0);
+        let dep = clamp(pow(max(s + 6.0, 0.0), 1.15) * 0.085 - 1.05, 0.0, 5.9) + max(0.0, s - 36.0) * 0.055; let cr = sqrt(1.0 - (1.0 - Vy * Vy) * 0.565); let fo = p - V.xz / max(Vy, 0.12) * min(dep, 3.0) * 0.35; let tr = exp(-dep * (1.0 + 1.0 / cr) * vec3f(0.40, 0.082, 0.062));
+        let cau = pow(max(cre(vnoise(fo * 1.5 + te * 0.35) * 0.5 + vnoise(fo * 2.3 - te * 0.28) * 0.5), 0.0), 5.0) * exp(-dep * 0.45) * exp(-far * 0.02);
+        let fd = mix(vec3f(0.50, 0.43, 0.30) * (0.80 + 0.30 * vnoise(fo * 0.5)) * (1.0 + 0.9 * cau * max(sol.y, 0.0)), vec3f(0.030, 0.044, 0.026), max(smoothstep(0.47, 0.57, fbm4(q * 0.040 + 20.0)) * smoothstep(1.6, 3.2, dep), cp * 0.8 * smoothstep(0.40, 0.55, fbm4(q * 0.09))));
+        var bd = fd * tr + vec3f(0.0065, 0.050, 0.082) * (1.0 - tr); bd = (bd + vec3f(0.010, 0.105, 0.088) * (ht * 0.10 * A * smoothstep(0.0, 0.5, 1.0 - Vy) + sg * exp(-(1.0 - f) * 6.0) * 0.9)) * am;
+        let H = normalize(sol + V); let nh = max(dot(nM, H), 1e-3); let t2 = (1.0 - nh * nh) / (nh * nh); let hv = 0.02 + 0.98 * pow(1.0 - max(dot(H, V), 0.0), 5.0); let gl = sc * min(exp(-t2 / (2.0 * sig)) / (25.0 * sig * nh * nh * nh * nh) * hv / max(Vy, 0.06) * max(sol.y + 0.05, 0.0), 2.6);
+        let pe = p + vec2f(vnoise(p * 0.7 + te * 0.10), vnoise(p * 0.7 + 5.0 - te * 0.08)) * 1.4; let la = smoothstep(0.62, 0.94, max(cre(vnoise(pe * 1.15)), cre(vnoise(pe * 2.7 + 3.0)) * 0.96)) * (1.0 - smoothstep(0.10, 0.6, pf)) + 0.42 * smoothstep(0.10, 0.6, pf); let nE = fbm4(p * 1.6 + te * 0.12);
+        var ec = sg * (1.15 * exp(-f * 12.0) * smoothstep(0.28, 0.50, nE + 0.12) + 0.80 * exp(-f * 2.4) * la) + (1.0 - smoothstep(3.0, 9.0, s)) * la * 0.60 * (1.0 - cp);
+        ec = ec + cp * (1.0 - smoothstep(1.5, 7.0 + 3.0 * sin(te * 0.5 + al * 0.05), s)) * smoothstep(0.34, 0.60, nE + 0.10) + smoothstep(0.70, 0.80, fbm4(vec2f(dot(p, mer), dot(p, vec2f(0.6, -0.8)) * 0.45) * 0.11 + te * vec2f(0.05, 0.01)) * 0.75 + nE * 0.30) * smoothstep(60.0, 140.0, s) * smoothstep(0.25, 0.9, ea) * 0.8; ec = clamp(ec, 0.0, 1.0) * 0.90;
+        L = L + thr * (mix(bd * (1.0 - fr), vec3f(0.80, 0.84, 0.86) * am, ec) + (1.0 - ec) * gl);
+        thr = thr * fr * (1.0 - ec); var rm = reflect(rd, nM); rm.y = abs(rm.y) + 0.015 + sqrt(sig) * 0.8; rd = normalize(rm); ro = h.p + vec3f(0.0, 0.01, 0.0); spec = false; continue;
       }
       if (md > 7.5 || sousEau) {                       // TERRAIN, ECORCE, BATI, et tout ce qui est sous l'eau : diffus
         var al = albedo; var em = vec3f(0.0); var ombreV = 1.0;
         if (md < 5.5) {                                // objet immergé : couleur de sa tuile s'il en a une
           let ly = i32(m2.w + 0.5) - 1; if (md > 3.5 && ly >= 0) { let ld = lodAt(u32(h.tri), h.p, ng, rd, f32(textureDimensions(vtex).x)); al = pow(textureSampleLevel(vtex, gsamp, uvAt(u32(h.tri), h.bary), ly, ld).rgb, vec3f(2.2)); }
         }
-        else if (md < 8.5) { al = solDecor(h.p, n);
+        else if (md < 8.5) { if (i32(U.eau.w + 0.5) == 4 && n.y < 0.0) { n = -n; } solM = 0.0; al = solDecor(h.p, n);
+          if (i32(U.eau.w + 0.5) == 4) { n = solN; if (solM > 0.004) { var r4 = reflect(rd, n); r4.y = abs(r4.y) + 0.02; let f4 = (0.02 + 0.75 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0)) * solM; al = al * (1.0 - f4); em = ambBase(normalize(r4)) * f4; } }
           if (mont5()) { ombreV = vc.r; if (n.y < 0.0) { n = -n; } let rm5 = max(length(h.p.xz - U.cen.xy) - U.eau.z + 16.0, 0.0); let kv = smoothstep(12.0, 60.0, rm5 + fbm4(h.p.xz * 0.35) * 20.0); if (kv > 0.001) { var nv = n; al = mix(al, montagne(h.p, n, &nv), kv); n = nv; } } }
         else if (md < 9.5) { let re = fbm4(vec2f(atan2(n.z, n.x) * 5.0, h.p.y * 2.6)) + 0.3 * vnoise(h.p.xy * 17.0); al = vc * (0.45 + 0.95 * re); if (i32(U.eau.w + 0.5) == 6) { al = mix(al, vec3f(0.040, 0.060, 0.016) * (0.6 + 0.9 * re), 0.75 * smoothstep(0.40, 0.62, fbm4(h.p.xz * 1.7 + h.p.y * 0.55) + 0.22 * n.y - 0.16 * n.z - 0.012 * max(h.p.y, 0.0))); } }
         else if (md < 10.5) {

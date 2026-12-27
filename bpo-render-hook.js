@@ -120,7 +120,7 @@
     var RG = RENDER_GRASS_R / 3.4;
     if (RG > 0 && D.dec !== 3 && o[1] < 40 && !(window.PREFS && PREFS.grass === 0)) {
       var px = function (m) { if (!m) return null; var W = m.c.width, d = m.g.getImageData(0, 0, W, W).data, b = m.bb; return function (x, z) { var u = (x - b[0]) / b[2], v = (z - b[1]) / b[3]; return u > 0 && v > 0 && u < 1 && v < 1 && d[((v * W | 0) * W + (u * W | 0)) * 4] > 76; }; };
-      var surPied = px(D.pied), surTrou = px(D.trou), k0 = Math.max(0, 1 - 12 / Math.max(12, Math.hypot(o[0] - D.cible[0], o[1] - D.cible[1], o[2] - D.cible[2]))) * 0.9, k0 = D.dec === 5 || D.dec === 6 ? Math.max(k0, 1 - 10 / Math.max(10, Math.hypot(o[0] - D.cible[0], o[1] - D.cible[1], o[2] - D.cible[2]))) : k0, /* décor MONTAGNE et FORÊT : comme la vue */ X0 = D.cible[0] + (o[0] - D.cible[0]) * k0, Z0 = D.cible[2] + (o[2] - D.cible[2]) * k0;
+      var surPied = px(D.pied), surTrou = px(D.trou), k0 = Math.max(0, 1 - 12 / Math.max(12, Math.hypot(o[0] - D.cible[0], o[1] - D.cible[1], o[2] - D.cible[2]))) * 0.9, k0 = D.dec === 4 || D.dec === 5 || D.dec === 6 ? Math.max(k0, 1 - 10 / Math.max(10, Math.hypot(o[0] - D.cible[0], o[1] - D.cible[1], o[2] - D.cible[2]))) : k0, /* décors BORD DE MER, MONTAGNE et FORÊT : comme la vue */ X0 = D.cible[0] + (o[0] - D.cible[0]) * k0, Z0 = D.cible[2] + (o[2] - D.cible[2]) * k0;
       var nb = Math.min(170000, Math.round(Math.PI * RG * RG * 78)), bh = lot(nb * 3, mat(7, { alpha: 0.9 }), { vn: 1, col: 1 }), w3 = 0;
       for (var ib = 0; ib < nb; ib++) {
         var ra = Math.sqrt(rnd()) * RG, an = rnd() * 6.2832, x = X0 + Math.cos(an) * ra, z = Z0 + Math.sin(an) * ra, H = (0.05 + 0.075 * rnd()) * (1 - smooth(0.6 * RG, RG, ra)), av = rnd() * 6.2832, pe = 0.2 + 0.7 * rnd(), to = rnd(), qx = x - D.cen[0], qz = z - D.cen[1];
@@ -130,7 +130,7 @@
         if (D.dec > 5 && Math.hypot(qx, qz) > D.flat - (D.dec === 7 ? 8 : -6)) continue;
         var y = D.relief(x, z) - 0.03, dx = Math.cos(av), dz = Math.sin(av), W1 = 0.0065 * (1 + Math.hypot(o[0] - x, o[1] - y, o[2] - z) * 0.16), lx = dx * pe * H + 0.05 * H, lz = dz * pe * H + 0.03 * H;
         var pt = function (k, c2) { var w4 = c2 * W1 * (1 - k * 0.92); return [x + lx * k * k - dz * w4, y + H * k * (1 - 0.22 * k * pe), z + lz * k * k + dx * w4]; }, p0 = pt(0, -1), p1 = pt(0, 1), p2 = pt(0.6, -1), p3 = pt(0.6, 1), p4 = pt(1, 0), nl = 1 / Math.hypot(dx * 0.45, 1, dz * 0.45), N3 = [dx * 0.45 * nl, nl, dz * 0.45 * nl];
-        [[p0, p1, p3], [p0, p3, p2], [p2, p3, p4]].forEach(function (T3) { for (var v = 0; v < 3; v++) { bh.p.set(T3[v], w3 * 9 + v * 3); bh.vn.set(N3, w3 * 9 + v * 3); } bh.col[w3 * 3] = 0.075 + 0.060 * to; bh.col[w3 * 3 + 1] = 0.115 + 0.050 * to; bh.col[w3 * 3 + 2] = 0.024 + 0.018 * to; w3++; });
+        [[p0, p1, p3], [p0, p3, p2], [p2, p3, p4]].forEach(function (T3) { for (var v = 0; v < 3; v++) { bh.p.set(T3[v], w3 * 9 + v * 3); bh.vn.set(N3, w3 * 9 + v * 3); } var se = D.dec === 4 ? 0.25 + 0.65 * (to * 7.3 % 1) : 0; bh.col[w3 * 3] = (0.075 + 0.060 * to) * (1 - se) + 0.200 * se; bh.col[w3 * 3 + 1] = (0.115 + 0.050 * to) * (1 - se) + 0.172 * se; bh.col[w3 * 3 + 2] = (0.024 + 0.018 * to) * (1 - se) + 0.072 * se; w3++; });
       }
       if (w3) { bh.n = w3; B.push(bh); }
     }
