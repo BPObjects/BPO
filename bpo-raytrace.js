@@ -212,6 +212,7 @@ fn nrmAt(tri : u32, b : vec2f) -> vec3f {
   return normalize(s);
 }
 
+/*PLUS:BOSSE*/
 const PI = 3.14159265;
 const INF = 1e30;
 
@@ -325,7 +326,7 @@ fn ambBase(dd : vec3f) -> vec3f {
 fn ambSky(dd : vec3f) -> vec3f {
   let d = normalize(vec3f(dd.x, max(dd.y, 0.0005), dd.z)); var c = ambBase(d); let mu = max(dot(d, U.sun.xyz), 0.0);
   let sc = U.sunCol.rgb * U.sunCol.w;
-  if (d.y > 0.01) {
+  if (d.y > 0.01/*PLUS:CIEL*/) {
     let p = d.xz / (d.y + 0.16);
     let n = fbm4(p * vec2f(0.55, 1.5) + vec2f(U.glow.w * 0.011, 2.0)); let m = fbm4(p * vec2f(2.2, 5.0) + 7.0);
     let k = smoothstep(0.50, 0.84, n * 0.78 + m * 0.26) * smoothstep(0.01, 0.16, d.y);
@@ -333,6 +334,7 @@ fn ambSky(dd : vec3f) -> vec3f {
     c = mix(c, lit, k * 0.55);
   }
   c = c + U.glow.rgb * pow(mu, 700.0) * 5.0 + sc * smoothstep(0.99988, 0.99996, mu) * 26.0 * smoothstep(-0.01, 0.01, d.y);
+  /*PLUS:NUAGES*/
   return c;
 }
 fn brumeF(w : vec3f, d : vec3f, t : f32) -> f32 {
@@ -657,6 +659,7 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
         let lodL = lodAt(u32(h.tri), h.p, ng, rd, f32(textureDimensions(vtex).x));
         let txL = textureSampleLevel(vtex, gsamp, uvAt(u32(h.tri), h.bary), layerL, lodL);
         albedo = pow(txL.rgb, vec3f(2.2));
+        /*PLUS:RELIEF*/
       }
       /* MODE 4 = FEUILLAGE : 30 % des rayons TRAVERSENT, teintes — c'est le
          contre-jour d'un houppier. MODE 5 = STAFFAGE PHOTOGRAPHIQUE (personnages,
@@ -761,6 +764,7 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
       rd = cosineDir(n);
       thr = thr * albedo * (1.0 - metal) / (1.0 - pSpec); spec = false; ro = p; if (gain < 1.05) { if (amb) { L = L + thr * ambSol(n) * 0.40; } gain = 1.35; }
     }
+    /*PLUS:GARDE*/
     // roulette russe
     if (b > 2) {
       let q = clamp(max(thr.x, max(thr.y, thr.z)), 0.05, 0.95);
@@ -944,8 +948,17 @@ fn main(@builtin(global_invocation_id) g : vec3u) {
        Bord franc au demi-niveau du masque interpole : l'accumulation lisse. Ce programme n'est compile que si la
        scene contient une tole percee, les autres gardent le leur a l'identique. (Mesure : une seconde texture
        dans la boucle de parcours, ou des select() a la place du if, doublent le temps de rendu.) */
+    /* RELIEF ET NUAGES de la vue (niveaux Belle et Maximale) : meme principe, le programme ne change que si la scene s'en sert.
+       Le relief d'une matiere est porte par ior (10 + metres). A appeler avant activeMasques. */
+    var SOURCE = WGSL_TRACE, PLUS = {"CIEL": " && U.skyTop.w < 0.5", "NUAGES": "if (U.skyTop.w > 0.5) { let k = textureSampleLevel(skytex, gsamp, d.xz / (1.0 + d.y) * 0.5 + 0.5, 0.0); c = c * (1.0 - k.a) + k.rgb; }", "BOSSE": "/* RELIEF lu sur la photo de la matiere, meme calcul que la vue : pente de la luminance,\n   portee en metres par le triangle. amp = hauteur en metres (signee). */\nfn bosse(tri : u32, n : vec3f, uv : vec2f, couche : i32, lod : f32, amp : f32) -> vec3f {\n  let a0 = tris[tri * 3u].xyz; let e1 = tris[tri * 3u + 1u].xyz - a0; let e2 = tris[tri * 3u + 2u].xyz - a0;\n  let N = cross(e1, e2); let k = dot(N, N); if (k < 1e-16) { return n; }\n  let q0 = uvs[tri * 3u]; let d1 = uvs[tri * 3u + 1u] - q0; let d2 = uvs[tri * 3u + 2u] - q0;\n  let a = cross(e2, N) / k; let b = cross(N, e1) / k; let gu = a * d1.x + b * d2.x; let gv = a * d1.y + b * d2.y;\n  let e = max(1.5, exp2(lod)) / f32(textureDimensions(vtex).x); let l = vec3f(0.3, 0.59, 0.11);\n  let hu = dot(textureSampleLevel(vtex, gsamp, uv + vec2f(e, 0.0), couche, lod).rgb - textureSampleLevel(vtex, gsamp, uv - vec2f(e, 0.0), couche, lod).rgb, l) / (2.0 * e);\n  let hv = dot(textureSampleLevel(vtex, gsamp, uv + vec2f(0.0, e), couche, lod).rgb - textureSampleLevel(vtex, gsamp, uv - vec2f(0.0, e), couche, lod).rgb, l) / (2.0 * e);\n  var g = (gu * hu + gv * hv) * amp * 2.0; g = g - n * dot(n, g); let m = length(g); g = g * min(1.0, 0.9 / max(m, 1e-4));\n  return normalize(n - g);\n}", "RELIEF": "if (m1.w > 4.5 && ior > 5.0) { n = bosse(u32(h.tri), n, uvAt(u32(h.tri), h.bary), layerL, lodL, ior - 10.0); }", "GARDE": "if (ior > 5.0) { let nf = select(ng, -ng, dot(ng, n) < 0.0); let s = dot(rd, nf); if (s <= 0.0) { rd = normalize(rd - (2.0 * s - 1e-3) * nf); } }"};
+    R.activeRelief = function (suite) {
+      for (var k in PLUS) SOURCE = SOURCE.split('/*PLUS:' + k + '*/').join(PLUS[k]);
+      if (suite) return;   /* activeMasques compile l'ensemble */
+      R.pipe = device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code: SOURCE }), entryPoint: 'main' } });
+      if (R.buffers.tris) { R._makeBinds(); R.reset(); }
+    };
     R.activeMasques = function (nx, ny, S) {
-      var c = WGSL_TRACE, dem = 0.5 / S, m = function (a, b) { c = c.replace(a, b); };
+      var c = SOURCE, dem = 0.5 / S, m = function (a, b) { c = c.replace(a, b); };
       m('/*MASQUES:OU*/', ' || layer <= -2');
       m('/*MASQUES:TUILE*/', 'var uvt = uvh; var cou = layer; var seuil = 0.5; if (layer <= -2) { let u = fract(uvh) * vec2f(' + nx + '.0, ' + ny + '.0); let t = floor(u);' +
         ' uvt = clamp(u - t, vec2f(' + dem + '), vec2f(' + (1 - dem) + ')); cou = -2 - layer + i32(t.y) * ' + nx + ' + i32(t.x); } else { seuil = rnd(); }');
@@ -1064,6 +1077,15 @@ fn main(@builtin(global_invocation_id) g : vec3u) {
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
     device.queue.writeTexture({ texture: R.skytex }, new Uint8Array([110, 150, 210, 255]), { bytesPerRow: 4 }, [1, 1]);
     R.useSky = 0;
+    /* nuages en volume de la vue : { n, d } en demi-flottants, couleur deja ponderee par la couverture */
+    R.setNuages = function (c) {
+      try {
+        var t = device.createTexture({ size: [c.n, c.n], format: 'rgba16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+        device.queue.writeTexture({ texture: t }, c.d, { bytesPerRow: c.n * 8 }, [c.n, c.n]);
+        if (R.skytex) { try { R.skytex.destroy(); } catch (e) {} }
+        R.skytex = t; R.nua = 1; if (R.buffers.tris) { R._makeBinds(); R.reset(); }
+      } catch (e) { console.warn('setNuages:', e); }
+    };
     R.setSkyTex = function (bmp) {
       try {
         if (!bmp) { R.useSky = 0; if (R.buffers.tris) { R.reset(); } return; }
@@ -1187,7 +1209,7 @@ fn main(@builtin(global_invocation_id) g : vec3u) {
       const sd = norm(e.sunDir);
       u.set([sd[0], sd[1], sd[2], e.sunAngle || 0.05], 20);
       u.set([e.sunColor[0], e.sunColor[1], e.sunColor[2], e.sunIntensity == null ? 3.0 : e.sunIntensity], 24);
-      u.set([e.skyTop[0], e.skyTop[1], e.skyTop[2], R.useSky ? 1 : 0], 28);
+      u.set([e.skyTop[0], e.skyTop[1], e.skyTop[2], (A ? A.nua && R.nua : R.useSky) ? 1 : 0], 28);
       u.set([e.skyHor[0], e.skyHor[1], e.skyHor[2], Math.atan2(sd[0], sd[2])], 32);   /* azimut du soleil : la voute photo tourne avec lui */
       u.set([e.skyGround[0], e.skyGround[1], e.skyGround[2], e.skyInt == null ? 1.0 : e.skyInt], 36);
       u.set([R.nLights || 0, A ? 1 : 0, A ? A.lamp : 0, A && A.trou ? 1 : 0], 40);

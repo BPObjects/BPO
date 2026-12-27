@@ -136,7 +136,7 @@
   function envDecor(D) {
     var C = D.ciel, t = D.trou;
     return { sunDir: D.dir.slice(), sunColor: C.sun, sunIntensity: 1, sunAngle: 0.008, skyTop: C.zen, skyHor: C.hor, skyGround: [0, 0, 0], skyInt: 1, expo: 1, warm: 0,
-      amb: { glow: C.glow, ex: C.ex, lamp: C.lamp, tv: D.tv, te: D.te, eau: D.eau, flat: D.flat, dec: D.dec, cen: D.cen, trou: t ? t.bb : null } };
+      amb: { glow: C.glow, ex: C.ex, lamp: C.lamp, tv: D.tv, te: D.te, eau: D.eau, flat: D.flat, dec: D.dec, cen: D.cen, trou: t ? t.bb : null, nua: D.nuages ? 1 : 0 } };
   }
 
   /* ---- extraction de la scène (triangles + matériaux) ---- */
@@ -428,7 +428,9 @@
            déjà dans le rendu quand il était peint d'un aplat (0.62), pour que
            passer au veinage change son DESSIN et non son éclat. */
         var _rg = (f.txm && f.rgh != null) ? +f.rgh : (_mur ? 0.62 : (opaque ? 0.95 : 0.85));
-        var _mt = (f.txm && f.met != null) ? +f.met : 0;
+        var _mt = (f.txm && f.met != null) ? +f.met : 0, _re = 0;
+        /* matière de la vue (niveaux Belle et Maximale) : relief en mètres, poli, métal */
+        if (_mur && DECOR && BPO_ambiance.matiere) { var _ma = BPO_ambiance.matiere(tex); if (_ma) { _re = _ma[0]; _rg = _ma[1]; _mt = _ma[2]; } }
         if (f.txm) { _rg = Math.max(0.02, Math.min(1, _rg)); _mt = Math.max(0, Math.min(1, _mt)); }
         var kV = (f.txm ? ('mat_' + _rg.toFixed(2) + '_' + _mt.toFixed(2) + '_')
                         : (_mur ? 'mur_' : (opaque ? 'stf_' : 'veg_'))) + tex;  /* cles distinctes : meme tuile, materiau different */
@@ -444,7 +446,7 @@
            feuille et un fantome sur une personne. Rugosite plus haute et albedo
            moins reflechissant : une etoffe n'est pas un limbe cire. */
         var mV = { albedo: [srgb2lin(vs.col[0] / 255), srgb2lin(vs.col[1] / 255), srgb2lin(vs.col[2] / 255)],
-                   metal: _mt, rough: _rg, alpha: 1, ior: 1.5,
+                   metal: _mt, rough: _rg, alpha: 1, ior: _re ? 10 + _re : 1.5,
                    leaf: opaque ? 2 : 1, leafLayer: vegLayers[tex] + 1, emissive: [0, 0, 0] };
         var iV = mats.length; mats.push(mV); matMap[kV] = iV; return iV;
       }
@@ -920,6 +922,7 @@
       renderer.setScene({ triangles: sc.triangles, materials: sc.materials, bulk: sc.bulk });
       _tick('setScene/BVH');
       var _Q = sc.masques, _M = _Q.M;
+      if (DECOR && renderer.activeRelief && (DECOR.nuages || sc.materials.some(function (m) { return m.ior > 5; }))) renderer.activeRelief(_M.length > 0);
       if (_M.length) renderer.activeMasques(_Q.nx, _Q.ny, _Q.S);
       /* tuiles de feuillage -> tableau de textures du moteur (ordre = couches) */
       if (sc.vegTiles && (sc.vegTiles.length || _M.length) && renderer.setVegTiles) {
@@ -966,6 +969,7 @@
       }
       renderer.setCamera(getCamera(W / H));
       renderer.setEnv(env);
+      if (DECOR && DECOR.nuages && renderer.setNuages) renderer.setNuages(DECOR.nuages);
       if (DECOR && DECOR.trou) renderer.setGroundTex(await createImageBitmap(DECOR.trou.c));   /* masque des bassins */
       renderer.setOpts({ bounces: DECOR ? 7 : 5 });
       console.log('[rendu] demarrage :', _TL.join(' | '), '| tris=' + (sc.total || sc.triangles.length));
@@ -990,7 +994,8 @@
     }
     function applySun() {
       env.sunDir = dirFromAzEl(az, el);
-      if (DECOR) { var C = BPO_ambiance.ciel(el); env.sunColor = C.sun; env.skyTop = C.zen; env.skyHor = C.hor; env.amb.glow = C.glow; env.amb.ex = C.ex; env.amb.lamp = C.lamp; applyLights(); }
+      if (DECOR) { var C = BPO_ambiance.ciel(el); env.sunColor = C.sun; env.skyTop = C.zen; env.skyHor = C.hor; env.amb.glow = C.glow; env.amb.ex = C.ex; env.amb.lamp = C.lamp; applyLights();
+        var _d = env.sunDir, _v = DECOR.dir; env.amb.nua = DECOR.nuages && _d[0] * _v[0] + _d[1] * _v[1] + _d[2] * _v[2] > 0.995 ? 1 : 0; }   /* la carte des nuages est éclairée par le soleil de la vue : s'il bouge, nuages simples */
       else env.sunColor = sunTint(el);
       renderer.setEnv(env);                 // recharge les uniformes + reset
     }
