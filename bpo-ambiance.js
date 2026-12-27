@@ -392,9 +392,12 @@ const VS_VEG = LIB+`
 layout(location=4)in vec4 ia;layout(location=5)in vec2 ib;uniform float uG;
 layout(location=0)in vec2 q;layout(location=1)in vec4 cs;layout(location=2)in vec4 nr;layout(location=3)in vec4 tk;
 uniform vec3 uR,uU;out vec3 vW,vN,vC;out vec3 vT;out float vDc;flat out float vCo;out float vOm;
-void main(){vOm=1.;vCo=0.;float fo=length(ib);vec2 rt=ib/max(fo,.001);vDc=1.-clamp(fo,0.,1.);float an=nr.w+uVent*.30*sin(uTv*2.6+nr.w*11.);float s=sin(an),k=cos(an);vec2 r=mat2(k,s,-s,k)*q*cs.w*abs(ia.w)*uG;
-  vec3 c=cs.xyz*abs(ia.w);c=vec3(rt.x*c.x+rt.y*c.z,c.y,-rt.y*c.x+rt.x*c.z)+ia.xyz;float HH=max(c.y-ia.y,0.);c.xz+=souffle(c.xz,HH)+uVent*vec2(sin(uTv*4.1+c.x*2.3+c.y*3.1),cos(uTv*3.6+c.z*2.7+c.y*2.2))*.035*min(HH*.6,1.);r*=1.+.05*uVent*sin(uTv*3.+nr.w*9.);
-  vW=c+uR*r.x+uU*r.y;vN=vec3(rt.x*nr.x+rt.y*nr.z,nr.y,-rt.y*nr.x+rt.x*nr.z);vC=tk.rgb;float ce=floor(tk.w);vT=vec3((vec2(q.x,-q.y)*.5+.5)*vec2(.25,.5)+vec2(mod(ce,4.)*.25,floor(ce/4.)*.5),fract(tk.w));
+// graminées : point à la distance h du pied, incliné par la rafale qui passe ; longueur gardée, pied fixe
+vec3 penche(vec2 q,float h,float g){float ra=.5+.32*sin(uTv*.55-q.x*.11-q.y*.07)+.18*sin(uTv*1.27-q.x*.23+q.y*.05);
+  vec2 d=uVent*(vec2(.92,.38)*(ra*.36+.05*sin(uTv*3.1+g))+vec2(.7,-.5)*sin(uTv*2.1+q.x*.9+q.y*.7+g*.35)*.09*(.4+ra));float f=1./sqrt(1.+dot(d,d));return vec3(d.x*f,f-1.,d.y*f)*h;}
+void main(){vOm=1.;vCo=0.;float fo=length(ib);vec2 rt=ib/max(fo,.001);vDc=1.-clamp(fo,0.,1.);float ce=floor(tk.w);bool br=ce>3.5&&ce<4.5,he=br||(ce>5.5&&ce<6.5&&nr.y>.999);float an=nr.w+(he?0.:uVent*.30*sin(uTv*2.6+nr.w*11.));float s=sin(an),k=cos(an);vec2 r=mat2(k,s,-s,k)*q*cs.w*abs(ia.w)*uG;
+  vec3 c=cs.xyz*abs(ia.w);c=vec3(rt.x*c.x+rt.y*c.z,c.y,-rt.y*c.x+rt.x*c.z)+ia.xyz;float HH=max(c.y-ia.y,0.);if(!he){c.xz+=souffle(c.xz,HH)+uVent*vec2(sin(uTv*4.1+c.x*2.3+c.y*3.1),cos(uTv*3.6+c.z*2.7+c.y*2.2))*.035*min(HH*.6,1.);r*=1.+.05*uVent*sin(uTv*3.+nr.w*9.);}
+  vW=c+uR*r.x+uU*r.y;if(he)vW+=penche(ia.xz,br?(q.y+1.)*cs.w*abs(ia.w)*uG:HH,nr.w*11.);vN=vec3(rt.x*nr.x+rt.y*nr.z,nr.y,-rt.y*nr.x+rt.x*nr.z);vC=tk.rgb;vT=vec3((vec2(q.x,-q.y)*.5+.5)*vec2(.25,.5)+vec2(mod(ce,4.)*.25,floor(ce/4.)*.5),fract(tk.w));
   if(ce>6.5){vCo=1.;vec2 e=vec2(dot(vN,uR),dot(vN,uU));float l=length(e);e=l>.02?e/l:vec2(.3,-.95);float t=cs.w*abs(ia.w)*min(uG,uDec>5.5?1.6:9.),al=t*max(l,.42),ac=t*.62*(e.x<0.?-1.:1.);
     vW=c+uR*(e.x*q.x*al-e.y*q.y*ac)+uU*(e.y*q.x*al+e.x*q.y*ac);vN=normalize(vec3(vN.x*.62,.62,vN.z*.62));}
   vec3 z=vW;if(uMirror>.5)z.y=2.*uWy-z.y;gl_Position=uVP*vec4(z,1.);}`;
