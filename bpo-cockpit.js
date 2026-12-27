@@ -1,17 +1,21 @@
 /* ============================================================================
-   bpo-cockpit.js : le Cockpit, disposition activable de BPO (étape 1, 27/12/2026)
+   bpo-cockpit.js : le Cockpit, disposition activable de BPO (étape 2, 27/12/2026)
    ----------------------------------------------------------------------------
    Actif seulement quand <html> porte la classe `cockpit` : Préférences, « Cockpit (essai) ». Sans elle, ce module n'ajoute rien
    à la page. Jamais sur téléphone (html.tel), sous 900 px de large, ni dans l'ancien moteur (BPO_OLD_ENGINE).
    Il HABILLE l'existant : aucun élément de l'application n'est déplacé ni renommé. Les boutons de la barre du haut cliquent les
    boutons d'origine (masqués par le style) et lisent leur état ; le menu EST #langbar, montré autrement.
-   Choix gardé à part, clé BPO_UI {on, theme} : PREFS (thème, couleurs) n'est jamais modifié.
+   GAUCHE (étape 2) : un rail de cinq entrées ouvre un volet unique, qui est #sidebar (catalogue) ou #libPanel (bibliothèque).
+   Parcourir ne change pas l'objet : buildCatList est rappelé avec la branche du volet, et BRANCH ne bascule qu'au vrai choix.
+   Le volet se referme après le choix, sauf punaise.
+   Choix gardé à part, clé BPO_UI {on, theme, pin} : PREFS (thème, couleurs) n'est jamais modifié.
    Un seul nom global : BPO_COCKPIT.
    ============================================================================ */
 (function(){
   'use strict';
-  var R=document.documentElement, D=document, ST={on:0, theme:'nuit'}, pret=false, bar=null, libPliee=false;
-  try{ var s0=JSON.parse(localStorage.getItem('BPO_UI')||'null'); if(s0){ ST.on=s0.on?1:0; ST.theme=(s0.theme==='studio')?'studio':'nuit'; } }catch(e){}
+  var R=document.documentElement, D=document, ST={on:0, theme:'nuit', pin:0}, pret=false, bar=null, libPliee=false, V='';   /* V : volet ouvert, '' ou une entrée de FAM */
+  var FAM=[['batiment','Bâtiment','<path d="M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3"/>'],['construction','Construction','<path d="M3 6h18v12H3zM3 10h18M3 14h18M9 6v4M15 10v4M9 14v4"/>'],['mobilier','Mobilier','<path d="M7 3v10h10M7 13v8M17 13v8M7 8h8v5"/>'],['marques','Marques','<path d="M12 3 21 12l-9 9-9-9zM12 8v8M8 12h8"/>'],['biblio','Ma bibliothèque','<path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l4-1 1 15-4 1z"/>']];
+  try{ var s0=JSON.parse(localStorage.getItem('BPO_UI')||'null'); if(s0){ ST.on=s0.on?1:0; ST.theme=(s0.theme==='studio')?'studio':'nuit'; ST.pin=s0.pin?1:0; } }catch(e){}
   function garde(){ try{ localStorage.setItem('BPO_UI', JSON.stringify(ST)); }catch(e){} }
   function el(id){ return D.getElementById(id); }
   function possible(){ return !window.BPO_OLD_ENGINE && !R.classList.contains('tel') && window.innerWidth>=900 && !!el('app'); }
@@ -25,6 +29,34 @@
   /* grille */
   'html.cockpit #app{grid-template-rows:52px 1fr!important}',
   'html.cockpit #app:not(.panelhid){--panelw:320px}',
+  'html.cockpit #app{--ckv:0px;grid-template-columns:104px var(--ckv) minmax(0,1fr) var(--savew,0px) var(--panelw,320px)!important}',
+  'html.cockpit.ck-volet #app{--ckv:296px}',
+  /* sous 1240 px, un seul volet à la fois */
+  'html.cockpit.ck-solo #app{--panelw:0px!important}',
+  'html.cockpit.ck-solo #panel,html.cockpit.ck-solo #panelHandle,html.cockpit.ck-solo #ckPin{display:none!important}',
+  /* rail et volet */
+  '#ckRail,#ckTitre{display:none}',
+  'html.cockpit #ckRail{display:flex;grid-column:1;grid-row:2;flex-direction:column;justify-content:center;gap:4px;padding:6px;background:var(--pn);border-inline-end:1px solid var(--ln);overflow-y:auto;min-height:0}',
+  '#ckRail button{position:relative;flex:0 1 68px;min-height:52px;border:0;border-radius:7px;background:none;color:var(--dm);font:500 12px/1.2 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;padding:2px;text-align:center}',
+  '#ckRail svg,#ckTitre svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}',
+  '#ckRail button:hover,#ckRail button[aria-expanded="true"]{color:var(--tx);background:var(--p2)}',
+  '#ckRail button[aria-expanded="true"]::before{content:"";position:absolute;inset-inline-start:0;top:16px;bottom:16px;width:2px;background:var(--am)}',
+  'html.cockpit #sidebar{grid-column:2;transform:none!important}',
+  'html.cockpit:not(.ck-volet) #sidebar,html.cockpit[data-ckv="biblio"] #sidebar,html.cockpit #sidebar>.tabs,html.cockpit #sidebar>.slbl,html.cockpit #sbgrip,html.cockpit #sbHandle,html.cockpit #libGrip{display:none!important}',
+  'html.cockpit #ckTitre{display:flex;align-items:center;gap:2px;margin:0 0 10px}',
+  '#ckTitre h2{flex:1;margin:0;font:500 17px/1.2 Jost,Futura,"Century Gothic",system-ui,sans-serif;color:var(--tx)}',
+  '#ckTitre button{width:32px;height:32px;border:0;border-radius:6px;background:none;color:var(--dm);display:grid;place-items:center;cursor:pointer;padding:0}',
+  '#ckTitre svg{width:18px;height:18px}',
+  '#ckTitre button:hover{color:var(--tx);background:var(--p2)}',
+  '#ckTitre button[aria-pressed="true"]{color:var(--am);background:var(--p2)}',
+  'html.cockpit #cat-search{height:36px;font-size:13px}',
+  'html.cockpit #cat-list button{font-size:13px;min-height:34px}',
+  'html.cockpit #cat-list button button{min-height:0}',
+  'html.cockpit #cat-list button.on{color:var(--tx);background:var(--p2);border-color:var(--am)}',
+  'html.cockpit #cat-list>.grp-hd,html.cockpit #cat-list>.grp-bd{display:none!important}',
+  'html.cockpit[data-ckv="batiment"] #cat-list>[data-grp="batiment"]+.grp-bd,html.cockpit[data-ckv="construction"] #cat-list>[data-grp="construction"]+.grp-bd,html.cockpit[data-ckv="mobilier"] #cat-list>[data-grp="mobilier"]+.grp-bd{display:flex!important;flex-direction:column;gap:3px}',
+  /* la barre « Demandez à BPO » se centre sur la vue, pas sur la fenêtre */
+  'html.cockpit #bpoPromptBar{left:var(--ckx,50%)!important;width:min(560px,var(--ckw,86vw))!important;box-sizing:border-box}',
   'html.ck-fige #app,html.ck-fige #panel,html.ck-fige #sidebar,html.ck-fige #libPanel{transition:none!important}',
   /* l'orange pour l'actif, pas pour les titres */
   'html.cockpit .slbl,html.cockpit .catgrp-hd,html.cockpit .grp-hd:not(.sec-hd){color:var(--dm)}',
@@ -57,7 +89,7 @@
   'html.ck-mep #ckBar .ck-c{visibility:hidden}',
   '@media(max-width:1179px){#ckBar .ck-d span{display:none}#ckBar .ck-m{margin-inline-end:4px;letter-spacing:.1em}#ckBar .ck-g button{padding:0 7px}#ckBar select{max-width:118px}}',
   /* phrase de démarrage : une pastille sur la vue, elle barrait les onglets */
-  'html.cockpit #majBand{position:fixed!important;top:60px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;height:auto!important;max-width:min(620px,42vw);padding:6px 14px;border:1px solid var(--ln)!important;border-radius:8px;background:var(--pn)!important}',
+  'html.cockpit #majBand{position:fixed!important;top:60px!important;left:var(--ckx,50%)!important;right:auto!important;transform:translateX(-50%)!important;height:auto!important;max-width:min(620px,calc(var(--ckw,60vw) - 250px));white-space:normal!important;padding:6px 14px;border:1px solid var(--ln)!important;border-radius:8px;background:var(--pn)!important}',
   /* le menu : #langbar */
   '#ckClassique{display:none}',
   'html.cockpit header #langbar{display:none}',
@@ -97,7 +129,6 @@
       bouton('ckUndo',svg('<path d="M8 5 4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),'Annuler (Ctrl+Z)',function(){ clique('undoBtn'); }),
       bouton('ckRedo',svg('<path d="m16 5 4 4-4 4"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'),'Refaire (Ctrl+Y)',function(){ clique('redoBtn'); }), v, r));
     bar.appendChild(zone('ck-d',
-      bouton('ckBib',svg('<path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l4-1 1 15-4 1z"/>')+'<span>Ma bibliothèque</span>','Ma bibliothèque',function(){ clique('libHandle'); setTimeout(etat,30); }),
       bouton('ckTheme',svg('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>')+'<span></span>','',function(){ ST.theme=(ST.theme==='studio')?'nuit':'studio'; garde(); theme(); }),
       bouton('ckSeule',svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')+'<span>Vue seule</span>','Vue seule',function(){ seule(!R.classList.contains('ck-seule')); }),
       bouton('ckMenu',svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),'Menu',function(){ menu(!R.classList.contains('ck-menu')); })));
@@ -107,6 +138,7 @@
     if(lb) lb.addEventListener('click', function(e){ if(e.target.closest && e.target.closest('button,a')) menu(false); });
     D.addEventListener('pointerdown', function(e){ if(!R.classList.contains('ck-menu')) return; if(!(e.target.closest && e.target.closest('#langbar,#ckMenu'))) menu(false); }, true);
     D.addEventListener('keydown', function(e){ if(e.key==='Escape' && R.classList.contains('ck-menu')){ menu(false); el('ckMenu').focus(); } });
+    construitVolet();
     /* l'état se lit sur les commandes d'origine ; rien n'est interrogé en boucle */
     var mo=new MutationObserver(etat), a={attributes:true, attributeFilter:['class','style']};
     ['pt-params','pt-scene','pt-mep','undoBtn','redoBtn','app'].forEach(function(id){ if(el(id)) mo.observe(el(id), a); });
@@ -115,6 +147,66 @@
     new MutationObserver(ajuste).observe(R, {attributes:true, attributeFilter:['class']});
     window.addEventListener('resize', ajuste);
   }
+  /* ---- GAUCHE : rail et volet ---------------------------------------------------------------- */
+  function construitVolet(){
+    var n=D.createElement('nav'), sb=el('sidebar'), t=D.createElement('div'), h=D.createElement('h2'), cl=el('cat-list'), avant=null;
+    n.id='ckRail'; n.setAttribute('aria-label','Catalogue');
+    FAM.forEach(function(f){ var b=bouton('ckR-'+f[0], svg(f[2])+'<span>'+f[1]+'</span>', '', function(){ ouvre(ouvert(f[0]) ? '' : f[0], f[0]); }); b.setAttribute('aria-controls', f[0]==='biblio'?'libPanel':'sidebar'); b.setAttribute('aria-expanded','false'); n.appendChild(b); });
+    el('app').appendChild(n);
+    t.id='ckTitre'; t.appendChild(h);
+    t.appendChild(bouton('ckPin', svg('<path d="M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v6"/>'), 'Garder ouvert après un choix', function(){ ST.pin=ST.pin?0:1; garde(); appuie('ckPin',ST.pin); }));
+    t.appendChild(bouton('ckFerme', svg('<path d="M6 6l12 12M18 6 6 18"/>'), 'Fermer le catalogue', function(){ ferme(); }));
+    ['ckPin','ckFerme'].forEach(function(id,i){ var b=t.children[i+1]; b.setAttribute('aria-label', b.title); });
+    sb.insertBefore(t, sb.firstChild); appuie('ckPin',ST.pin);
+    /* le choix : BRANCH prend la branche du volet juste AVANT le gestionnaire de l'application, et la rend si rien n'a été choisi */
+    cl.addEventListener('click', function(e){
+      avant=null; if(!actif() || !V || V==='biblio' || !(e.target.closest && e.target.closest('button'))) return;
+      avant={b:BRANCH, c:CAT, p:AL_PRODUCT, f:FURN.prodId, m:MODE}; branche(brancheDe(V));
+    }, true);
+    cl.addEventListener('click', function(e){
+      var a=avant, b=e.target.closest ? e.target.closest('button') : null, c, sous; avant=null; if(!a || !b) return;
+      if(!CATALOG[BRANCH].cats.some(function(x){ return x.id===CAT; })){ branche(a.b); return; }   /* un dossier déplié : l'objet n'a pas changé */
+      if(MEP_MODE && (a.c!==CAT || a.p!==AL_PRODUCT || a.f!==FURN.prodId)) setMEP(false);
+      c=curCat(); sous=b.classList.contains('subcat-item');
+      var choisi=sous ? (a.p!==AL_PRODUCT || a.f!==FURN.prodId || (b.classList.contains('on') && (!!c.subs || !!(b.parentNode && b.parentNode.style.marginLeft))))
+                      : (!c.subs && CAT!=='objets' && c.status!=='todo');
+      if(choisi){ if(!ST.pin || solo()){ ferme(e.detail===0); } else if(brancheDe(V)==='generiques') ouvre(famille()); }
+    });
+    /* une tuile du mur « Nos fabricants » : la marque choisie s'ouvre dans le volet */
+    el('vp').addEventListener('click', function(e){ if(actif() && e.target.closest && e.target.closest('.fab-tuile')){ branche('fabricants'); if(MEP_MODE) setMEP(false); setTimeout(function(){ if(V!=='marques') ouvre('marques', '', true); },0); setTimeout(function(){ if(actif() && WGL.txActive) clique('recenter'); },450); /* le dernier produit revient avec la caméra de l'objet quitté */ } }, true);
+    [n,sb].forEach(function(z){ z.addEventListener('keydown', function(e){ if(e.key==='Escape' && V && V!=='biblio' && !(e.target.id==='cat-search' && e.target.value)){ e.stopPropagation(); ferme(true); } }); });
+    window.addEventListener('resize', function(){ if(actif()) classe(R,'ck-solo',solo()); });
+    if(window.ResizeObserver) new ResizeObserver(function(){ if(!actif()) return; var q=el('vp').getBoundingClientRect(); R.style.setProperty('--ckx', Math.round(q.left+q.width/2)+'px'); R.style.setProperty('--ckw', Math.max(200,Math.round(q.width-24))+'px'); }).observe(el('vp'));
+  }
+  function brancheDe(v){ return v==='marques'?'fabricants':'generiques'; }
+  function branche(b){ if(BRANCH===b) return; BRANCH=b; D.querySelectorAll('.tab').forEach(function(x){ x.classList.toggle('on', x.dataset.branch===b); }); }
+  function famille(){ if(BRANCH==='fabricants') return 'marques'; var c=curCat(); return c.id==='scene' ? 'batiment' : (c.grp || 'construction'); }
+  function solo(){ return !!V && window.innerWidth<1240; }
+  function flotte(){ var p=el('libPanel'); return !!p && p.classList.contains('float'); }
+  function ouvert(k){ return (k==='biblio' && flotte()) ? el('libPanel').style.display!=='none' : V===k; }
+  function pose(k){   /* l'habillage du volet, sans rien demander à l'application */
+    V=k; R.setAttribute('data-ckv', k); classe(R,'ck-volet',!!k); classe(R,'ck-solo',solo());
+    FAM.forEach(function(f){ var b=el('ckR-'+f[0]), x=String(ouvert(f[0])); if(b && b.getAttribute('aria-expanded')!==x) b.setAttribute('aria-expanded', x); if(f[0]===k && el('ckTitre')) el('ckTitre').firstChild.textContent=f[1]; });
+  }
+  function ouvre(k, clic, sansMur){
+    var lib=el('app').classList.contains('libdock'), mur=el('fab-vitrine'), v0=V;
+    if(clic==='biblio' && flotte()){ clique('libHandle'); pose(V); return; }
+    pose(k);   /* avant libHandle : l'observateur de #app doit trouver V à jour */
+    if((k==='biblio')!==lib) clique('libHandle');
+    if(k!==v0){
+      if(SEARCH) _clearSearch();
+      if(k && k!=='biblio'){ buildCatList(); el('cat-list').parentNode.scrollTop=0; }
+      if(k==='marques'){ if(!sansMur && !MEP_MODE && BRANCH!=='fabricants') fabWall(true); else if(!sansMur && !MEP_MODE && clic) fabWall(true); }
+      else if(mur && mur.style.display!=='none') fabWall(false);
+    }
+    redessine();
+  }
+  function ferme(clavier){ var b=el('ckR-'+V); ouvre(''); if(clavier && b) b.focus(); }
+  function suisVolet(){   /* la bibliothèque s'ouvre et se ferme aussi par ses propres boutons */
+    if(!pret) return; var lib=el('app').classList.contains('libdock');
+    if(lib && V!=='biblio'){ pose('biblio'); } else if(!lib && V==='biblio'){ pose(''); redessine(); } else pose(V);
+  }
+
   function appuie(id, on){ var b=el(id); if(b && b.getAttribute('aria-pressed')!==String(!!on)) b.setAttribute('aria-pressed', String(!!on)); }
   function classe(e, c, on){ if(e && e.classList.contains(c)!==!!on) e.classList.toggle(c, !!on); }
   function etat(){
@@ -122,7 +214,7 @@
     var on=function(id){ var b=el(id); return !!b && b.classList.contains('on'); }, mep=on('pt-mep');
     appuie('ckObjet', on('pt-params')); appuie('ckScene', on('pt-scene')); appuie('ckMep', mep); classe(R,'ck-mep',mep);
     classe(el('ckUndo'),'ck-rien', el('undoBtn') && el('undoBtn').style.opacity==='0.5'); classe(el('ckRedo'),'ck-rien', el('redoBtn') && el('redoBtn').style.opacity==='0.5');
-    var lp=el('libPanel'); appuie('ckBib', lp && (lp.classList.contains('float') ? lp.style.display!=='none' : el('app').classList.contains('libdock')));   /* pas la largeur : 0 pendant l'ouverture */
+    suisVolet();
     if(typeof LAYOUT!=='undefined'){ var q=(LAYOUT==='quad'), x=q?'quad':(SINGLEVIEW||'persp'), ov=el('viewOverlay'); if(el('ckVue').value!==x) el('ckVue').value=x; classe(R,'ck-quad',q); classe(ov,'ck-vide',!q && ov && ov.children.length<3); }
     /* rendu : les libellés sont ceux du bandeau, déjà traduits */
     var bb=D.querySelectorAll('#render-banner button'), r=el('ckRendu'), i, sig='';
@@ -179,10 +271,14 @@
     var v=!!ST.on && possible(); if(v===actif()) return;
     if(v) construit();
     R.classList.toggle('cockpit', v);
-    if(!v){ ['ck-menu','ck-seule','ck-mep','ck-quad','ck-studio'].forEach(function(c){ classe(R,c,false); }); classe(el('viewOverlay'),'ck-vide',false); appuie('ckSeule',false); rendTheme(); }
+    if(!v){ ['ck-menu','ck-seule','ck-mep','ck-quad','ck-studio','ck-volet','ck-solo'].forEach(function(c){ classe(R,c,false); }); classe(el('viewOverlay'),'ck-vide',false); appuie('ckSeule',false); rendTheme(); }
     else theme();
-    if(pret) biblio(v);
+    if(pret){ biblio(v); entre(v); } else if(v) pose(window.innerWidth<1240?'':'batiment');
     etat(); redessine();
+  }
+  function entre(v){   /* à l'arrivée, le volet de l'objet courant ; au retour, la liste de l'interface classique */
+    if(v) pose(window.innerWidth<1240?'':famille()); else { V=''; R.removeAttribute('data-ckv'); }
+    if(SEARCH) _clearSearch(); buildCatList();
   }
   function bascule(on){ ST.on=on?1:0; garde(); ajuste(); var p=el('prefsPanel'); if(p && p.style.display==='block') prefsUI(); }
 
@@ -200,8 +296,9 @@
 
   function demarre(){
     if(pret) return; pret=true;
+    if(typeof buildCatList==='function'){ var liste=buildCatList; window.buildCatList=function(){ var b=BRANCH; if(actif() && V && V!=='biblio') BRANCH=brancheDe(V); try{ return liste.apply(this, arguments); } finally{ BRANCH=b; } }; }
     if(typeof applyPrefs==='function'){ prefsOrig=applyPrefs; window.applyPrefs=function(){ prefsOrig.apply(this, arguments); if(actif()) theme(); }; }
-    if(actif()){ theme(); biblio(true); etat(); redessine(); } else ajuste();
+    if(actif()){ theme(); biblio(true); entre(true); etat(); redessine(); } else ajuste();
   }
   window.BPO_COCKPIT={prefs:prefs, bascule:bascule, actif:actif};
   if(ST.on) ajuste();   /* avant le premier affichage : pas d'éclair de l'ancienne disposition */
