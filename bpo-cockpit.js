@@ -1,5 +1,5 @@
 /* ============================================================================
-   bpo-cockpit.js : le Cockpit, disposition activable de BPO (étape 3, 27/12/2026)
+   bpo-cockpit.js : le Cockpit, disposition activable de BPO (étape 4, 27/12/2026)
    ----------------------------------------------------------------------------
    Actif seulement quand <html> porte la classe `cockpit` : Préférences, « Cockpit (essai) ». Sans elle, ce module n'ajoute rien
    à la page. Jamais sur téléphone (html.tel), sous 900 px de large, ni dans l'ancien moteur (BPO_OLD_ENGINE).
@@ -11,6 +11,9 @@
    DROITE (étape 3) : une section ouverte à la fois, à chaque niveau ; une section fermée montre ses valeurs principales.
    Aucun réglage n'est déplacé ni recréé : les en-têtes de l'application sont cliqués à notre place, et les étiquettes des
    panneaux à plat (clôture, mur, dalle, chiffrage...) sont marquées avec ce qui les suit. Le résumé ne fait que lire.
+   BAS (étape 4) : le tableau de bord, une rangée sous la vue. Ses valeurs sont LUES sur le modèle construit (DIMS, planchers,
+   métrés), jamais recalculées à partir des réglages ; un instrument ouvre sa section à droite. L'œil montre la barre « Demandez à
+   BPO » de l'application ; « Rendu photo » et « Exporter » cliquent les boutons d'origine.
    Choix gardé à part, clé BPO_UI {on, theme, pin} : PREFS (thème, couleurs) n'est jamais modifié.
    Un seul nom global : BPO_COCKPIT.
    ============================================================================ */
@@ -24,13 +27,15 @@
   function possible(){ return !window.BPO_OLD_ENGINE && !R.classList.contains('tel') && window.innerWidth>=900 && !!el('app'); }
   function actif(){ return R.classList.contains('cockpit'); }
 
+  function masque(d){ return "url('data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>')+"')"; }
   var CSS=[
   /* couleurs, posées sur les variables de l'application */
   'html.cockpit,html.cockpit body{--bg:#050506!important;--pn:#101114!important;--p2:#1b1d20!important;--ln:rgba(255,255,255,.14)!important;--tx:#f4f4f1!important;--dm:#a6a8ab!important;--am:#ff8a3d!important;--cy:#f4f4f1!important;--ckSur:#1c0d02}',
   'html.cockpit.ck-studio,html.cockpit.ck-studio body{--bg:#e9e9e5!important;--pn:#fbfbf9!important;--p2:#efefeb!important;--ln:rgba(10,12,16,.17)!important;--tx:#111214!important;--dm:#55585d!important;--am:#a84808!important;--cy:#111214!important;--ckSur:#fff}',
   'html.cockpit body{background-image:none!important;background-color:var(--bg)!important}',
   /* grille */
-  'html.cockpit #app{grid-template-rows:52px 1fr!important}',
+  'html.cockpit #app{grid-template-rows:52px minmax(0,1fr) auto!important}',
+  'html.cockpit #panel,html.cockpit #sidebar,html.cockpit #libPanel:not(.float){grid-row:2/4!important}',
   'html.cockpit #app:not(.panelhid){--panelw:320px}',
   'html.cockpit #app{--ckv:0px;grid-template-columns:104px var(--ckv) minmax(0,1fr) var(--savew,0px) var(--panelw,320px)!important}',
   'html.cockpit.ck-volet #app{--ckv:296px}',
@@ -39,7 +44,7 @@
   'html.cockpit.ck-solo #panel,html.cockpit.ck-solo #panelHandle,html.cockpit.ck-solo #ckPin{display:none!important}',
   /* rail et volet */
   '#ckRail,#ckTitre{display:none}',
-  'html.cockpit #ckRail{display:flex;grid-column:1;grid-row:2;flex-direction:column;justify-content:center;gap:4px;padding:6px;background:var(--pn);border-inline-end:1px solid var(--ln);overflow-y:auto;min-height:0}',
+  'html.cockpit #ckRail{display:flex;grid-column:1;grid-row:2/4;flex-direction:column;justify-content:center;gap:4px;padding:6px;background:var(--pn);border-inline-end:1px solid var(--ln);overflow-y:auto;min-height:0}',
   '#ckRail button{position:relative;flex:0 1 68px;min-height:52px;border:0;border-radius:7px;background:none;color:var(--dm);font:500 12px/1.2 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;padding:2px;text-align:center}',
   '#ckRail svg,#ckTitre svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}',
   '#ckRail button:hover,#ckRail button[aria-expanded="true"]{color:var(--tx);background:var(--p2)}',
@@ -76,7 +81,49 @@
   'html.cockpit #panel .ck-hd[data-ckr]:not([aria-expanded="true"])::after{content:attr(data-ckr);margin-inline-start:auto;flex:0 1 auto;min-width:0;max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dm);font:400 12px/1.25 system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:end}',
   'html.cockpit #panel .sec-bd{margin:0 0 6px;padding:0;padding-inline-start:12px;border:0;border-inline-start:1px solid var(--ln)}',
   /* la barre « Demandez à BPO » se centre sur la vue, pas sur la fenêtre */
-  'html.cockpit #bpoPromptBar{left:var(--ckx,50%)!important;width:min(560px,var(--ckw,86vw))!important;box-sizing:border-box}',
+  'html.cockpit #bpoPromptBar{left:var(--ckx,50%)!important;bottom:116px!important;width:min(640px,var(--ckw,86vw))!important;box-sizing:border-box;border-radius:10px!important;padding:8px 10px 8px 14px!important}',
+  'html.cockpit:not(.ck-oeil) #bpoPromptBar{display:none!important}',
+  'html.cockpit #bpoPromptBar input{height:36px;min-width:0;font-size:14px!important}',
+  'html.cockpit #bpoPromptBar input::placeholder{color:var(--dm);opacity:1}',
+  'html.cockpit #bpoPromptBar button{position:relative;width:34px;height:34px;flex:none;font-size:0!important;border-radius:7px!important;opacity:1!important;filter:none!important}',
+  'html.cockpit #bpoPromptBar button:hover{background:var(--p2)!important}',
+  'html.cockpit #bpoPromptBar button::before{content:"";position:absolute;inset:8px;background:var(--dm);-webkit-mask:var(--cki) center/contain no-repeat;mask:var(--cki) center/contain no-repeat}',
+  'html.cockpit #bpoPromptBar button:hover::before{background:var(--tx)}',
+  'html.cockpit #bpoPromptBar .ck-mic{--cki:'+masque('<path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/>')+'}',
+  'html.cockpit #bpoPromptBar .ck-cle{--cki:'+masque('<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>')+'}',
+  'html.cockpit #ckDit{left:var(--ckx,50%)!important;bottom:182px!important;max-width:min(560px,var(--ckw,80vw))!important;box-sizing:border-box;font:500 13px/1.4 system-ui,sans-serif!important;color:var(--tx)!important;background:var(--pn)!important;border:1px solid var(--ln);border-radius:8px!important;padding:8px 14px!important}',
+  'html.cockpit:not(.ck-oeil) #ckDit{bottom:116px!important}',
+  'html.ck-mur #ckDit{display:none!important}',
+  /* tableau de bord */
+  '#ckBord{display:none}',
+  'html.cockpit #ckBord{display:grid;grid-column:3;grid-row:3;grid-template-columns:1fr auto 1fr;align-items:center;height:84px;padding:0 12px;box-sizing:border-box;min-width:0;background:var(--pn);border-top:1px solid var(--ln);position:relative;z-index:60}',
+  'html.ck-seule #ckBord,html.ck-mep #ckBord,html.ck-mur #ckBord{display:none!important}',
+  '#ckBord .ck-a{display:flex;align-items:center;gap:4px;min-width:0}',
+  '#ckBord .ck-a:first-child{justify-content:flex-end}',
+  '#ckBord button{font:500 13px/1.2 system-ui,sans-serif;border:0;background:none;color:var(--tx);cursor:pointer;white-space:nowrap}',
+  '#ckBord button:focus-visible{outline:2px solid var(--am);outline-offset:2px}',
+  '#ckBord .ck-i{height:60px;min-width:104px;padding:0 12px;border-radius:7px;text-align:center}',
+  '#ckBord .ck-i:hover:not(:disabled){background:var(--p2)}',
+  '#ckBord .ck-i:disabled{cursor:default;color:var(--tx);opacity:1}',
+  '#ckBord .ck-i span{display:block;font-size:12px;color:var(--dm)}',
+  '#ckBord .ck-i b{display:block;margin-top:3px;font:500 18px/1.3 Jost,Futura,"Century Gothic",system-ui,sans-serif;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}',
+  '#ckBord .ck-i[hidden],#ckBord.ck-b1 .ck-moins,#ckBord.ck-b2 .ck-i{display:none}',
+  '#ckBord .ck-act{height:44px;padding:0 16px;border-radius:8px;font-weight:600}',
+  '#ckBord #ckPhoto{border:1px solid var(--ln);margin-inline-end:auto}',
+  '#ckBord #ckPhoto:hover{background:var(--p2)}',
+  '#ckBord #ckExp{background:var(--am);color:var(--ckSur);margin-inline-start:auto}',
+  '#ckBord #ckExp:hover{filter:brightness(1.08)}',
+  '#ckOeil{position:relative;width:88px;height:88px;margin:-22px 22px 0;padding:0;border-radius:50%;background:#050506!important;border:1px solid #55585c!important;box-shadow:0 0 0 5px #17181a,0 0 0 6px #3c3f43}',
+  '#ckOeil::before{content:"";position:absolute;inset:14px;border-radius:50%;background:radial-gradient(circle,#fff3df 0 5%,#ffb066 9%,#e5701c 24%,#7a3204 48%,#1d0c02 72%,#050506 100%)}',
+  '#ckOeil::after{content:"";position:absolute;left:27px;top:15px;width:32px;height:12px;border-radius:50%;border-top:2px solid rgba(255,255,255,.42)}',
+  '#ckOeil:hover::before,#ckOeil[aria-expanded="true"]::before{filter:brightness(1.4)}',
+  '#ckBord #ckOeil:focus-visible{outline-offset:8px}',
+  '#ckExpM{position:absolute;bottom:calc(100% + 8px);inset-inline-end:12px;width:270px;padding:6px;box-sizing:border-box;background:var(--pn);border:1px solid var(--ln);border-radius:10px;box-shadow:0 12px 34px rgba(0,0,0,.45)}',
+  '#ckExpM[hidden]{display:none}',
+  '#ckBord #ckExpM button{display:flex;align-items:baseline;gap:10px;width:100%;min-height:40px;padding:0 10px;border-radius:6px;align-items:center;text-align:start}',
+  '#ckBord #ckExpM button:hover{background:var(--p2)}',
+  '#ckExpM b{flex:0 0 64px;font-weight:600}#ckExpM span{color:var(--dm);font-size:12px;white-space:normal}',
+  'html.cockpit #bpo-pt-btn,html.cockpit #bpo-pt-beta,html.cockpit:not(.ck-court) #vp>.dims{display:none!important}',
   'html.ck-fige #app,html.ck-fige #panel,html.ck-fige #sidebar,html.ck-fige #libPanel{transition:none!important}',
   /* l'orange pour l'actif, pas pour les titres */
   'html.cockpit .slbl,html.cockpit .catgrp-hd,html.cockpit .grp-hd:not(.sec-hd){color:var(--dm)}',
@@ -158,7 +205,7 @@
     if(lb) lb.addEventListener('click', function(e){ if(e.target.closest && e.target.closest('button,a')) menu(false); });
     D.addEventListener('pointerdown', function(e){ if(!R.classList.contains('ck-menu')) return; if(!(e.target.closest && e.target.closest('#langbar,#ckMenu'))) menu(false); }, true);
     D.addEventListener('keydown', function(e){ if(e.key==='Escape' && R.classList.contains('ck-menu')){ menu(false); el('ckMenu').focus(); } });
-    construitVolet(); construitReglages();
+    construitVolet(); construitReglages(); construitBord();
     /* l'état se lit sur les commandes d'origine ; rien n'est interrogé en boucle */
     var mo=new MutationObserver(etat), a={attributes:true, attributeFilter:['class','style']};
     ['pt-params','pt-scene','pt-mep','undoBtn','redoBtn','app'].forEach(function(id){ if(el(id)) mo.observe(el(id), a); });
@@ -338,6 +385,94 @@
     t=tous('.wall-toggle button')[0]; return t ? t.textContent.trim() : '';
   }
 
+  /* ---- BAS : le tableau de bord et l'œil ------------------------------------------------------------ */
+  var INST=[], tBord=0, mBord=false, rangee=null, EXPORTS=[['obj','OBJ','Universel'],['dae','DAE','SketchUp'],['ifc','IFC 4','ArchiCAD, Revit'],['ifc23','IFC 2x3','SketchUp, anciens logiciels'],['gsm','GSM','ArchiCAD']];
+  function construitBord(){
+    var b=D.createElement('section'), g, d, m=D.createElement('div'), o, i, photo, ex;
+    b.id='ckBord'; b.setAttribute('aria-label','Tableau de bord');
+    for(i=0;i<4;i++) (function(i){ var x=bouton('ckI'+i,'<span></span><b></b>','',function(){ if(INST[i] && INST[i].re) va(INST[i].re); }); x.className='ck-i'+(i===0||i===3?' ck-moins':''); x.hidden=true; INST.push({b:x}); })(i);
+    photo=bouton('ckPhoto','Rendu photo','Rendu photoréaliste (path tracing)',function(){ clique('bpo-pt-btn'); }); photo.className='ck-act';
+    ex=bouton('ckExp','Exporter','',function(){ exporte(m.hidden, true); }); ex.className='ck-act'; ex.setAttribute('aria-expanded','false'); ex.setAttribute('aria-controls','ckExpM');
+    o=bouton('ckOeil','','Demander à BPO',function(){ oeil(!R.classList.contains('ck-oeil')); }); o.setAttribute('aria-label','Demander à BPO'); o.setAttribute('aria-expanded','false'); o.setAttribute('aria-controls','bpoPromptBar');
+    m.id='ckExpM'; m.hidden=true; m.setAttribute('role','group'); m.setAttribute('aria-label','Exporter votre configuration');
+    EXPORTS.forEach(function(e){ m.appendChild(bouton('ckX-'+e[0],'<b>'+e[1]+'</b><span>'+e[2]+'</span>','',function(){ exporte(false); clique('exp-'+e[0]); })); });
+    g=zone('ck-a', photo, INST[0].b, INST[1].b); d=zone('ck-a', INST[2].b, INST[3].b, ex, m);
+    b.appendChild(g); b.appendChild(o); b.appendChild(d); el('app').appendChild(b);
+    D.addEventListener('pointerdown', function(e){ if(!m.hidden && !(e.target.closest && e.target.closest('#ckExpM,#ckExp'))) exporte(false); }, true);
+    D.addEventListener('keydown', function(e){
+      if(e.key!=='Escape' || !actif()) return;
+      if(!m.hidden){ exporte(false); ex.focus(); } else if(R.classList.contains('ck-oeil') && e.target.closest && e.target.closest('#bpoPromptBar')){ oeil(false); o.focus(); }
+    });
+    new MutationObserver(cale).observe(b, {childList:true, characterData:true, subtree:true});   /* valeur ou langue nouvelle : la place se remesure */
+    if(window.ResizeObserver) new ResizeObserver(cale).observe(b);
+  }
+  function exporte(on, clavier){ var m=el('ckExpM'); if(on) oeil(false);   /* un seul panneau au-dessus du tableau de bord */
+    m.hidden=!on; el('ckExp').setAttribute('aria-expanded', String(!!on)); if(on && clavier) m.firstChild.focus(); }
+  /* la barre de l'assistant est celle de l'application : on la montre, on nomme ses boutons, on ne touche pas à ce qu'elle fait */
+  function habilleBarre(){
+    var p=el('bpoPromptBar'), k, s; if(!p || p._ck) return p; p._ck=1;
+    k=p.querySelectorAll('button'); if(k[0]){ k[0].classList.add('ck-mic'); k[0].setAttribute('aria-label','Dicter'); } if(k[1]){ k[1].classList.add('ck-cle'); k[1].setAttribute('aria-label','Clé API Claude (optionnelle)'); }
+    s=p.nextElementSibling; if(s && !s.id && s.style.position==='fixed'){ s.id='ckDit'; s.setAttribute('role','status'); }
+    return p;
+  }
+  function oeil(on){ var p=habilleBarre(), i; if(!p) on=false; if(on) exporte(false); classe(R,'ck-oeil',on); el('ckOeil').setAttribute('aria-expanded', String(!!on)); if(on){ i=p.querySelector('input'); if(i) i.focus(); } }
+
+  /* LES VALEURS : ce que le modèle construit publie. [libellé, valeur, section à ouvrir] ; gauche puis droite, null = rien à dire. */
+  var S_DIM=[/^Emprise/,/^Dimensions/,/^Baie \(tableau\)/,/^Gabarit/,/^Plan & pente/,/^Tracé/,/^Type & capacité/,/^Section/,/^Appareil/,/^Volume/], S_NIV=[/^Niveaux/];
+  function enveloppe(){   /* la géométrie elle-même */
+    var a=[1e9,1e9,1e9], z=[-1e9,-1e9,-1e9]; (FC||[]).forEach(function(f){ (f.verts||[]).forEach(function(q){ for(var i=0;i<3;i++){ if(q[i]<a[i]) a[i]=q[i]; if(q[i]>z[i]) z[i]=q[i]; } }); });
+    return z[0]<a[0] ? null : {w:z[0]-a[0], h:z[1]-a[1], d:z[2]-a[2]};
+  }
+  function cotes(){
+    if(MODE==='quadripod'){ var o=(window.TEX_OBJECTS && TEX_OBJECTS[AL_PRODUCT]) || (window.WEBGL_OBJECTS && WEBGL_OBJECTS[AL_PRODUCT]), m=o && o.meta && o.meta.dim; return m ? {w:m[0], h:m[1], d:m[2]} : null; }
+    if(MODE==='immeuble' && IMM_INFO && IMM_INFO.roofTop>0) return {w:DIMS.w, h:IMM_INFO.roofTop, d:DIMS.d};   /* du sol au faîte, comme la cote dessinée ; DIMS.h compte aussi la dalle basse */
+    if(MODE==='cuisine') return enveloppe();   /* DIMS y porte une marge de cadrage et ignore le retour en L */
+    if(MODE==='terrain' && !(FC && FC.length)) return null;   /* pas encore de relevé : DIMS n'est qu'une attente */
+    return DIMS;
+  }
+  function paire(a, b){ var x=fmtLen(a), y=fmtLen(b), u=/ ([a-z]+)$/.exec(x); return (u && y.slice(-u[0].length)===u[0] ? x.slice(0,-u[0].length) : x)+' × '+y; }
+  function valeurs(){
+    if(MODE==='scene') return [null, ['Éléments', String((SCENE.instances||[]).length), [/^Éléments de la scène/]], ['Lampes', String((SCENE.lights||[]).length), [/^Lampes/]], null];
+    var c=cotes(), v=function(m){ return c ? fmtLen(m) : '—'; }, e, h, aire=(OBJ_AREA_MODE===MODE && OBJ_AREA>0) ? OBJ_AREA : 0; c=c||null;
+    e=['Emprise', c?paire(c.w,c.d):'—', S_DIM]; h=['Hauteur', c?v(c.h):'—', S_DIM];
+    if(MODE==='immeuble') return [e, ['Surface de plancher', fmtArea(IMM_FLOOR_TOTAL), [/^Surface/,/^Site et métrés/]], ['Niveaux', String(PIM.nFloors), S_NIV], ['Hauteur', h[1], S_NIV]];
+    if(MODE==='piscine' && PISCINE_Q) return [e, ['Plan d\u2019eau', fmtArea(PISCINE_Q.surf), S_DIM], ['Volume d\u2019eau', (Math.round(PISCINE_Q.vol*10)/10).toString().replace('.',',')+' m³', [/^Profondeur/]], ['Profondeur', fmtLen(c.h-0.1), [/^Profondeur/]]];
+    if(MODE==='cloture' && CLOTURE_Q) return [e, ['Linéaire', fmtLen(CLOTURE_Q.ml), [/^Tracé/]], h, null];
+    if(aire && MODE!=='claustra') return [e, ['Surface', fmtArea(aire), S_DIM], h, null];
+    if(c && Math.min(c.w,c.d)<0.6 && /^(mur|fenetre|porte|volet|murrideau|gardecorps|claustra|ferme|poutre)$/.test(MODE)){   /* objets plans : largeur et épaisseur, pas une emprise */
+      var plat=c.d<=c.w; return [['Épaisseur', v(plat?c.d:c.w), S_DIM], [MODE==='poutre'||MODE==='mur'?'Longueur':'Largeur', v(plat?c.w:c.d), S_DIM], h, null]; }
+    return [null, e, h, null];
+  }
+  function bord(){   /* tout de suite, à la fin du geste (les builds imbriqués, scène ou export, sont alors remis en place) : un gros modèle
+     fait attendre les minuteries, pas cette lecture ; puis une fois au calme, pour ce qui arrive après */
+    if(!pret || !actif()) return;
+    if(!mBord){ mBord=true; Promise.resolve().then(function(){ mBord=false; lisBord(); }); }
+    if(!tBord) tBord=setTimeout(function(){ tBord=0; lisBord(); }, 120);
+  }
+  function lisBord(){
+    if(!pret || !actif() || !INST.length) return;
+    var L, w=el('fab-vitrine'), mur=!!w && w.style.display==='block', r;
+    classe(R,'ck-mur',mur); r=mur || MEP_MODE; if(rangee!==null && rangee!==!!r){ rangee=!!r; redessine(); } rangee=!!r;
+    if(r){ exporte(false); oeil(false); return; }
+    try{ L=valeurs(); }catch(e){ L=[null,null,null,null]; }
+    INST.forEach(function(x, i){ var v=L[i], s=x.b.firstChild, t=x.b.lastChild; x.b.hidden=!v; if(!v){ x.re=null; return; }
+      if(x.fr!==v[0]){ x.fr=v[0]; s.textContent=v[0]; } if(t.textContent!==v[1]) t.textContent=v[1];
+      x.re=trouve(v[2]) ? v[2] : null; x.b.disabled=!x.re; });
+    cale();
+  }
+  function cale(){   /* les instruments cèdent la place avant que rien ne se touche : d'abord les extrêmes, puis tous */
+    var b=el('ckBord'), k, n; if(!b || !b.offsetWidth) return;
+    for(k=0;k<3;k++){ classe(b,'ck-b1',k===1); classe(b,'ck-b2',k===2); n=0; [b.firstChild, b.lastChild].forEach(function(a){ var s=0; [].forEach.call(a.children, function(c){ if(c.id!=='ckExpM' && c.offsetWidth) s+=c.offsetWidth+4; }); n=Math.max(n,s); }); if(2*n+132+24<=b.clientWidth) break; }
+    classe(R,'ck-court',k>0);
+  }
+  /* un instrument ouvre sa section : mêmes en-têtes, mêmes clics que la main */
+  function trouve(re){ var T=tetes(), i, j, h=null; for(i=0;i<re.length && !h;i++) T.forEach(function(t){ if(h) return; if(re[i].test(nom(t)) && !interieur(t).some(function(x){ return re[i].test(nom(x)); })){ h={h:t}; return; } interieur(t).forEach(function(x){ if(!h && re[i].test(nom(x))) h={p:t, h:x}; }); }); return h; }
+  function va(re){
+    if(solo()) ferme(); if(el('app').classList.contains('panelhid')) clique('panelHandle');
+    var x=trouve(re); if(!x) return; if(x.p && !estOuverte(x.p)) x.p.click(); if(!estOuverte(x.h)) x.h.click();
+    x.h.scrollIntoView({block:'nearest'}); x.h.focus({preventScroll:true});
+  }
+
   function appuie(id, on){ var b=el(id); if(b && b.getAttribute('aria-pressed')!==String(!!on)) b.setAttribute('aria-pressed', String(!!on)); }
   function classe(e, c, on){ if(e && e.classList.contains(c)!==!!on) e.classList.toggle(c, !!on); }
   function etat(){
@@ -345,7 +480,7 @@
     var on=function(id){ var b=el(id); return !!b && b.classList.contains('on'); }, mep=on('pt-mep');
     appuie('ckObjet', on('pt-params')); appuie('ckScene', on('pt-scene')); appuie('ckMep', mep); classe(R,'ck-mep',mep);
     classe(el('ckUndo'),'ck-rien', el('undoBtn') && el('undoBtn').style.opacity==='0.5'); classe(el('ckRedo'),'ck-rien', el('redoBtn') && el('redoBtn').style.opacity==='0.5');
-    suisVolet(); titre(); classe(R,'ck-plie',el('app').classList.contains('panelhid'));
+    suisVolet(); titre(); classe(R,'ck-plie',el('app').classList.contains('panelhid')); bord();
     if(typeof LAYOUT!=='undefined'){ var q=(LAYOUT==='quad'), x=q?'quad':(SINGLEVIEW||'persp'), ov=el('viewOverlay'); if(el('ckVue').value!==x) el('ckVue').value=x; classe(R,'ck-quad',q); classe(ov,'ck-vide',!q && ov && ov.children.length<3); }
     /* rendu : les libellés sont ceux du bandeau, déjà traduits */
     var bb=D.querySelectorAll('#render-banner button'), r=el('ckRendu'), i, sig='';
@@ -402,7 +537,7 @@
     var v=!!ST.on && possible(); if(v===actif()) return;
     if(v) construit();
     R.classList.toggle('cockpit', v);
-    if(!v){ ['ck-menu','ck-seule','ck-mep','ck-quad','ck-studio','ck-volet','ck-solo','ck-plie'].forEach(function(c){ classe(R,c,false); }); classe(el('viewOverlay'),'ck-vide',false); appuie('ckSeule',false); rendTheme(); }
+    if(!v){ ['ck-menu','ck-seule','ck-mep','ck-quad','ck-studio','ck-volet','ck-solo','ck-plie','ck-oeil','ck-mur','ck-court'].forEach(function(c){ classe(R,c,false); }); classe(el('viewOverlay'),'ck-vide',false); appuie('ckSeule',false); rendTheme(); }
     else theme();
     if(pret){ biblio(v); entre(v); } else if(v) pose(window.innerWidth<1240?'':'batiment');
     etat(); redessine();
@@ -429,6 +564,7 @@
     if(pret) return; pret=true;
     if(typeof buildCatList==='function'){ var liste=buildCatList; window.buildCatList=function(){ var b=BRANCH; if(actif() && V && V!=='biblio') BRANCH=brancheDe(V); try{ return liste.apply(this, arguments); } finally{ BRANCH=b; } }; }
     if(typeof applyPrefs==='function'){ prefsOrig=applyPrefs; window.applyPrefs=function(){ prefsOrig.apply(this, arguments); if(actif()) theme(); }; }
+    ['build','updateDims','fabWall','buildSceneUI'].forEach(function(n){ var f=window[n]; if(typeof f==='function') window[n]=function(){ try{ return f.apply(this, arguments); } finally{ bord(); } }; });
     if(actif()){ theme(); biblio(true); entre(true); etat(); redessine(); } else ajuste();
   }
   window.BPO_COCKPIT={prefs:prefs, bascule:bascule, actif:actif};
