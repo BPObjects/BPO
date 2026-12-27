@@ -17,7 +17,12 @@
    dans les métadonnées de la session anonyme (profiles.ref_source dès la
    première visite, plus seulement à la création du compte). Un navigateur
    PILOTÉ (navigator.webdriver : Chrome sans tête des bancs, robots) est
-   marqué 'robot' pour sortir des statistiques de visiteurs. */
+   marqué 'robot' pour sortir des statistiques de visiteurs.
+   v9 (27/12/2026) — ESSAI EN ATTENTE : Supabase limite les sessions anonymes
+   par heure et par adresse IP (429 : agence, école, salon derrière une même
+   adresse). Un refus ou une panne n'envoie plus à la page de connexion :
+   l'atelier s'ouvre en découverte, réessaie seul, puis lève les blocages sans
+   recharger. compte.html reste le repli si l'essai anonyme est désactivé. */
 /* supabase-js VENDORISÉ (2.110.7, bundle esm.sh rapatrié dans ./vendor/) :
    plus aucun code d'authentification chargé depuis un CDN externe. */
 import { createClient } from "./vendor/supabase-js-2.110.7.js";
@@ -58,6 +63,30 @@ const AUTH_I18N = {
   ar:{"J’ai déjà un compte — me connecter":"لديّ حساب بالفعل — تسجيل الدخول","S’abonner":"اشترك","Créer mon compte":"إنشاء حسابي","__TRIAL_LEFT__":"تجربة مجانية: بقي {n} يومًا.","__ANON_LEFT__":"تجربة حرة: بقي {n} يومًا — أنشئ حسابًا مجانيًا للاحتفاظ بعملك.","__ANON_ENDED__":"انتهت التجربة الحرة — أنشئ حسابًا مجانيًا: 15 يومًا من التجربة الكاملة، وعملك محفوظ.","Essai terminé — l’atelier reste ouvert en découverte. Exports et impression réservés aux abonnés.":"انتهت التجربة — تبقى الورشة مفتوحة في وضع الاستكشاف. التصدير والطباعة للمشتركين."},
   ro:{"J’ai déjà un compte — me connecter":"Am deja un cont — autentificare","S’abonner":"Abonare","Créer mon compte":"Creare cont","__TRIAL_LEFT__":"Probă gratuită: încă {n} zi(le).","__ANON_LEFT__":"Testare gratuită: încă {n} zi(le) — creați-vă contul gratuit pentru a vă păstra lucrările.","__ANON_ENDED__":"Testare gratuită încheiată — creați-vă contul gratuit: probă completă de 15 zile, lucrările vă sunt păstrate.","Essai terminé — l’atelier reste ouvert en découverte. Exports et impression réservés aux abonnés.":"Probă încheiată — atelierul rămâne deschis în modul descoperire. Exporturile și tipărirea sunt rezervate abonaților."}
 };
+/* v9 : essai en attente — [titre, explication] par langue */
+const ATTENTE_I18N = {
+  pl:["Bezpłatna wersja próbna jeszcze się nie uruchomiła.", "Możesz już swobodnie konfigurować. Ponawiamy próbę automatycznie: eksport, rendering fotorealistyczny i drukowanie odblokują się po jej uruchomieniu."],
+  sv:["Din gratis provperiod har inte kunnat starta ännu.", "Konfigurera fritt under tiden. Vi försöker igen automatiskt: export, fotorendering och utskrift öppnas så snart den startar."],
+  da:["Din gratis prøveperiode er ikke startet endnu.", "Konfigurér frit imens. Vi prøver igen automatisk: eksport, fotorendering og udskrivning åbnes, så snart den starter."],
+  no:["Den gratis prøveperioden har ikke startet ennå.", "Konfigurer fritt i mellomtiden. Vi prøver igjen automatisk: eksport, fotorendering og utskrift åpnes så snart den starter."],
+  fi:["Ilmainen kokeilu ei ole vielä käynnistynyt.", "Voit sillä välin konfiguroida vapaasti. Yritämme automaattisesti uudelleen: viennit, valokuvarenderöinti ja tulostus avautuvat heti, kun kokeilu käynnistyy."],
+  en:["Your free tryout could not start yet.", "Configure freely in the meantime. We keep retrying automatically: exports, photo rendering and printing unlock as soon as it starts."],
+  de:["Ihre kostenlose Testphase konnte noch nicht starten.", "Konfigurieren Sie inzwischen frei. Wir versuchen es automatisch erneut: Exporte, Foto-Rendering und Druck werden freigeschaltet, sobald sie startet."],
+  es:["Su prueba gratuita aún no ha podido empezar.", "Mientras tanto, configure libremente. Lo reintentamos automáticamente: las exportaciones, el render fotográfico y la impresión se abrirán en cuanto empiece."],
+  it:["La tua prova gratuita non è ancora potuta iniziare.", "Nel frattempo configura liberamente. Riproviamo automaticamente: esportazioni, render fotografico e stampa si sbloccheranno appena inizia."],
+  pt:["O seu teste gratuito ainda não pôde começar.", "Entretanto, configure livremente. Tentamos de novo automaticamente: exportações, render fotográfico e impressão ficam disponíveis assim que começar."],
+  hu:["Az ingyenes próba még nem tudott elindulni.", "Addig is konfiguráljon szabadon. Automatikusan újrapróbáljuk: az exportok, a fotórenderelés és a nyomtatás megnyílnak, amint a próba elindul."],
+  ru:["Бесплатный пробный доступ пока не удалось запустить.", "Пока настраивайте свободно. Мы повторяем попытку автоматически: экспорт, фоторендер и печать откроются, как только доступ начнётся."],
+  uk:["Безкоштовний пробний доступ поки не вдалося запустити.", "Тим часом налаштовуйте вільно. Ми повторюємо спробу автоматично: експорт, фоторендер і друк відкриються, щойно доступ почнеться."],
+  zh:["您的免费试用暂时未能开始。", "在此期间可自由配置。我们会自动重试：试用开始后，导出、照片级渲染和打印即可使用。"],
+  ja:["無料トライアルをまだ開始できていません。", "その間も自由に設定できます。自動的に再試行します。開始すると、エクスポート、フォトレンダリング、印刷が使えるようになります。"],
+  hi:["आपका निःशुल्क परीक्षण अभी शुरू नहीं हो सका।", "तब तक स्वतंत्र रूप से कॉन्फ़िगर करें। हम अपने आप फिर कोशिश कर रहे हैं: शुरू होते ही निर्यात, फोटो रेंडर और प्रिंटिंग खुल जाएँगे।"],
+  ar:["لم تتمكن تجربتك المجانية من البدء بعد.", "يمكنك الضبط بحرّية في هذه الأثناء. نعيد المحاولة تلقائيًا: سيُتاح التصدير والعرض الواقعي والطباعة فور بدئها."],
+  ro:["Perioada de probă gratuită nu a putut începe încă.", "Între timp, configurați liber. Reîncercăm automat: exporturile, randarea foto și tipărirea se deblochează imediat ce începe."]
+};
+const ATTENTE_FR = ["Votre essai libre n’a pas encore pu démarrer.", "Configurez librement en attendant. Nous réessayons automatiquement : exports, rendu photo et impression s’ouvriront dès qu’il démarre."];
+for(const l in ATTENTE_I18N) if(AUTH_I18N[l]) AUTH_I18N[l].__ATTENTE__ = ATTENTE_I18N[l];
+const attente = i => ((ALANG && ALANG.__ATTENTE__) || ATTENTE_FR)[i];
 /* v6 : la langue du bandeau = celle du SITE. Ordre : ?lang= (test/forçage)
    -> localStorage bpo_lang (posé par le sélecteur de langue d'app.html)
    -> navigateur. Les 18 langues du site y sont (pl/sv/da/fi/no : 07/12/2026) ;
@@ -99,6 +128,7 @@ function banner(mkTxt, mkCta, connexion){
   rendre();
   document.body.insertBefore(b, document.body.firstChild);
   const cale = () => {
+    if(!b.isConnected) return;
     const h=b.offsetHeight||28, app=document.getElementById("app");
     if(app){ app.style.height="calc(100dvh - "+h+"px)"; }
   };
@@ -106,6 +136,7 @@ function banner(mkTxt, mkCta, connexion){
   if(window.ResizeObserver){ new ResizeObserver(cale).observe(b); }
   window.addEventListener("resize", cale);
   document.addEventListener("bpo-lang", () => { ALANG = pickLang(); rendre(); cale(); });
+  return () => { b.remove(); const app=document.getElementById("app"); if(app) app.style.height=""; };
 }
 
 /* Compte propriétaire : débloque les marques `prive:'compte'` (catalogue intégré,
@@ -120,6 +151,46 @@ function marquerProprietaire(session){
   }catch(e){}
 }
 
+/* v9 : demande la session d'essai. { session } ou { desactive } ou {} (refus passager, panne). */
+async function demandeEssai(){
+  try{
+    /* v8 : origine de la visite (même clé que compte.html), ou 'robot'. */
+    let ref = "";
+    try{ ref = localStorage.getItem("bpoRef") || ""; }catch(e){}
+    if(!/^[a-z0-9_\-]{1,32}$/.test(ref)) ref = "";
+    if(navigator.webdriver) ref = "robot";
+    const { data, error } = await sb.auth.signInAnonymously(ref ? { options:{ data:{ ref } } } : undefined);
+    if(data?.session) return { session: data.session };
+    return { desactive: /anonymous_provider_disabled|signup_disabled|(sign-ins|signups).*(disabled|not allowed)/i.test((error?.code || "")+" "+(error?.message || "")) };
+  }catch(e){ return {}; }
+}
+/* v9 : découverte provisoire, jusqu'à obtenir une session. Une place se libère
+   toutes les 2 min environ côté Supabase : on réessaie à 1, 3, 6 min puis toutes
+   les 10 min, et dès que le réseau revient. */
+function attendEssai(){
+  const h = document.documentElement;
+  h.setAttribute("data-bpo-demo","1");
+  window.BPO_DEMO_ATTENTE = { titre: () => attente(0), texte: () => attente(1), cta: () => AT("Créer mon compte") };
+  window.dispatchEvent(new Event("bpo-demo"));
+  const retire = banner(() => attente(0)+" "+attente(1), () => AT("Créer mon compte"), true);
+  return new Promise(fini => {
+    const pas = [60, 120, 180]; let mt = 0, enCours = false, clos = false;
+    const essaie = async () => {
+      if(enCours || clos) return; enCours = true; clearTimeout(mt);
+      /* session prise entre-temps dans un autre onglet ? */
+      let s = null; try{ s = (await sb.auth.getSession()).data.session; }catch(e){}
+      if(!s) s = (await demandeEssai()).session;
+      enCours = false;
+      if(!s){ mt = setTimeout(essaie, (pas.shift() || 600)*1000); return; }
+      clos = true; window.removeEventListener("online", essaie);
+      retire(); delete window.BPO_DEMO_ATTENTE; h.removeAttribute("data-bpo-demo");
+      window.dispatchEvent(new Event("bpo-demo")); fini(s);
+    };
+    window.addEventListener("online", essaie);
+    mt = setTimeout(essaie, pas.shift()*1000);
+  });
+}
+
 (async () => {
   /* Voie compat moteurs anciens (bpo-es5.js) : quand elle possède la page
      (vraie fenêtre SketchUp 2021, ou banc forcé ?es5=1), on s'efface —
@@ -127,17 +198,10 @@ function marquerProprietaire(session){
   if (window.BPO_OLD_ENGINE) return;
   let { data:{ session } } = await sb.auth.getSession();
   if(!session){
-    /* ESSAI LIBRE : session anonyme (2 jours côté serveur). Repli : compte.html. */
-    try{
-      /* v8 : origine de la visite (même clé que compte.html), ou 'robot'. */
-      let ref = "";
-      try{ ref = localStorage.getItem("bpoRef") || ""; }catch(e){}
-      if(!/^[a-z0-9_\-]{1,32}$/.test(ref)) ref = "";
-      if(navigator.webdriver) ref = "robot";
-      const { data: d2, error } = await sb.auth.signInAnonymously(ref ? { options:{ data:{ ref } } } : undefined);
-      if(error || !d2?.session){ location.replace("compte.html"); return; }
-      session = d2.session;
-    }catch(e){ location.replace("compte.html"); return; }
+    /* ESSAI LIBRE : session anonyme (2 jours côté serveur). Désactivé : compte.html. */
+    const r = await demandeEssai();
+    if(r.desactive){ location.replace("compte.html"); return; }
+    session = r.session || await attendEssai();
   }
   marquerProprietaire(session);
   /* L'ATELIER SUIT LE COMPTE (2026-08-06) : projets/préférences synchronisés

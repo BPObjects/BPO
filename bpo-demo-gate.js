@@ -79,7 +79,9 @@
   /* Invitation — carte sombre cohérente avec l'app, refermable. */
   var el = null;
   function ouvrir(){
-    if(el){ el.style.display='flex'; return; }
+    if(el) el.remove();   /* refaite à chaque fois : la langue ou la raison ont pu changer */
+    /* essai pas encore démarré (bpo-auth.js v9, BPO_DEMO_ATTENTE) : autre texte que la fin d'essai */
+    var att = window.BPO_DEMO_ATTENTE;
     var prix = window.BPO_PRICE_LABEL || '100 €/an';
     el = document.createElement('div');
     el.id = 'bpoDemoGate';
@@ -87,9 +89,9 @@
     el.innerHTML =
       '<div style="max-width:430px;margin:16px;padding:28px 30px;background:#20242c;border:1px solid #343a45;border-radius:14px;color:#e8e9ec;text-align:center;">'+
         '<div style="font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#ff8a3d;margin-bottom:10px;">'+GT('Mode découverte')+'</div>'+
-        '<div style="font-size:19px;font-weight:600;margin-bottom:8px;">'+GT('Votre essai est terminé — l’atelier reste ouvert.')+'</div>'+
-        '<div style="font-size:13px;line-height:1.6;color:#8b92a0;margin-bottom:20px;">'+GT('Continuez à configurer librement. Les exports IFC, DAE et OBJ, le rendu photo, l’impression et les sorties du chiffrage font partie de l’abonnement.')+'</div>'+
-        '<a href="compte.html" style="display:inline-block;background:#ff8a3d;color:#1a1d23;font-weight:700;padding:11px 22px;border-radius:8px;text-decoration:none;">'+GT('S’abonner')+' — '+prix+'</a>'+
+        '<div style="font-size:19px;font-weight:600;margin-bottom:8px;">'+(att ? att.titre() : GT('Votre essai est terminé — l’atelier reste ouvert.'))+'</div>'+
+        '<div style="font-size:13px;line-height:1.6;color:#8b92a0;margin-bottom:20px;">'+(att ? att.texte() : GT('Continuez à configurer librement. Les exports IFC, DAE et OBJ, le rendu photo, l’impression et les sorties du chiffrage font partie de l’abonnement.'))+'</div>'+
+        '<a href="compte.html" style="display:inline-block;background:#ff8a3d;color:#1a1d23;font-weight:700;padding:11px 22px;border-radius:8px;text-decoration:none;">'+(att ? att.cta() : GT('S’abonner')+' — '+prix)+'</a>'+
         '<div style="margin-top:14px;"><a href="#" id="bpoDemoGateClose" style="color:#8b92a0;font-size:12px;text-decoration:underline;">'+GT('Continuer en découverte')+'</a></div>'+
       '</div>';
     el.addEventListener('click', function(e){ if(e.target===el) fermer(); });
