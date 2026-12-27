@@ -1,8 +1,9 @@
 /* ============================================================================
-   bpo-cockpit.js : le Cockpit, disposition activable de BPO (étape 5, 27/12/2026)
+   bpo-cockpit.js : le Cockpit, disposition par défaut de BPO (étape 6, 27/12/2026)
    ----------------------------------------------------------------------------
-   Actif seulement quand <html> porte la classe `cockpit` : Préférences, « Cockpit (essai) ». Sans elle, ce module n'ajoute rien
-   à la page. Jamais sur téléphone (html.tel), sous 900 px de large, ni dans l'ancien moteur (BPO_OLD_ENGINE).
+   Actif quand <html> porte la classe `cockpit` : d'office, sauf si l'on a choisi l'interface classique (menu, « Interface classique » ;
+   retour par Préférences, « Cockpit »). Sans la classe, ce module n'ajoute rien à la page. Jamais sur téléphone (html.tel), sous
+   900 px de large, ni dans l'ancien moteur (BPO_OLD_ENGINE).
    Il HABILLE l'existant : aucun élément de l'application n'est déplacé ni renommé. Les boutons de la barre du haut cliquent les
    boutons d'origine (masqués par le style) et lisent leur état ; le menu EST #langbar, montré autrement.
    GAUCHE (étape 2) : un rail de cinq entrées ouvre un volet unique, qui est #sidebar (catalogue) ou #libPanel (bibliothèque).
@@ -13,20 +14,25 @@
    panneaux à plat (clôture, mur, dalle, chiffrage...) sont marquées avec ce qui les suit. Le résumé ne fait que lire.
    BAS (étape 4) : le tableau de bord, une rangée sous la vue. Ses valeurs sont LUES sur le modèle construit (DIMS, planchers,
    métrés), jamais recalculées à partir des réglages ; un instrument ouvre sa section à droite. L'œil montre la barre « Demandez à
-   BPO » de l'application ; « Rendu photo » et « Exporter » cliquent les boutons d'origine.
+   BPO » de l'application ; « Rendu photo » clique le bouton d'origine ; les exports restent dans le panneau de droite.
    LANGUES (étape 5) : les textes sont écrits en français et traduits par l'application (translateDOM). Un mot qu'elle emploie déjà
    dans un autre sens passe par mot() : la langue donne le sens du Cockpit sous « mot [cockpit] ».
-   Choix gardé à part, clé BPO_UI {on, theme, pin} : PREFS (thème, couleurs) n'est jamais modifié.
+   Choix gardé à part, clé BPO_UI {on, theme, pin}, écrite seulement quand on choisit : PREFS (thème, couleurs) n'est jamais modifié.
+   Bancs : pour l'interface classique, poser BPO_UI = {"on":0} avant le chargement.
    Un seul nom global : BPO_COCKPIT.
    ============================================================================ */
 (function(){
   'use strict';
-  var R=document.documentElement, D=document, ST={on:0, theme:'nuit', pin:0}, pret=false, bar=null, libPliee=false, V='';   /* V : volet ouvert, '' ou une entrée de FAM */
+  var R=document.documentElement, D=document, ST={on:1, theme:'nuit', pin:0}, pret=false, bar=null, libPliee=false, V='';   /* V : volet ouvert, '' ou une entrée de FAM */
   var FAM=[['batiment','Bâtiment','<path d="M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3"/>'],['construction','Construction','<path d="M3 6h18v12H3zM3 10h18M3 14h18M9 6v4M15 10v4M9 14v4"/>'],['mobilier','Mobilier','<path d="M7 3v10h10M7 13v8M17 13v8M7 8h8v5"/>'],['marques','Marques','<path d="M12 3 21 12l-9 9-9-9zM12 8v8M8 12h8"/>'],['biblio','Ma bibliothèque','<path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l4-1 1 15-4 1z"/>']];
-  try{ var s0=JSON.parse(localStorage.getItem('BPO_UI')||'null'); if(s0){ ST.on=s0.on?1:0; ST.theme=(s0.theme==='studio')?'studio':'nuit'; ST.pin=s0.pin?1:0; } }catch(e){}
+  try{ var s0=JSON.parse(localStorage.getItem('BPO_UI')||'null'); if(s0){ ST.on=s0.on?1:0; ST.theme=(s0.theme==='studio')?'studio':'nuit'; ST.pin=s0.pin?1:0; }
+    else if(/^(light|kraft|metal|boisclair)$/.test((JSON.parse(localStorage.getItem('BPO_PREFS_v1')||'{}')||{}).theme)) ST.theme='studio';   /* thème clair choisi dans le classique : on n'impose pas la nuit */
+  }catch(e){}
   function garde(){ try{ localStorage.setItem('BPO_UI', JSON.stringify(ST)); }catch(e){} }
   function el(id){ return D.getElementById(id); }
-  function possible(){ return !window.BPO_OLD_ENGINE && !R.classList.contains('tel') && window.innerWidth>=900 && !!el('app'); }
+  /* bpo-mobile.js, chargé en différé, pose html.tel après nous : mêmes conditions ici, ou un téléphone couché verrait passer le Cockpit */
+  var TEL=['(max-width:1023px) and (orientation:portrait)','(pointer:coarse) and (orientation:landscape) and (max-height:500px)'].map(function(q){ return window.matchMedia(q); });
+  function possible(){ return !window.BPO_OLD_ENGINE && !R.classList.contains('tel') && !TEL.some(function(m){ return m.matches; }) && window.innerWidth>=900 && !!el('app'); }
   function actif(){ return R.classList.contains('cockpit'); }
 
   function masque(d){ return "url('data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>')+"')"; }
@@ -100,6 +106,11 @@
   '#ckBord{display:none}',
   'html.cockpit #ckBord{display:grid;grid-column:3;grid-row:3;grid-template-columns:1fr auto 1fr;align-items:center;height:84px;padding:0 12px;box-sizing:border-box;min-width:0;background:var(--pn);border-top:1px solid var(--ln);position:relative;z-index:60}',
   'html.ck-seule #ckBord,html.ck-mep #ckBord,html.ck-mur #ckBord{display:none!important}',
+  /* les crédits des données (mention due) tiennent à droite de l'œil, qui déborde sur le bas de la vue ; l'application replie la ligne */
+  'html.cockpit:not(.ck-seule):not(.ck-mur) #bpoCredits{max-width:calc(50% - 62px)}',
+  /* boutons du panneau laissés au gris du navigateur : :where() pèse zéro, toute règle de l'application l'emporte */
+  ':where(html.cockpit #panel button:not([class]):not([style*="background"])){background:var(--p2);color:var(--tx);border:1px solid var(--ln);border-radius:6px;cursor:pointer}',
+  ':where(html.cockpit #panel button:not([class]):not([style*="background"]):not(:disabled):hover){border-color:var(--dm)}',
   '#ckBord .ck-a{display:flex;align-items:center;gap:4px;min-width:0}',
   '#ckBord .ck-a:first-child{justify-content:flex-end}',
   '#ckBord button{font:500 13px/1.2 system-ui,sans-serif;border:0;background:none;color:var(--tx);cursor:pointer;white-space:nowrap}',
@@ -113,20 +124,13 @@
   '#ckBord .ck-i b{display:block;margin-top:3px;font:500 18px/1.3 Jost,Futura,"Century Gothic",system-ui,sans-serif;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}',
   '#ckBord .ck-i[hidden],#ckBord.ck-b1 .ck-moins,#ckBord.ck-b2 .ck-i{display:none}',
   '#ckBord .ck-act{height:44px;padding:0 16px;border-radius:8px;font-weight:600}',
-  '#ckBord #ckPhoto{border:1px solid var(--ln);margin-inline-end:auto}',
-  '#ckBord #ckPhoto:hover{background:var(--p2)}',
-  '#ckBord #ckExp{background:var(--am);color:var(--ckSur);margin-inline-start:auto}',
-  '#ckBord #ckExp:hover{filter:brightness(1.08)}',
+  '#ckBord #ckPhoto{background:var(--am);color:var(--ckSur);margin-inline-start:auto}',
+  '#ckBord #ckPhoto:hover{filter:brightness(1.08)}',
   '#ckOeil{position:relative;width:88px;height:88px;margin:-22px 22px 0;padding:0;border-radius:50%;background:#050506!important;border:1px solid #55585c!important;box-shadow:0 0 0 5px #17181a,0 0 0 6px #3c3f43}',
   '#ckOeil::before{content:"";position:absolute;inset:14px;border-radius:50%;background:radial-gradient(circle,#fff3df 0 5%,#ffb066 9%,#e5701c 24%,#7a3204 48%,#1d0c02 72%,#050506 100%)}',
   '#ckOeil::after{content:"";position:absolute;left:27px;top:15px;width:32px;height:12px;border-radius:50%;border-top:2px solid rgba(255,255,255,.42)}',
   '#ckOeil:hover::before,#ckOeil[aria-expanded="true"]::before{filter:brightness(1.4)}',
   '#ckBord #ckOeil:focus-visible{outline-offset:8px}',
-  '#ckExpM{position:absolute;bottom:calc(100% + 8px);inset-inline-end:12px;width:270px;padding:6px;box-sizing:border-box;background:var(--pn);border:1px solid var(--ln);border-radius:10px;box-shadow:0 12px 34px rgba(0,0,0,.45)}',
-  '#ckExpM[hidden]{display:none}',
-  '#ckBord #ckExpM button{display:flex;align-items:baseline;gap:10px;width:100%;min-height:40px;padding:0 10px;border-radius:6px;align-items:center;text-align:start}',
-  '#ckBord #ckExpM button:hover{background:var(--p2)}',
-  '#ckExpM b{flex:0 0 64px;font-weight:600}#ckExpM span{color:var(--dm);font-size:12px;white-space:normal}',
   'html.cockpit #bpo-pt-btn,html.cockpit #bpo-pt-beta,html.cockpit:not(.ck-court) #vp>.dims{display:none!important}',
   'html.ck-fige #app,html.ck-fige #panel,html.ck-fige #sidebar,html.ck-fige #libPanel{transition:none!important}',
   /* l'orange pour l'actif, pas pour les titres */
@@ -160,7 +164,9 @@
   'html.ck-mep #ckBar .ck-c{visibility:hidden}',
   '@media(max-width:1179px){#ckBar .ck-d span{display:none}#ckBar .ck-m{margin-inline-end:4px;letter-spacing:.1em}#ckBar .ck-g button{padding:0 7px}#ckBar select{max-width:118px}}',
   /* phrase de démarrage : une pastille sur la vue, elle barrait les onglets */
-  'html.cockpit #majBand{position:fixed!important;top:60px!important;left:var(--ckx,50%)!important;right:auto!important;transform:translateX(-50%)!important;height:auto!important;max-width:min(620px,calc(var(--ckw,60vw) - 250px));white-space:normal!important;padding:6px 14px;border:1px solid var(--ln)!important;border-radius:8px;background:var(--pn)!important}',
+  /* sous la barre, où qu'elle soit : le bandeau d'essai de bpo-auth.js pousse #app vers le bas */
+  'html.cockpit #majBand>span{white-space:normal!important}',
+  'html.cockpit #majBand{position:absolute!important;top:calc(100% + 8px)!important;left:var(--ckx,50%)!important;right:auto!important;transform:translateX(-50%)!important;height:auto!important;max-width:min(620px,calc(var(--ckw,60vw) - 250px));white-space:normal!important;padding:6px 14px;border:1px solid var(--ln)!important;border-radius:8px;background:var(--pn)!important}',
   /* le menu : #langbar */
   '#ckClassique{display:none}',
   'html.cockpit header #langbar{display:none}',
@@ -175,6 +181,7 @@
   /* vue seule */
   'html.ck-seule #app>:not(header):not(#vp),html.ck-seule #bpoPromptBar,html.ck-seule #panelHandle,html.ck-seule #sbHandle,html.ck-seule #ckBar .ck-g,html.ck-seule #ckBar .ck-c,html.ck-seule #ckBar .ck-d>:not(#ckSeule),html.ck-seule #vp>.vp-btn,html.ck-seule #viewOverlay,html.ck-seule .hint,html.ck-seule #bpo-pt-btn,html.ck-seule #bpo-pt-beta,html.ck-seule #majBand,html.ck-seule #vp>#bpo-amb,html.ck-mep #vp>#bpo-amb,html.ck-mep #northRose{display:none!important}',
   'html.ck-seule #vp{grid-column:1/-1!important;grid-row:1/-1!important}',
+  'html.ck-seule #app{position:relative}',   /* sans quoi le bandeau d'essai recouvre « Quitter la vue seule » */
   'html.ck-seule header{position:absolute;right:0;top:0;height:52px;background:none!important;border:0!important;pointer-events:none}',
   'html.ck-seule #ckBar{display:block}',
   'html.ck-seule #ckSeule{pointer-events:auto;background:var(--pn);border-color:var(--ln);color:var(--tx)}'
@@ -226,8 +233,6 @@
     ['pt-params','pt-scene','pt-mep','undoBtn','redoBtn','app'].forEach(function(id){ if(el(id)) mo.observe(el(id), a); });
     if(el('viewOverlay')) mo.observe(el('viewOverlay'), {childList:true, attributes:true, attributeFilter:['style']});
     ['render-banner','webgl-bar'].forEach(function(id){ if(el(id)) mo.observe(el(id), {childList:true, characterData:true, subtree:true}); });
-    new MutationObserver(ajuste).observe(R, {attributes:true, attributeFilter:['class']});
-    window.addEventListener('resize', ajuste);
   }
   /* ---- GAUCHE : rail et volet ---------------------------------------------------------------- */
   function construitVolet(){
@@ -403,28 +408,22 @@
   }
 
   /* ---- BAS : le tableau de bord et l'œil ------------------------------------------------------------ */
-  var INST=[], tBord=0, mBord=false, rangee=null, EXPORTS=[['obj','OBJ','Universel'],['dae','DAE','SketchUp'],['ifc','IFC 4','ArchiCAD, Revit'],['ifc23','IFC 2x3','SketchUp, anciens logiciels'],['gsm','GSM','ArchiCAD']];
+  var INST=[], tBord=0, mBord=false, rangee=null;
   function construitBord(){
-    var b=D.createElement('section'), g, d, m=D.createElement('div'), o, i, photo, ex;
+    var b=D.createElement('section'), g, d, o, i, photo;
     b.id='ckBord'; b.setAttribute('aria-label','Tableau de bord');
     for(i=0;i<4;i++) (function(i){ var x=bouton('ckI'+i,'<span></span><b></b>','',function(){ if(INST[i] && INST[i].re) va(INST[i].re); }); x.className='ck-i'+(i===0||i===3?' ck-moins':''); x.hidden=true; INST.push({b:x}); })(i);
     photo=bouton('ckPhoto','Rendu photo','Rendu photoréaliste (path tracing)',function(){ clique('bpo-pt-btn'); }); photo.className='ck-act';
-    ex=bouton('ckExp','Exporter','',function(){ exporte(m.hidden, true); }); ex.className='ck-act'; ex.setAttribute('aria-expanded','false'); ex.setAttribute('aria-controls','ckExpM');
     o=bouton('ckOeil','','Demander à BPO',function(){ oeil(!R.classList.contains('ck-oeil')); }); o.setAttribute('aria-label','Demander à BPO'); o.setAttribute('aria-expanded','false'); o.setAttribute('aria-controls','bpoPromptBar');
-    m.id='ckExpM'; m.hidden=true; m.setAttribute('role','group'); m.setAttribute('aria-label','Exporter votre configuration');
-    EXPORTS.forEach(function(e){ m.appendChild(bouton('ckX-'+e[0],'<b>'+e[1]+'</b><span>'+e[2]+'</span>','',function(){ exporte(false); clique('exp-'+e[0]); })); });
-    g=zone('ck-a', photo, INST[0].b, INST[1].b); d=zone('ck-a', INST[2].b, INST[3].b, ex, m);
+    g=zone('ck-a', INST[0].b, INST[1].b); d=zone('ck-a', INST[2].b, INST[3].b, photo);   /* les exports sont dans le panneau de droite, sous les réglages : pas de second accès ici (AL, 27/12/2026) */
     b.appendChild(g); b.appendChild(o); b.appendChild(d); el('app').appendChild(b);
-    D.addEventListener('pointerdown', function(e){ if(!m.hidden && !(e.target.closest && e.target.closest('#ckExpM,#ckExp'))) exporte(false); }, true);
     D.addEventListener('keydown', function(e){
       if(e.key!=='Escape' || !actif()) return;
-      if(!m.hidden){ exporte(false); ex.focus(); } else if(R.classList.contains('ck-oeil') && e.target.closest && e.target.closest('#bpoPromptBar')){ oeil(false); o.focus(); }
+      if(R.classList.contains('ck-oeil') && e.target.closest && e.target.closest('#bpoPromptBar')){ oeil(false); o.focus(); }
     });
     new MutationObserver(cale).observe(b, {childList:true, characterData:true, subtree:true});   /* valeur ou langue nouvelle : la place se remesure */
     if(window.ResizeObserver) new ResizeObserver(cale).observe(b);
   }
-  function exporte(on, clavier){ var m=el('ckExpM'); if(on) oeil(false);   /* un seul panneau au-dessus du tableau de bord */
-    m.hidden=!on; el('ckExp').setAttribute('aria-expanded', String(!!on)); if(on && clavier) m.firstChild.focus(); }
   /* la barre de l'assistant est celle de l'application : on la montre, on nomme ses boutons, on ne touche pas à ce qu'elle fait */
   function habilleBarre(){
     var p=el('bpoPromptBar'), k, s; if(!p || p._ck) return p; p._ck=1;
@@ -432,7 +431,7 @@
     s=p.nextElementSibling; if(s && !s.id && s.style.position==='fixed'){ s.id='ckDit'; s.setAttribute('role','status'); }
     return p;
   }
-  function oeil(on){ var p=habilleBarre(), i; if(!p) on=false; if(on) exporte(false); classe(R,'ck-oeil',on); el('ckOeil').setAttribute('aria-expanded', String(!!on)); if(on){ i=p.querySelector('input'); if(i) i.focus(); } }
+  function oeil(on){ var p=habilleBarre(), i; if(!p) on=false; classe(R,'ck-oeil',on); el('ckOeil').setAttribute('aria-expanded', String(!!on)); if(on){ i=p.querySelector('input'); if(i) i.focus(); } }
 
   /* LES VALEURS : ce que le modèle construit publie. [libellé, valeur, section à ouvrir] ; gauche puis droite, null = rien à dire. */
   var S_DIM=[/^Emprise/,/^Dimensions/,/^Baie \(tableau\)/,/^Gabarit/,/^Plan & pente/,/^Tracé/,/^Type & capacité/,/^Section/,/^Appareil/,/^Volume/], S_NIV=[/^Niveaux/];
@@ -470,7 +469,7 @@
     if(!pret || !actif() || !INST.length) return;
     var L, w=el('fab-vitrine'), mur=!!w && w.style.display==='block', r;
     classe(R,'ck-mur',mur); r=mur || MEP_MODE; if(rangee!==null && rangee!==!!r){ rangee=!!r; redessine(); } rangee=!!r;
-    if(r){ exporte(false); oeil(false); return; }
+    if(r){ oeil(false); return; }
     try{ L=valeurs(); }catch(e){ L=[null,null,null,null]; }
     INST.forEach(function(x, i){ var v=L[i], s=x.b.firstChild, t=x.b.lastChild; x.b.hidden=!v; if(!v){ x.re=null; return; }
       if(x.fr!==v[0]){ x.fr=v[0]; mot(s, v[0]); } if(t.textContent!==v[1]) t.textContent=v[1];
@@ -479,7 +478,7 @@
   }
   function cale(){   /* les instruments cèdent la place avant que rien ne se touche : ils se serrent (langues aux mots longs), puis les extrêmes partent, puis tous */
     var b=el('ckBord'), k, n; if(!b || !b.offsetWidth) return;
-    for(k=0;k<5;k++){ classe(b,'ck-b0',k===1||k===3); classe(b,'ck-b1',k===2||k===3); classe(b,'ck-b2',k===4); n=0; [b.firstChild, b.lastChild].forEach(function(a){ var s=0; [].forEach.call(a.children, function(c){ if(c.id!=='ckExpM' && c.offsetWidth) s+=c.offsetWidth+4; }); n=Math.max(n,s); }); if(2*n+132+24<=b.clientWidth) break; }
+    for(k=0;k<5;k++){ classe(b,'ck-b0',k===1||k===3); classe(b,'ck-b1',k===2||k===3); classe(b,'ck-b2',k===4); n=0; [b.firstChild, b.lastChild].forEach(function(a){ var s=0; [].forEach.call(a.children, function(c){ if(c.offsetWidth) s+=c.offsetWidth+4; }); n=Math.max(n,s); }); if(2*n+132+24<=b.clientWidth) break; }
     classe(R,'ck-court',k>1);
   }
   /* un instrument ouvre sa section : mêmes en-têtes, mêmes clics que la main */
@@ -572,7 +571,7 @@
     var on=actif(), d=D.createElement('div'), s=D.createElement('span'), b=D.createElement('button');
     if(on && ligneTheme) ligneTheme.style.display='none';   /* le Cockpit n'a que Nuit et Studio, dans sa barre */
     d.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;font-size:12px;';
-    s.textContent='Cockpit (essai)'; s.style.opacity='.9'; b.type='button'; b.id='ckPref'; b.textContent=on?'Activé':'Activer'; b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label','Cockpit (essai)');
+    s.textContent='Cockpit'; s.style.opacity='.9'; b.type='button'; b.id='ckPref'; b.textContent=on?'Activé':'Activer'; b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label','Cockpit');
     b.style.cssText='font-size:11px;padding:5px 12px;border-radius:5px;border:1px solid #3a4653;cursor:pointer;background:'+(on?'#ff8a3d':'#232a34')+';color:'+(on?'#141821':'#cdd6e0')+';';
     b.onclick=function(){ bascule(!actif()); };
     d.appendChild(s); d.appendChild(b); p.appendChild(d);
@@ -587,6 +586,7 @@
   }
   window.BPO_COCKPIT={prefs:prefs, bascule:bascule, actif:actif};
   if(ST.on) ajuste();   /* avant le premier affichage : pas d'éclair de l'ancienne disposition */
-  else { window.addEventListener('resize', ajuste); new MutationObserver(ajuste).observe(R, {attributes:true, attributeFilter:['class']}); }
+  /* toujours suivi : une page ouverte étroite, donc en classique, passe au Cockpit quand on l'élargit */
+  window.addEventListener('resize', ajuste); new MutationObserver(ajuste).observe(R, {attributes:true, attributeFilter:['class']});
   if(D.readyState==='loading') D.addEventListener('DOMContentLoaded', demarre); else demarre();
 })();
