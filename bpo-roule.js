@@ -215,6 +215,17 @@ function moyenne(C, ferme, w) { var n = C.length, d = C[0].length, i, j, S = [];
   return C.map(function (_, i) { var r = ferme ? w : Math.min(w, i, n - 1 - i), o = []; for (j = 0; j < d; j++) o[j] = som(S[j], i - r, i + r) / (2 * r + 1); return o; }); }
 function moy1(T, ferme, w) { return Float64Array.from(moyenne(Array.from(T, function (v) { return [v]; }), ferme, w), function (v) { return v[0]; }); }
 
+/* hauteur par point (28/12/2026) : le trace lisse <C> recoit en 3e nombre la hauteur, qui passe exactement par <Y[k]> au droit du point P[k] et d'un
+   point a l'autre sans a-coup ni depassement (cubique monotone). L'abscisse des points voyage dans lisse() avec eux ; sur une boucle, sous forme d'angle */
+function altitudes(P, Y, ferme, R) { var n = P.length, S = [0], i, k; for (i = 1; i <= n; i++) S.push(S[i - 1] + Math.hypot(P[i % n][0] - P[i - 1][0], P[i % n][1] - P[i - 1][1])); if (n < 3) ferme = false; var tot = ferme ? S[n] : 1, w = PI2 / (tot || 1);
+  var C = lisse(P.map(function (p, i) { return ferme ? [p[0], p[1], Math.cos(S[i] * w), Math.sin(S[i] * w)] : [p[0], p[1], S[i]]; }), ferme, R); if (!C) return null; if (!C.ferme && ferme) return altitudes(P, Y, false, R);
+  var N = C.length, u = new Float64Array(N); for (i = 0; i < N; i++) { if (!ferme) { u[i] = C[i][2]; continue; } var a = Math.atan2(C[i][3], C[i][2]); u[i] = (i ? u[i - 1] + ecart(a - u[i - 1]) : a); }
+  var X = [], V = []; for (k = 0, i = 0; k < n; k++) { while (i < N - 1 && u[i] < S[k] * (ferme ? w : 1) - 1e-9) i++; if (!ferme && k === n - 1) i = N - 1; if (X.length && i <= X[X.length - 1]) { if (!ferme && k === n - 1) V[V.length - 1] = Y[k]; continue; } X.push(i); V.push(Y[k]); }
+  var m = X.length; if (ferme) { X.push(X[0] + N); V.push(V[0]); } var J = X.length - 1, d = [], t = []; for (k = 0; k < J; k++) d.push((V[k + 1] - V[k]) / (X[k + 1] - X[k]));
+  for (k = 0; k <= J; k++) { var g = k ? d[k - 1] : ferme ? d[J - 1] : 0, e = k < J ? d[k] : ferme ? d[0] : 0; t.push(g * e > 0 ? 2 * g * e / (g + e) : 0); }
+  var y = new Float64Array(N); for (k = 0; k < J; k++) for (i = X[k]; i <= X[k + 1]; i++) { var h = X[k + 1] - X[k], q = (i - X[k]) / h, r = q * q, c = r * q; y[i % N] = (2 * c - 3 * r + 1) * V[k] + (c - 2 * r + q) * h * t[k] + (3 * r - 2 * c) * V[k + 1] + (c - r) * h * t[k + 1]; } if (m === 1) y.fill(V[0]);
+  var O = C.map(function (p, i) { return [p[0], p[1], y[i]]; }); O.pas = C.pas; O.L = C.L; O.ferme = C.ferme; O.noeuds = X.slice(0, m); return O; }
+
 /* un vehicule long prend large : la moitie de ce que ses roues arriere couperaient est reportee devant, vers l'exterieur du virage (2 m au plus) */
 function elargit(o) { var C = o.C, h = C.pas, n = C.length, f = C.ferme, T = trajet(Object.assign({}, o, { large: 0, haut: null, roues: [], reprise: -1 })), d = new Float64Array(n), vu = new Uint8Array(n), i, j, dj = Math.round(T.B / h);
   for (i = 0; i < T.n; i++) { j = i + dj; if (f) j = (j % n + n) % n; if (j < 1 && !f || j > n - 2 && !f) continue; var a = C[(j - 1 + n) % n], b = C[(j + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; d[j] = Math.max(-2, Math.min(2, ((T.rx[i] - C[j][0]) * -(b[1] - a[1]) + (T.rz[i] - C[j][1]) * (b[0] - a[0])) / l / -2)); vu[j] = 1; }
@@ -235,7 +246,7 @@ function trajet(o) {
   /* braquage : direction de l'essieu avant, vue de la caisse */
   for (i = 0; i <= N; i++) { F = at(i * h + A - h); D = at(i * h + A + h); T.bra[i] = ecart(Math.atan2(D[1] - F[1], D[0] - F[0]) - T.cap[i]); }
   /* vitesse : freinee dans les virages (2,2 m/s2 de cote), 1,6 m/s2 au demarrage, 2,2 au freinage */
-  var V = T.v, vm = o.vit; for (i = 0; i <= N; i++) { k = Math.abs(Math.tan(Math.max(-1.2, Math.min(1.2, T.bra[i])))) / E; V[i] = Math.min(vm, Math.sqrt((o.lat || 2.2) / Math.max(k, 1e-6))); } if (o.arret) V[0] = V[N] = 0;
+  var V = T.v, vm = o.vit; for (i = 0; i <= N; i++) { k = Math.abs(Math.tan(Math.max(-1.2, Math.min(1.2, T.bra[i])))) / E; V[i] = Math.min(vm, Math.sqrt((o.lat || 2.2) / Math.max(k, 1e-6))); } var pv = null; if (o.vole != null) { pv = new Float64Array(N + 1); for (i = 0; i <= N; i++) { pv[i] = (at(i * h + 1)[2] - at(i * h - 1)[2]) / 2; V[i] = Math.min(V[i], vm / Math.sqrt(1 + pv[i] * pv[i])); } } if (o.arret) V[0] = V[N] = 0;
   var pas = function (a, b, g) { V[b] = Math.min(V[b], Math.sqrt(V[a] * V[a] + 2 * g * h)); }; for (j = 0; j < (ferme ? 2 : 1); j++) { for (i = 0; i < N; i++) pas(i, i + 1, 1.6); if (ferme) V[0] = Math.min(V[0], V[N]); for (i = N; i > 0; i--) pas(i, i - 1, 2.2); if (ferme) V[N] = Math.min(V[N], V[0]); }
   T.i0 = 0; T.repete = ferme || o.reprise >= 0; if (!ferme && o.reprise >= 0) { var m = 1e9; for (i = 0; i < N - 20 / h; i++) { k = Math.hypot(T.rx[i] - T.rx[N], T.rz[i] - T.rz[N]) + Math.abs(ecart(T.cap[i] - T.cap[N])) * 2; if (k < m) { m = k; T.i0 = i; } } T.ecart = m; if (m > 1) T.repete = false; else { i = T.i0; V[i] = V[N] = Math.min(V[i], V[N]); for (; i < N; i++) pas(i, i + 1, 1.6); for (i = N; i > 0; i--) pas(i, i - 1, 2.2); } }
   for (i = 0; i < N; i++) T.T[i + 1] = T.T[i] + 2 * h / Math.max(.02, V[i] + V[i + 1]); T.D = T.T[N];
@@ -244,7 +255,7 @@ function trajet(o) {
     for (k = 0; k < M; k++) { i = k * q; var c = Math.cos(T.cap[i]), s = Math.sin(T.cap[i]), yr = C[0].length > 2 ? [at(i * h + A)[2], at(i * h + B)[2]] : null; for (j = 0; j < G.length; j++) { var av = j < (w ? 2 : 1), cote = w ? (j & 1 ? w : -w) : 0, e = av ? E : 0, p = yr ? yr[av ? 0 : 1] : py[j] == null ? Y0 : py[j]; py[j] = G[j][k] = o.haut(T.rx[i] + c * e - s * cote, T.rz[i] + s * e + c * cote, p); }
       if (w) for (j = 0; j < 4; j += 2) { var g = G[j][k], d = G[j + 1][k]; if (Math.abs(g - d) > w * 1.1) { var ref = k ? (G[j][k - 1] + G[j + 1][k - 1]) / 2 : Y0, t = Math.abs(g - ref) < Math.abs(d - ref) ? g : d; G[j][k] = G[j + 1][k] = py[j] = py[j + 1] = t; } } }
     var lw = Math.max(1, Math.round(.3 / (q * h))); G = G.map(function (t) { return moy1(moy1(t, ferme, lw), ferme, lw); }); }
-  for (i = 0; i <= N; i++) { if (o.haut) { var f = i / q; k = Math.min(M - 1, Math.floor(f)); f = Math.min(1, f - k); var k1 = k + 1 < M ? k + 1 : ferme ? 0 : k, L = G.map(function (t) { return t[k] + (t[k1] - t[k]) * f; }), ya = w ? (L[0] + L[1]) / 2 : L[0], yb = w ? (L[2] + L[3]) / 2 : L[1]; T.y[i] = yb; T.pit[i] = Math.atan2(ya - yb, E); T.rol[i] = w ? Math.atan((L[0] - L[1] + L[2] - L[3]) / (4 * w)) : 0; } else T.y[i] = o.y0 || 0;
+  for (i = 0; i <= N; i++) { if (o.haut) { var f = i / q; k = Math.min(M - 1, Math.floor(f)); f = Math.min(1, f - k); var k1 = k + 1 < M ? k + 1 : ferme ? 0 : k, L = G.map(function (t) { return t[k] + (t[k1] - t[k]) * f; }), ya = w ? (L[0] + L[1]) / 2 : L[0], yb = w ? (L[2] + L[3]) / 2 : L[1]; T.y[i] = yb; T.pit[i] = Math.atan2(ya - yb, E); T.rol[i] = w ? Math.atan((L[0] - L[1] + L[2] - L[3]) / (4 * w)) : 0; } else if (pv) { T.pit[i] = Math.max(-o.vole, Math.min(o.vole, Math.atan(pv[i]))); T.y[i] = at(i * h)[2] + Math.sin(T.pit[i]) * B; } else T.y[i] = o.y0 || 0;
     if (!w && o.penche) T.rol[i] = Math.max(-.6, Math.min(.6, Math.atan(V[i] * V[i] * Math.tan(Math.max(-1.2, Math.min(1.2, T.bra[i]))) / E / 9.81))); }
   if (!w && o.penche) T.rol = moy1(T.rol, ferme, Math.max(1, Math.round(.6 / h)));
   /* angle des roues. Au-dela d'une demi-branche par image d'un film a 30 images/s, l'oeil verrait la jante tourner a l'envers : elle plafonne en douceur */
@@ -309,6 +320,9 @@ function fiche(it) { var H = E.get(it); if (!H) E.set(it, H = { u: ++uid, t0: 0,
 function pied(x, z, y) { return BPO_mobile.pied(x, z, y); }
 function horsSol(it) { if (!estVehicule(it)) return false; if (type(it) === 'bateau') return true; var y = (it.y || 0) / 100; try { return y - pied((it.x || 0) / 100, (it.z || 0) / 100, y) > .6; } catch (e) { return true; } }
 
+/* un appareil dont le trace porte des hauteurs : trace[k][2], en cm au-dessus de it.y. Sans elles, il vole a plat ou suit le sol, comme avant */
+function vole(it) { var a = it && it.anim; return estVehicule(it) && /^(avion|helico)$/.test(type(it)) && genre(it) === 'trace' && a.trace.some(function (p) { return p.length > 2; }); }
+
 /* ---- les routes de la scene. L'axe est celui que l'application dessine : on lui prete les parametres de l'objet le temps du calcul ---- */
 var res = { k: null, R: null };
 function axes(it, R) { var sv = {}, k, cp = CUR_POLY, pt = POLY_TARGET, N = [], M = scnModel(it), w = function (p, y) { return [M[0] * p[0] + M[4] * y + M[8] * p[1] + M[12], M[2] * p[0] + M[6] * y + M[10] * p[1] + M[14], M[1] * p[0] + M[5] * y + M[9] * p[1] + M[13]]; };
@@ -328,8 +342,8 @@ function prepare(it, H) {
   var X = (it.x || 0) / 100, Z = (it.z || 0) / 100, Y = (it.y || 0) / 100, t = type(it), G = gabarit(it), o = { av: G.av, a: G.a, b: G.b, v: G.v, y0: Y, vit: a.v || LIBRE[t][1] / 3.6, penche: !G.v, roues: G.g }, C = null;
   if (t === 'camion' || t === 'bus') o.lat = 1.5; if (g === 'route') { var R = reseau(); if (!R.voies.length) return null; var p = enfile(R, X, Z, (it.rotY || 0) * RAD + (G.av < 0 ? Math.PI : 0), { gauche: !!a.gauche, bord: t === 'velo' }); if (!p) return null; C = lisse(p.P, false, 6, true); o.reprise = p.reprise; o.large = Math.abs(G.a - G.b) > 4; /* la chaussee commande : hors d'elle (trou a la jonction d'un anneau, trottoir, accotement sous une roue qui coupe) la hauteur est celle de son bord */
     o.haut = a.plat ? function (x, z, y) { return y; } : function (x, z, y) { var p = pied(x, z, y + .05); return p > y + .05 || p < y - R.dv - .04 ? y - R.dv : p; }; }
-  else { C = lisse(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), !!a.boucle, LIBRE[t][0]); o.arret = !(C && C.ferme); o.haut = a.plat || horsSol(it) ? null : pied; }
-  if (!C) return null; o.C = C; var T = trajet(o); C = T.C; T.G = G; T.haut = o.haut; T.suit = !!o.haut; T.arret = o.arret;
+  else { C = lisse(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), !!a.boucle, LIBRE[t][0]); if (vole(it)) { C = altitudes(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), a.trace.map(function (q) { return Y + (q[2] || 0) / 100; }), !!a.boucle, LIBRE[t][0]); o.vole = t === 'avion' ? .35 : 0; } o.arret = !(C && C.ferme); o.haut = o.vole != null || a.plat || horsSol(it) ? null : pied; }
+  if (!C) return null; o.C = C; var T = trajet(o); C = T.C; T.G = G; T.haut = o.haut; T.suit = !!o.haut; T.vole = o.vole != null; T.arret = o.arret;
   /* depart la ou le vehicule est pose */
   H.u0 = 0; if (!o.arret) { var m = 1e9, i0 = 0; for (var i = 0; i < T.n; i++) { var d = Math.hypot(C[i][0] - X, C[i][1] - Z); if (d < m) { m = d; i0 = i; } } H.u0 = T.T[i0]; } H.T = T; return T; }
 function etat(it) { if (brut || !engage() || !genre(it) || !enScene() || SCENE.instances.indexOf(it) < 0) return null; var H = fiche(it); if (H.fige) return H; if (H.mort) return null;
@@ -422,16 +436,16 @@ function panneau() {
   if (dd && dd.it === it) { var n = document.createElement('div'); n.style.cssText = 'font-size:11px;color:var(--dm);line-height:1.45;'; n.textContent = document.documentElement.classList.contains('tel') ? 'Cliquez au sol pour tracer le chemin' : 'Cliquez les points au sol dans la vue. Entrée termine, Échap annule, Retour arrière efface le dernier point.'; B.appendChild(n); d.appendChild(B); return; }
   if (g !== 'route') bt(a.trace && a.trace.length > 1 ? 'Redessiner le tracé' : 'Dessiner le tracé au sol', function () { dessine(it); });
   if (g === 'trace') { if (a.trace.length > 2) coche('Fermer la boucle', !!a.boucle, function (v) { change(it, { boucle: v ? 1 : 0 }); apres(it); }); if (!a.boucle) coche('S\'arrêter à l\'arrivée', !!a.fin, function (v) { change(it, { fin: v ? 1 : 0 }); apres(it); }); }
-  if (g && t !== 'bateau') coche('Suivre le sol', !a.plat, function (v) { change(it, { plat: v ? 0 : 1 }); apres(it); });
+  if (g && t !== 'bateau' && !vole(it)) coche('Suivre le sol', !a.plat, function (v) { change(it, { plat: v ? 0 : 1 }); apres(it); });
   if (g) { var r = li(tx('Vitesse')), q = document.createElement('input'), w = document.createElement('span'), M = { velo: 40, bateau: 60, avion: 300, helico: 250 }[t] || 130; q.type = 'range'; q.min = 5; q.max = M; q.step = M > 150 ? 5 : 1; q.value = Math.round((a.v || LIBRE[t][1] / 3.6) * 3.6); q.style.cssText = 'flex:1;min-width:0;'; w.style.cssText = 'width:58px;text-align:right;font-variant-numeric:tabular-nums;'; var ecrit = function () { w.textContent = q.value + ' km/h'; }; ecrit(); q.oninput = function () { it.anim.v = Math.round(q.value / .036) / 100; ecrit(); note(); }; r.appendChild(q); r.appendChild(w); }
   d.appendChild(B); }
 
-window.BPO_roule = { nombre: function () { return enScene() ? SCENE.instances.filter(genre).length : 0; }, genre: genre, actif: function (it) { return !!etat(it); }, horsSol: horsSol, pose: pose,
+window.BPO_roule = { vole: vole, type: type, refait: function (it) { var H = fiche(it); H.k = null; H.mort = false; H.tr = null; }, trajet: function (it) { try { return genre(it) ? prepare(it, fiche(it)) : null; } catch (e) { return null; } }, nombre: function () { return enScene() ? SCENE.instances.filter(genre).length : 0; }, genre: genre, actif: function (it) { return !!etat(it); }, horsSol: horsSol, pose: pose,
   depart: function () { if (enScene()) SCENE.instances.forEach(function (it) { var H = E.get(it); if (!H) return; H.t0 = 0; H.mort = false; H.der = null; if (H.cl) { H.cl = null; it._sglsig = null; } }); /* la liste des pieces suivies reste : au depart d'un film, le decor garde les pieces deja dessinees ; verse() oublie seul les mortes */ },
   /* point que vise la camera d'un film qui suit un vehicule */
   ou: function (it) { var M = scnModel(it), c = VH_CACHE[modele(it)], h = (c && c.dims ? c.dims[1] : 1.5) * .6; return [M[12], M[13] + h, M[14]]; },
   /* le trace a l'ecran : [x, z, y], ferme ou non */
-  trace: function (it) { if (!genre(it)) return null; var H = fiche(it), T = null; try { T = prepare(it, H); } catch (e) {} if (!T) return null; if (H.tr) return H.tr; var C = T.C, n = C.length, k = Math.max(1, Math.round(Math.max(.5, C.L / 700) / C.pas)), L = [], y = (it.y || 0) / 100; for (var i = 0; i < n; i += k) { var p = C[i]; if (T.suit) y = p.length > 2 ? pied(p[0], p[1], p[2] + .05) : pied(p[0], p[1], y); L.push([p[0], p[1], y]); } L.ferme = C.ferme; return H.tr = L; },
-  _T: TABLE, _E: E, _r: rangs, _R: reseau, _k: { lisse: lisse, trajet: trajet, lit: lit, enfile: enfile, euler: euler } };
+  trace: function (it) { if (!genre(it)) return null; var H = fiche(it), T = null; try { T = prepare(it, H); } catch (e) {} if (!T) return null; if (H.tr) return H.tr; var C = T.C, n = C.length, k = Math.max(1, Math.round(Math.max(.5, C.L / 700) / C.pas)), L = [], y = (it.y || 0) / 100; for (var i = 0; i < n; i += k) { var p = C[i]; if (T.vole) y = p[2]; else if (T.suit) y = p.length > 2 ? pied(p[0], p[1], p[2] + .05) : pied(p[0], p[1], y); L.push([p[0], p[1], y]); } L.ferme = C.ferme; return H.tr = L; },
+  _T: TABLE, _E: E, _r: rangs, _R: reseau, _k: { altitudes: altitudes, lisse: lisse, trajet: trajet, lit: lit, enfile: enfile, euler: euler } };
 document.addEventListener('DOMContentLoaded', branche); addEventListener('load', branche); if (document.readyState !== 'loading') branche();
 })();
