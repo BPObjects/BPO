@@ -14,7 +14,8 @@
    panneaux à plat (clôture, mur, dalle, chiffrage...) sont marquées avec ce qui les suit. Le résumé ne fait que lire.
    BAS (étape 4) : le tableau de bord, une rangée sous la vue. Ses valeurs sont LUES sur le modèle construit (DIMS, planchers,
    métrés), jamais recalculées à partir des réglages ; un instrument ouvre sa section à droite. L'œil montre la barre « Demandez à
-   BPO » de l'application ; « Rendu photo » clique le bouton d'origine ; les exports restent dans le panneau de droite.
+   BPO » de l'application ; « Rendu photo » clique le bouton d'origine. Les exports sont au pied de la colonne de droite, sur la même rangée, toujours
+   visibles (AL, 28/12/2026) ; réglages repliés, un bouton « Export » les montre. Ils cliquent aussi les boutons d'origine, alors masqués.
    LANGUES (étape 5) : les textes sont écrits en français et traduits par l'application (translateDOM). Un mot qu'elle emploie déjà
    dans un autre sens passe par mot() : la langue donne le sens du Cockpit sous « mot [cockpit] ».
    Choix gardé à part, clé BPO_UI {on, theme, pin}, écrite seulement quand on choisit : PREFS (thème, couleurs) n'est jamais modifié.
@@ -52,7 +53,7 @@
   'html.cockpit.ck-solo #panel,html.cockpit.ck-solo #panelHandle,html.cockpit.ck-solo #ckPin{display:none!important}',
   /* rail et volet */
   '#ckRail,#ckTitre{display:none}',
-  'html.cockpit #ckRail{display:flex;grid-column:1;grid-row:2/4;flex-direction:column;justify-content:flex-start;gap:4px;padding:6px;background:var(--pn);border-inline-end:1px solid var(--ln);overflow-y:auto;min-height:0}',
+  'html.cockpit #ckRail{display:flex;grid-column:1;grid-row:2/4;flex-direction:column;justify-content:flex-start;gap:4px;padding:54px 6px 6px;background:var(--pn);border-inline-end:1px solid var(--ln);overflow-y:auto;min-height:0}',
   '#ckRail button{position:relative;flex:0 1 68px;min-height:52px;border:0;border-radius:7px;background:none;color:var(--dm);font:500 12px/1.2 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;padding:2px;text-align:center}',
   '#ckRail svg,#ckTitre svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}',
   '#ckRail button:hover,#ckRail button[aria-expanded="true"]{color:var(--tx);background:var(--p2)}',
@@ -106,6 +107,20 @@
   '#ckBord{display:none}',
   'html.cockpit #ckBord{display:grid;grid-column:3;grid-row:3;grid-template-columns:1fr auto 1fr;align-items:center;height:84px;padding:0 12px;box-sizing:border-box;min-width:0;background:var(--pn);border-top:1px solid var(--ln);position:relative;z-index:60}',
   'html.ck-seule #ckBord,html.ck-mep #ckBord,html.ck-mur #ckBord{display:none!important}',
+  /* exports : cinquième colonne, rangée du tableau de bord ; dans la vue, au-dessus du bouton, quand les réglages sont repliés */
+  '#ckExp,#ckBord #ckExpB{display:none}',
+  'html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur) .ck-ex{display:none!important}',
+  'html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur) #panel{grid-row:2/3!important}',
+  'html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur) #ckExp{display:flex;grid-column:5;grid-row:3;align-items:center;gap:5px;height:84px;padding:0 14px;box-sizing:border-box;min-width:0;background:var(--pn);border-top:1px solid var(--ln);border-inline-start:1px solid var(--ln);z-index:60}',
+  '#ckExp button{flex:1 1 0;min-width:0;height:44px;padding:0 2px;border:1px solid var(--ln);border-radius:8px;background:var(--p2);color:var(--tx);font:500 12px/1.2 system-ui,sans-serif;cursor:pointer;direction:ltr}',
+  '#ckExp button:hover{border-color:var(--am)}',
+  '#ckExp button:focus-visible{outline:2px solid var(--am);outline-offset:2px}',
+  'html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur).ck-plie #ckExp,html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur).ck-solo #ckExp{display:none}',
+  'html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur).ck-plie #ckExp.ck-la,html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur).ck-solo #ckExp.ck-la{display:flex;grid-column:3;grid-row:2;align-self:end;justify-self:end;width:320px;max-width:calc(100% - 24px);height:auto;padding:10px;margin:0 12px 12px;border:1px solid var(--ln);border-radius:10px}',
+  'html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur).ck-plie #ckBord #ckExpB,html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur).ck-solo #ckBord #ckExpB{display:block;margin-inline-start:auto;padding:0 12px;border:1px solid var(--ln)}',
+  '#ckBord #ckExpB:hover,#ckBord #ckExpB[aria-expanded="true"]{background:var(--p2)}',
+  'html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur).ck-plie #ckBord #ckPhoto,html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur).ck-solo #ckBord #ckPhoto{margin-inline-start:0}',
+  '#ckBord.ck-b2 #ckExpB span{display:none}',
   /* les crédits des données (mention due) tiennent à droite de l'œil, qui déborde sur le bas de la vue ; l'application replie la ligne */
   'html.cockpit:not(.ck-seule):not(.ck-mur) #bpoCredits{max-width:calc(50% - 62px)}',
   /* boutons du panneau laissés au gris du navigateur : :where() pèse zéro, toute règle de l'application l'emporte */
@@ -419,7 +434,7 @@
     for(i=0;i<4;i++) (function(i){ var x=bouton('ckI'+i,'<span></span><b></b>','',function(){ if(INST[i] && INST[i].re) va(INST[i].re); }); x.className='ck-i'+(i===0||i===3?' ck-moins':''); x.hidden=true; INST.push({b:x}); })(i);
     photo=bouton('ckPhoto','Rendu photo','Rendu photoréaliste (path tracing)',function(){ clique('bpo-pt-btn'); }); photo.className='ck-act';
     o=bouton('ckOeil','','Demander à BPO',function(){ oeil(!R.classList.contains('ck-oeil')); }); o.setAttribute('aria-label','Demander à BPO'); o.setAttribute('aria-expanded','false'); o.setAttribute('aria-controls','bpoPromptBar');
-    g=zone('ck-a', INST[0].b, INST[1].b); d=zone('ck-a', INST[2].b, INST[3].b, photo);   /* les exports sont dans le panneau de droite, sous les réglages : pas de second accès ici (AL, 27/12/2026) */
+    g=zone('ck-a', INST[0].b, INST[1].b); d=zone('ck-a', INST[2].b, INST[3].b, construitExports(), photo);
     b.appendChild(g); b.appendChild(o); b.appendChild(d); el('app').appendChild(b);
     D.addEventListener('keydown', function(e){
       if(e.key!=='Escape' || !actif()) return;
@@ -427,6 +442,19 @@
     });
     new MutationObserver(cale).observe(b, {childList:true, characterData:true, subtree:true});   /* valeur ou langue nouvelle : la place se remesure */
     if(window.ResizeObserver) new ResizeObserver(cale).observe(b);
+  }
+  /* les cinq exports : un seul accès à la fois, ceux du panneau (.ck-ex) sont masqués quand ceux-ci se montrent */
+  function construitExports(){
+    var x=D.createElement('section'), r=el('exp-obj').parentNode, n=r.nextElementSibling, b;
+    x.id='ckExp'; x.setAttribute('aria-label','Exporter votre configuration');
+    [r.previousElementSibling, r, n].forEach(function(e){ e.classList.add('ck-ex'); });
+    [].forEach.call(r.querySelectorAll('button'), function(o){ var c=D.createElement('button'); c.type='button'; c.textContent=o.textContent; c.title=o.title || n.textContent; c.onclick=function(){ montre(false); o.click(); }; x.appendChild(c); });
+    b=bouton('ckExpB','↓<span> Export</span>','Exporter votre configuration',function(){ montre(!x.classList.contains('ck-la')); });
+    b.className='ck-act'; b.setAttribute('aria-label',b.title); b.setAttribute('aria-controls','ckExp'); b.setAttribute('aria-expanded','false');
+    function montre(on){ classe(x,'ck-la',on); b.setAttribute('aria-expanded',String(on)); }
+    D.addEventListener('pointerdown', function(e){ if(x.classList.contains('ck-la') && !x.contains(e.target) && !b.contains(e.target)) montre(false); }, true);
+    D.addEventListener('keydown', function(e){ if(e.key==='Escape' && x.classList.contains('ck-la')){ montre(false); if(b.offsetWidth) b.focus(); } });
+    el('app').appendChild(x); return b;
   }
   /* la barre de l'assistant est celle de l'application : on la montre, on nomme ses boutons, on ne touche pas à ce qu'elle fait */
   function habilleBarre(){
