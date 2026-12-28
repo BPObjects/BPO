@@ -37,21 +37,28 @@ function etat(it) {
   }
   return H;
 }
-/* le chemin : refait quand le trace, la vitesse ou la place du personnage change */
-function prepareChemin(H) { var it = H.it, a = it.anim, ct = it.x + ',' + it.z + ',' + (a.boucle ? 1 : 0) + ',' + (a.v || 0) + ',' + JSON.stringify(a.trace); if (H.ct === ct) return !!H.p.ch;
-  H.ct = ct; var X = (it.x || 0) / 100, Z = (it.z || 0) / 100, C = M.chemin(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), !!a.boucle); if (!C) { H.p.ch = null; return false; }
-  H.p.trace(C, (a.v || H.p.allure()) * (1 + .05 * Math.sin(H.u * 2.4))); H.dec = H.p.depart(X, Z); H.t0 = J.t; H.fondu = 0; return true; }
+/* le sol (28/12/2026) : bpo-mobile.js lit les planchers, les terrains, les bassins et le relief du decor ; on regarde une fois par seconde s'il a change */
+var solVu = { t: -1e9, k: '' };
+function cleSol(net) { var t = performance.now(); if (net || t - solVu.t > 1000) { solVu.t = t; try { solVu.k = BPO_mobile.solCle(net); } catch (e) { solVu.k = ''; } } return solVu.k; }
+/* debout sur un meuble, un vehicule, un bateau, que la marche ne connait pas : le personnage garde sa hauteur */
+function porte(it, y, g) { if (y - g < .3 || y < .3) return false; var x = (it.x || 0) / 100, z = (it.z || 0) / 100; return SCENE.instances.some(function (o) { if (!o || o === it || estHumain(o) || !/^(vehicule|furn|meuble|cuisine|fabprod)$/.test(o.mode)) return false; try { var b = scnBBox(o); return x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1; } catch (e) { return false; } }); }
+function solDe(it) { if (it.anim && it.anim.plat || !window.BPO_mobile || !BPO_mobile.pied) return null; var y = (it.y || 0) / 100; try { return porte(it, y, BPO_mobile.pied((it.x || 0) / 100, (it.z || 0) / 100, y)) ? null : BPO_mobile.pied; } catch (e) { return null; } }
+/* le chemin : refait quand le trace, la vitesse ou la place du personnage change. Si seul le sol a change, il continue de la ou il est */
+function prepareChemin(H) { var it = H.it, a = it.anim, ks = cleSol(), ct = it.x + ',' + it.z + ',' + it.y + ',' + (a.plat ? 1 : 0) + ',' + (a.boucle ? 1 : 0) + ',' + (a.v || 0) + ',' + JSON.stringify(a.trace); if (H.ct === ct && H.ks === ks) return !!H.p.ch;
+  var suite = H.ct === ct && H.p.ch ? H.p.ch : null, T = suite ? (H.dec + J.t - H.t0) % suite.duree : 0; H.ct = ct; H.ks = ks; var X = (it.x || 0) / 100, Z = (it.z || 0) / 100, C = M.chemin(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), !!a.boucle); if (!C) { H.p.ch = null; return false; }
+  var k0 = 0, m = 1e9; C.forEach(function (q, i) { var d = Math.hypot(q[0] - X, q[1] - Z); if (d < m) { m = d; k0 = i; } });
+  H.p.trace(C, (a.v || H.p.allure()) * (1 + .05 * Math.sin(H.u * 2.4)), solDe(it), (it.y || 0) / 100, k0); if (suite) { for (var i = 0; i < suite.n && suite.T[i + 1] < T;) i++; H.dec = H.p.ch.T[i]; H.t0 = J.t; return true; } H.dec = H.p.depart(X, Z); H.t0 = J.t; H.fondu = 0; return true; }
 function calcule(H, dt) {
   var it = H.it, g = genre(it), p = H.p, t = J.t - H.t0;
   if (H.genre !== g) { H.genre = g; H.fondu = 0; H.t0 = J.t; t = 0; } H.fondu = Math.min(1, (H.fondu || 0) + dt / .45);
-  var x = it.x || 0, z = it.z || 0, ry = it.rotY || 0;
-  if (g === 'marche' && prepareChemin(H)) { var L = p.marche(H.dec + (J.t - H.t0)), f = H.fondu; H.x = (L.x + Math.sin(L.cap) * L.dz) * 100; H.z = (L.z + Math.cos(L.cap) * L.dz) * 100; H.ry = ((-L.cap / RAD) % 360 + 360) % 360;
-    if (f < 1) { var u = f * f * (3 - 2 * f), d = ((H.ry - ry) % 360 + 540) % 360 - 180; H.x = x + (H.x - x) * u; H.z = z + (H.z - z) * u; H.ry = ry + d * u; } }
-  else { p.vie(J.t + H.u * 3.7); H.x = x; H.z = z; H.ry = ry; }
+  var x = it.x || 0, z = it.z || 0, ry = it.rotY || 0, y = it.y || 0;
+  if (g === 'marche' && prepareChemin(H)) { var L = p.marche(H.dec + (J.t - H.t0)), f = H.fondu; H.x = (L.x + Math.sin(L.cap) * L.dz) * 100; H.z = (L.z + Math.cos(L.cap) * L.dz) * 100; H.y = L.y * 100; H.ry = ((-L.cap / RAD) % 360 + 360) % 360;
+    if (f < 1) { var u = f * f * (3 - 2 * f), d = ((H.ry - ry) % 360 + 540) % 360 - 180; H.x = x + (H.x - x) * u; H.z = z + (H.z - z) * u; H.y = y + (H.y - y) * u; H.ry = ry + d * u; } }
+  else { p.vie(J.t + H.u * 3.7); H.x = x; H.z = z; H.y = y; H.ry = ry; }
   if (H.fondu < 1) { var q = H.fondu * H.fondu * (3 - 2 * H.fondu), P = p.pos, D = p.pos0; for (var i = 0; i < P.length; i++) P[i] = D[i] + (P[i] - D[i]) * q; }
-  H.ox = x; H.oz = z; H.pret = true; H.sale = true; H.n = (H.n || 0) + 1; }
+  H.ox = x; H.oy = y; H.oz = z; H.pret = true; H.sale = true; H.n = (H.n || 0) + 1; }
 /* place du moment : un personnage sur place suit ses curseurs ; un marcheur en pause suit sa place de depart */
-function place(it, H) { return H.genre === 'marche' ? { x: H.x + (it.x || 0) - H.ox, z: H.z + (it.z || 0) - H.oz, ry: H.ry } : { x: it.x || 0, z: it.z || 0, ry: it.rotY || 0 }; }
+function place(it, H) { return H.genre === 'marche' ? { x: H.x + (it.x || 0) - H.ox, y: H.y + (it.y || 0) - H.oy, z: H.z + (it.z || 0) - H.oz, ry: H.ry } : { x: it.x || 0, y: it.y || 0, z: it.z || 0, ry: it.rotY || 0 }; }
 
 /* ==================== horloge ==================== */
 /* le moteur d'ambiance affiche-t-il ? Deduit de son canevas, jamais d'un delai : une page ralentie reveillerait le moteur classique, qui la ralentirait encore */
@@ -66,15 +73,15 @@ function relit() { try { window.BPO_ambiance && BPO_ambiance.relit && BPO_ambian
 function boucle(ms) { requestAnimationFrame(boucle); if (!enScene()) { if (J.on) pause(); if (barre) barre.style.display = 'none'; return; } peintBarre(); if (document.hidden || window.BPO_RENDU_OUVERT) { J.der = 0; return; }
   if (J.relit) { J.relit = 0; relit(); }
   if (J.on) { if (!ambVisible() && WGL.gActive && avance(ms)) { try { WGL.render(); } catch (e) {} } if (dessin || voirTrace()) peintTraces(); } }
-function lecture() { if (J.on) return pause(); J.on = true; J.vu = performance.now(); J.der = 0; relit(); try { drawGizov(); } catch (e) {} peintBarre(1); }
+function lecture() { if (J.on) return pause(); J.on = true; try { cleSol(1); BPO_mobile.solPret(); } catch (e) {} J.vu = performance.now(); J.der = 0; relit(); try { drawGizov(); } catch (e) {} peintBarre(1); }
 function pause() { J.on = false; J.der = 0; try { if (enScene()) drawGizov(); } catch (e) {} peintBarre(1); }
 /* retour a la scene telle qu'elle a ete composee */
-function arret() { J.on = false; J.t = 0; J.der = 0; J.actifs = []; if (window.BPO_rotors) BPO_rotors.depart(); if (enScene()) SCENE.instances.forEach(function (it) { var H = E.get(it); if (!H) return; H.pret = false; H.t0 = 0; H.fondu = 0; H.genre = null; H.lots = []; H.cl = null; if (it._sgl) it._sglsig = null; }); relit(); try { WGL.render(); drawGizov(); } catch (e) {} peintBarre(1); }
+function arret() { J.on = false; J.t = 0; J.der = 0; J.actifs = []; if (window.BPO_rotors) BPO_rotors.depart(); if (window.BPO_roule) BPO_roule.depart(); if (enScene()) SCENE.instances.forEach(function (it) { var H = E.get(it); if (!H) return; H.pret = false; H.t0 = 0; H.fondu = 0; H.genre = null; H.lots = []; H.cl = null; if (it._sgl) it._sglsig = null; }); relit(); try { WGL.render(); drawGizov(); } catch (e) {} peintBarre(1); }
 
 /* aperçu et film (bpo-film.js) : les personnages repartent du debut et ont deja <sec> secondes de marche a la premiere image */
-function amorce(sec) { arret(); J.on = true; J.vu = performance.now(); var m = 1000, i; avance(m); J.t += Math.max(0, sec - .7); for (i = 0; i < 21; i++) avance(m += 1000 / 30); J.der = 0; relit(); peintBarre(1); }
+function amorce(sec) { arret(); cleSol(1); J.on = true; J.vu = performance.now(); var m = 1000, i; avance(m); J.t += Math.max(0, sec - .7); for (i = 0; i < 21; i++) avance(m += 1000 / 30); J.der = 0; relit(); peintBarre(1); }
 /* ou regarder pour suivre un personnage : le haut du buste, en metres */
-function ou(it) { var H = vivant(it), q = H ? place(it, H) : { x: it.x || 0, z: it.z || 0 }; return [q.x / 100, ((it.y || 0) + (it.params && it.params.h || 170) * .8) / 100, q.z / 100]; }
+function ou(it) { if (window.BPO_roule && BPO_roule.genre(it)) return BPO_roule.ou(it); var H = vivant(it), q = H ? place(it, H) : { x: it.x || 0, y: it.y || 0, z: it.z || 0 }; return [q.x / 100, (q.y + (it.params && it.params.h || 170) * .8) / 100, q.z / 100]; }
 
 /* ==================== moteur d'ambiance ==================== */
 /* cle de geometrie : un personnage anime a la sienne, les autres restent partages */
@@ -109,56 +116,71 @@ function classique(it, H, B) {
 function vivant(it) { if (!engage()) return null; var H = E.get(it); return H && H.pret && !H.mort && genre(it) !== 'fige' ? H : null; }
 function branche() {
   if (branche.fait || typeof window.scnModel !== 'function' || typeof window.buildSceneUI !== 'function' || !document.getElementById('gizov')) return; branche.fait = 1;
-  var m0 = window.scnModel; window.scnModel = function (it) { var H = vivant(it); if (!H || H.genre !== 'marche') return m0(it); var q = place(it, H); return m0({ x: q.x, y: it.y, z: q.z, rotX: it.rotX, rotY: q.ry, rotZ: it.rotZ }); };
+  var m0 = window.scnModel; window.scnModel = function (it) { var H = vivant(it); if (!H || H.genre !== 'marche') return m0(it); var q = place(it, H); return m0({ x: q.x, y: q.y, z: q.z, rotX: it.rotX, rotY: q.ry, rotZ: it.rotZ }); };
   /* faces locales : toujours la pose du paquet, chaque triangle porte son rang */
   var l0 = window.scnLocalFaces; window.scnLocalFaces = function (it) { var av = brut, f; brut = true; try { f = l0.apply(this, arguments); } finally { brut = av; } if (engage() && estHumain(it) && f) { var H = etat(it); if (H && f.length * 3 === H.idx.length) for (var i = 0; i < f.length; i++) f[i]._hi = i; } return f; };
   /* rendu photo et exports : la place et la pose du moment */
-  var i0 = window.instanceFaces; window.instanceFaces = function (it, prof) { var H = brut ? null : vivant(it); if (!H) return i0.apply(this, arguments); var q = place(it, H), f = i0.call(this, Object.assign({}, it, { x: q.x, z: q.z, rotY: q.ry }), prof); return f && f.length * 3 === H.idx.length ? repose(f, it, H, q) : f; };
+  var i0 = window.instanceFaces; window.instanceFaces = function (it, prof) { var H = brut ? null : vivant(it); if (!H) return i0.apply(this, arguments); var q = place(it, H), f = i0.call(this, Object.assign({}, it, { x: q.x, y: q.y, z: q.z, rotY: q.ry }), prof); return f && f.length * 3 === H.idx.length ? repose(f, it, H, q) : f; };
   /* emprise au sol : celle de l'objet pose, pas du marcheur */
   var e0 = window.scnFootprint; if (typeof e0 === 'function') window.scnFootprint = function () { var av = brut; brut = true; try { return e0.apply(this, arguments); } finally { brut = av; } };
   var s0 = window.scnInstSplitGL; window.scnInstSplitGL = function (it) { var B = s0.apply(this, arguments); if (B && !ambVisible()) { var H = vivant(it); if (H) try { classique(it, H, B); } catch (e) { H.mort = true; console.warn('[animation]', e); } } return B; };
   var u0 = window.buildSceneUI; window.buildSceneUI = function () { var r = u0.apply(this, arguments); try { panneau(); } catch (e) { console.warn('[animation] panneau', e); } return r; };
-  var g0 = window.drawGizov; window.drawGizov = function () { var it = choisi(); if (dessin || (engage() && it && estHumain(it) && genre(it) === 'marche')) { var gz = document.getElementById('gizov'), W = vp.clientWidth, h = vp.clientHeight; if (gz.width !== W || gz.height !== h) { gz.width = W; gz.height = h; } SCN_GIZ = null; SCN_GIZS = []; SCN_LIGHT_HITS = []; peintTraces(); return; } var r = g0.apply(this, arguments); if (enScene()) peintTraces(true); return r; };
+  var g0 = window.drawGizov; window.drawGizov = function () { var it = choisi(); if (dessin || (engage() && it && (estHumain(it) && genre(it) === 'marche' || roule(it) && BPO_roule.actif(it)))) { var gz = document.getElementById('gizov'), W = vp.clientWidth, h = vp.clientHeight; if (gz.width !== W || gz.height !== h) { gz.width = W; gz.height = h; } SCN_GIZ = null; SCN_GIZS = []; SCN_LIGHT_HITS = []; peintTraces(); return; } var r = g0.apply(this, arguments); if (enScene()) peintTraces(true); return r; };
   souris(); requestAnimationFrame(boucle); }
-function repose(f, it, H, o) { var R = _rot3((it.rotX || 0) * RAD, o.ry * RAD, (it.rotZ || 0) * RAD), x = o.x / 100, y = (it.y || 0) / 100, z = o.z / 100, P = H.p.pos, N = H.p.nrm, s = H.s, fl = H.fl;
+function repose(f, it, H, o) { var R = _rot3((it.rotX || 0) * RAD, o.ry * RAD, (it.rotZ || 0) * RAD), x = o.x / 100, y = o.y / 100, z = o.z / 100, P = H.p.pos, N = H.p.nrm, s = H.s, fl = H.fl;
   for (var i = 0; i < f.length; i++) { var v = [], n = []; for (var k = 0; k < 3; k++) { var c = H.idx[i * 3 + k] * 3, a = P[c] * s * fl, b = P[c + 1] * s, d = P[c + 2] * s, e = N[c] * fl, g = N[c + 1], h = N[c + 2]; v.push([R[0] * a + R[1] * b + R[2] * d + x, R[3] * a + R[4] * b + R[5] * d + y, R[6] * a + R[7] * b + R[8] * d + z]); n.push([R[0] * e + R[1] * g + R[2] * h, R[3] * e + R[4] * g + R[5] * h, R[6] * e + R[7] * g + R[8] * h]); }
     f[i].verts = v; f[i].vn = n; f[i].n = n[0]; if (f[i]._svn) delete f[i]._svn; } return f; }
 function choisi() { return enScene() && SCENE.sel >= 0 ? SCENE.instances[SCENE.sel] : null; }
 
 /* ==================== trace au sol ==================== */
-function voirTrace() { var it = choisi(); return !!(it && estHumain(it) && it.anim && it.anim.trace && it.anim.trace.length > 1); }
+/* un vehicule qui suit un trajet (bpo-roule.js) : meme trace a l'ecran, meme outil de dessin */
+function roule(it) { return !!(it && window.BPO_roule && BPO_roule.genre(it)); }
+function voirTrace() { var it = choisi(); return roule(it) || !!(it && estHumain(it) && it.anim && it.anim.trace && it.anim.trace.length > 1); }
 function pointe(e) { var r = document.getElementById('gizov').getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
-function sol(e, it) { var m = pointe(e), g = wglGroundH(wglVP(), m.x, m.y, (it.y || 0) / 100); return g && Math.hypot(g[0], g[1]) < 400 ? g : null; }
-function trait(g, v, pts, y, col, ferme, lt) { var pr = pts.map(function (p) { return wglProjPt(v, [p[0], y, p[1]]); }), l = false; g.beginPath(); (ferme ? pr.concat([pr[0]]) : pr).forEach(function (s) { if (!s) { l = false; return; } l ? g.lineTo(s.x, s.y) : g.moveTo(s.x, s.y); l = true; }); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = lt + 2; g.stroke(); g.strokeStyle = col; g.lineWidth = lt; g.stroke(); return pr; }
+/* point du sol sous le pointeur : [x, z, y]. Pour un personnage qui suit le sol, le vrai relief, l'eau traversee ; sinon le plan de ses pieds */
+function suit(d) { return !d.o && !(d.it.anim && d.it.anim.plat) && !!(window.BPO_mobile && BPO_mobile.solVise) && !(window.BPO_roule && BPO_roule.horsSol(d.it)); }
+function rayon(v, m) { var f = [v.tgt[0] - v.eye[0], v.tgt[1] - v.eye[1], v.tgt[2] - v.eye[2]], l = Math.hypot(f[0], f[1], f[2]) || 1; f = [f[0] / l, f[1] / l, f[2] / l]; var h = Math.hypot(f[0], f[2]) || 1, r = [-f[2] / h, 0, f[0] / h], u = [-r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1]], t = Math.tan(v.fov / 2), a = (m.x / v.W * 2 - 1) * t * v.as, b = (1 - m.y / v.H * 2) * t; return [f[0] + r[0] * a + u[0] * b, f[1] + u[1] * b, f[2] + r[2] * a + u[2] * b]; }
+function sol(e, it) { var m = pointe(e); if (dessin && suit(dessin)) { var w = wglVP(), q = null; try { q = BPO_mobile.solVise(w.eye, rayon(w, m)); } catch (x) {} return q && Math.hypot(q[0], q[2]) < 2000 ? [q[0], q[2], q[1]] : null; } var g = wglGroundH(wglVP(), m.x, m.y, (it.y || 0) / 100); return g && Math.hypot(g[0], g[1]) < 400 ? g : null; }
+function trait(g, v, pts, y, col, ferme, lt) { var pr = pts.map(function (p) { return wglProjPt(v, [p[0], p[2] == null ? y : p[2] + .02, p[1]]); }), l = false; g.beginPath(); (ferme ? pr.concat([pr[0]]) : pr).forEach(function (s) { if (!s) { l = false; return; } l ? g.lineTo(s.x, s.y) : g.moveTo(s.x, s.y); l = true; }); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = lt + 2; g.stroke(); g.strokeStyle = col; g.lineWidth = lt; g.stroke(); return pr; }
+/* d'un point a l'autre, le trait descend et monte avec le sol */
+function pose3(a, b) { if (a[2] == null || b[2] == null) return [b]; var n = Math.min(80, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .4)), o = [], y = a[2]; for (var i = 1; i < n; i++) { var x = a[0] + (b[0] - a[0]) * i / n, z = a[1] + (b[1] - a[1]) * i / n; y = BPO_mobile.pied(x, z, y); o.push([x, z, y]); } o.push(b); return o; }
+/* trace d'un personnage a l'arret ou en marche : meme sol que ses pieds */
+var trVu = { k: '' };
+function trace3(it) { var a = it.anim, k = [it.x, it.y, it.z, a.boucle, a.plat, cleSol(), JSON.stringify(a.trace)].join(); if (trVu.k === k) return trVu.P; var X = (it.x || 0) / 100, Z = (it.z || 0) / 100, C = M.chemin(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), !!a.boucle), s = C && solDe(it), y = (it.y || 0) / 100, P = null;
+  if (C) { P = C.filter(function (_, i) { return i % 6 === 0; }).map(function (p) { return [p[0], p[1]]; }); if (s) { var m = 1e9, k0 = 0; P.forEach(function (p, i) { var d = Math.hypot(p[0] - X, p[1] - Z); if (d < m) { m = d; k0 = i; } }); for (var i = 0; i < P.length; i++) { var p = P[(k0 + i) % P.length]; p[2] = y = s(p[0], p[1], y); } } } trVu = { k: k, P: P }; return P; }
 function peintTraces(garde) {
-  var gz = document.getElementById('gizov'), g = gz.getContext('2d'); if (!garde) g.clearRect(0, 0, gz.width, gz.height); if (!WGL.gActive) return; var v = wglVP(), it = dessin ? dessin.it : choisi(); if (!it || !estHumain(it) && !(dessin && dessin.o)) return; var y = (it.y || 0) / 100 + .01, X = (it.x || 0) / 100, Z = (it.z || 0) / 100; g.save();
-  if (dessin) { var P = dessin.pts.concat(dessin.vol ? [dessin.vol] : []), s = trait(g, v, P, y, '#ff8a3d', false, 3); s.slice(0, dessin.pts.length).forEach(function (q, i) { if (!q) return; g.beginPath(); g.arc(q.x, q.y, i ? 5 : 7, 0, 7); g.fillStyle = i ? '#ff8a3d' : '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = i ? '#fff' : '#ff8a3d'; g.stroke(); });
+  var gz = document.getElementById('gizov'), g = gz.getContext('2d'); if (!garde) g.clearRect(0, 0, gz.width, gz.height); if (!WGL.gActive) return; var v = wglVP(), it = dessin ? dessin.it : choisi(); if (!it || !estHumain(it) && !dessin && !roule(it)) return; var y = (it.y || 0) / 100 + .01; g.save();
+  if (dessin) { var P = dessin.pts.concat(dessin.vol ? [dessin.vol] : []), L = P.slice(0, 1), s; for (var j = 1; j < P.length; j++) L = L.concat(P[j].l && P[j].de === P[j - 1] ? P[j].l : (P[j].de = P[j - 1], P[j].l = pose3(P[j - 1], P[j]))); trait(g, v, L, y, '#ff8a3d', false, 3); s = P.map(function (p) { return wglProjPt(v, [p[0], p[2] == null ? y : p[2] + .02, p[1]]); }); s.slice(0, dessin.pts.length).forEach(function (q, i) { if (!q) return; g.beginPath(); g.arc(q.x, q.y, i ? 5 : 7, 0, 7); g.fillStyle = i ? '#ff8a3d' : '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = i ? '#fff' : '#ff8a3d'; g.stroke(); });
     if (dessin.vol && dessin.pts.length) { var a = dessin.pts[dessin.pts.length - 1], d = Math.hypot(dessin.vol[0] - a[0], dessin.vol[1] - a[1]), q = s[s.length - 1]; if (q && d > .1) { g.font = '600 12px system-ui'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.7)'; g.fillStyle = '#fff'; var tx = nombre(d, 2) + ' m'; g.strokeText(tx, q.x + 12, q.y - 10); g.fillText(tx, q.x + 12, q.y - 10); } } }
-  else if (voirTrace()) { var T = it.anim.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), C = M.chemin(T, !!it.anim.boucle); if (C) trait(g, v, C.filter(function (_, i) { return i % 6 === 0; }), y, 'rgba(255,138,61,.85)', true, 2); }
+  else if (voirTrace()) { var R = roule(it), C = R ? BPO_roule.trace(it) : trace3(it); if (C) trait(g, v, C, y, 'rgba(255,138,61,.85)', !R || C.ferme, 2); }
   g.restore(); }
 /* le trace et les reglages suivent l'enregistrement automatique et l'annulation de l'application */
 function note() { try { undoSchedule(); } catch (e) {} try { bpoAutoSaveSoon(); } catch (e) {} }
 /* fin d'un trace commence ; telephone : la feuille ouverte cacherait la vue */
 function degage() { if (dessin) finit(false); if (tel()) { var tx = document.getElementById('telX'); if (tx && document.documentElement.classList.contains('f')) tx.click(); } }
-function dessine(it) { commence({ it: it, pts: [[(it.x || 0) / 100, (it.z || 0) / 100]], vol: null, down: null }); }
+/* fini(d) : un autre module prend le trace termine (d.pts en metres, d.ferme) ; sinon l'objet marche dessus */
+function dessine(it, fini) { var d = { it: it, fini: fini, pts: [[(it.x || 0) / 100, (it.z || 0) / 100]], vol: null, down: null }, p = d.pts[0], pose = function () { try { cleSol(1); p[2] = BPO_mobile.pied(p[0], p[1], (it.y || 0) / 100); } catch (e) {} };
+  if (suit(d)) { pose(); BPO_mobile.solPret().then(function () { if (dessin === d) { pose(); d.pts.concat(d.vol || []).forEach(function (q) { q.l = null; }); drawGizov(); } }); } commence(d); }
 /* trace pour un autre module : o = { fin(points en metres ou null, boucle), texte, clic(m) }. Avec clic, un seul appui : il rend true quand il l'a pris. */
 function trace(o) { commence({ it: { x: 0, y: 0, z: 0 }, o: o, pts: [], vol: null, down: null }); }
 function commence(d) { if (J.on) pause(); arret(); degage(); dessin = d; document.getElementById('gizov').style.cursor = 'crosshair'; drawGizov(); buildSceneUI(); peintBarre(1); }
 function finit(garde) { var d = dessin; if (!d) return; dessin = null; document.getElementById('gizov').style.cursor = 'default';
   if (d.o) { peintBarre(1); d.o.fin(garde && d.pts.length > 1 ? d.pts : null, !!d.ferme); return; }
-  if (garde && d.pts.length > 1 && SCENE.instances.indexOf(d.it) >= 0) { var it = d.it, x = it.x || 0, z = it.z || 0; it.anim = Object.assign({}, it.anim, { type: 'marche', trace: d.pts.map(function (p) { return [Math.round(p[0] * 100 - x), Math.round(p[1] * 100 - z)]; }) }); if (d.ferme) it.anim.boucle = 1; else delete it.anim.boucle; note(); buildSceneUI(); if (!J.on) lecture(); }
+  if (d.fini && garde && d.pts.length > 1 && SCENE.instances.indexOf(d.it) >= 0) d.fini(d);
+  else if (garde && d.pts.length > 1 && SCENE.instances.indexOf(d.it) >= 0) { var it = d.it, x = it.x || 0, z = it.z || 0; it.anim = Object.assign({}, it.anim, { type: 'marche', trace: d.pts.map(function (p) { return [Math.round(p[0] * 100 - x), Math.round(p[1] * 100 - z)]; }) }); if (d.pts[0][2] != null && !porte(it, (it.y || 0) / 100, d.pts[0][2])) it.y = Math.round(d.pts[0][2] * 100);      /* pose sur le sol : a l'arret aussi */
+    if (d.ferme) it.anim.boucle = 1; else delete it.anim.boucle; note(); buildSceneUI(); if (!J.on) lecture(); }
   else { buildSceneUI(); drawGizov(); } peintBarre(1); }
 function appuie(x, y, seuil) { dessin.down = { x: x, y: y, ox: x, oy: y, s: seuil, tire: false }; }
 function glisse(x, y) { var d = dessin.down; if (Math.hypot(x - d.ox, y - d.oy) > d.s) d.tire = true; if (!d.tire) return; var c = WGL.cam; c.th -= (x - d.x) * .01; c.ph = Math.max(.15, Math.min(2.9, c.ph - (y - d.y) * .01)); d.x = x; d.y = y; dessin.vol = null; scnRenderRAF(); }
 function relache(x, y) { var d = dessin.down; dessin.down = null; if (d.tire) return; if (dessin.o && dessin.o.clic) { if (dessin.o.clic(pointe({ clientX: x, clientY: y }))) finit(true); return; } var e = { clientX: x, clientY: y }, p = sol(e, dessin.it), P = dessin.pts; if (!p) return; var a = P[P.length - 1];
-  if (P.length > 2) { var m = pointe(e), s = wglProjPt(wglVP(), [P[0][0], (dessin.it.y || 0) / 100, P[0][1]]); if (s && Math.hypot(s.x - m.x, s.y - m.y) < (d.s > 5 ? 24 : 14)) { dessin.ferme = true; finit(true); return; } }
+  if (P.length > 2) { var m = pointe(e), s = wglProjPt(wglVP(), [P[0][0], P[0][2] == null ? (dessin.it.y || 0) / 100 : P[0][2], P[0][1]]); if (s && Math.hypot(s.x - m.x, s.y - m.y) < (d.s > 5 ? 24 : 14)) { dessin.ferme = true; finit(true); return; } }
   if (a && Math.hypot(p[0] - a[0], p[1] - a[1]) < .12) { if (P.length > 1) finit(true); return; } P.push(p); dessin.vol = null; drawGizov(); peintBarre(1); }
 function souris() {
   var gz = document.getElementById('gizov'), stop = function (e) { e.preventDefault(); e.stopImmediatePropagation(); };
   gz.addEventListener('mousedown', function (e) { if (!enScene() || !WGL.gActive || (e.button || 0) !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (dessin) { appuie(e.clientX, e.clientY, 5); stop(e); return; }
     /* un marcheur se choisit la ou on le voit, pas a son point de depart */
-    if (!engage()) return; var m = pointe(e), v = wglVP(), b = 1e9, k = -1; SCENE.instances.forEach(function (it, i) { var H = vivant(it); if (!H || H.genre !== 'marche') return; var y = (it.y || 0) / 100, a = wglProjPt(v, [H.x / 100, y, H.z / 100]), h = wglProjPt(v, [H.x / 100, y + H.p.haut * H.s, H.z / 100]); if (!a || !h) return; var d = Math.max(Math.abs(m.x - (a.x + h.x) / 2) - Math.abs(a.y - h.y) * .16, h.y - m.y, m.y - a.y); if (d < 6 && a.z !== 0 && d < b) { b = d; k = i; } });
+    if (!engage()) return; var m = pointe(e), v = wglVP(), b = 1e9, k = -1; SCENE.instances.forEach(function (it, i) { var H = vivant(it); if (!H || H.genre !== 'marche') return; var y = place(it, H).y / 100, a = wglProjPt(v, [H.x / 100, y, H.z / 100]), h = wglProjPt(v, [H.x / 100, y + H.p.haut * H.s, H.z / 100]); if (!a || !h) return; var d = Math.max(Math.abs(m.x - (a.x + h.x) / 2) - Math.abs(a.y - h.y) * .16, h.y - m.y, m.y - a.y); if (d < 6 && a.z !== 0 && d < b) { b = d; k = i; } });
     if (k >= 0) { scnSelSingle(k); buildSceneUI(); drawGizov(); stop(e); } }, true);
   window.addEventListener('mousemove', function (e) { if (!dessin) return; if (dessin.down) { glisse(e.clientX, e.clientY); return; }
     if (e.target !== gz) { dessin.vol = null; return; } dessin.vol = dessin.o && dessin.o.clic ? null : sol(e, dessin.it); drawGizov(); }, true);
@@ -192,23 +214,24 @@ function tel() { return document.documentElement.classList.contains('tel'); }
    quand la palette n'est pas la. Le telephone garde ses deux boutons ronds. */
 var rang = null;
 function palette() { if (tel()) return null; var a = document.getElementById('bpo-amb'); return a && a.style.display !== 'none' && a.querySelector('#amb-r') && !/\bck-(seule|mep)\b/.test(document.documentElement.className) ? a : null; } /* « Vue seule » cache la palette : la barre revient */
-function peintRang(a, H, W, V) {
-  var B = bulles(V); if (!a || !(H + V)) { if (rang) { rang.remove(); peintRang.k = ''; } return; }
+function peintRang(a, H, W, V, R) {
+  var B = bulles(V + R); if (!a || !(H + V + R)) { if (rang) { rang.remove(); peintRang.k = ''; } return; }
   if (!rang) { rang = document.createElement('div'); rang.id = 'amb-pers'; }
   var r = a.querySelector('#amb-r'), p = a.querySelector('#amb-p'), dans = r.style.display !== 'none' && !r.hidden, large = a.querySelector('#amb-h').getAttribute('aria-expanded') !== 'false', gele = !!(dessin || prise);
   if (dans ? rang.parentNode !== r : rang.parentNode !== a) { if (dans) r.insertBefore(rang, p); else a.appendChild(rang); }
-  var k = [H, W, V, J.on, engage(), gele, large, langue()].join(); if (k === peintRang.k) return; peintRang.k = k; var foyer = rang.contains(document.activeElement) ? [].indexOf.call(rang.children, document.activeElement) : -1; rang.textContent = '';
+  var k = [H, W, V, R, J.on, engage(), gele, large, langue()].join(); if (k === peintRang.k) return; peintRang.k = k; var foyer = rang.contains(document.activeElement) ? [].indexOf.call(rang.children, document.activeElement) : -1; rang.textContent = '';
   var b = function (t, ti, f, fort, ic, court) { var x = document.createElement('button'); x.type = 'button'; x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[ic] + '</svg>'; if (court) x.setAttribute('aria-label', dit(t)); else x.appendChild(document.createTextNode(dit(t))); if (fort) x.className = 'fort'; x.title = dit(court ? t : ti); x.disabled = gele; x.onclick = f; rang.appendChild(x); };
   b(J.on ? 'Pause' : 'Animer', J.on ? B[0] : B[1], lecture, !J.on, J.on ? 'pause' : 'lire'); if (engage()) b('Revenir au départ', B[2], arret, 0, 'retour', !large);
-  var s = document.createElement('span'); s.textContent = compte(H, W, V); rang.appendChild(s); if (foyer >= 0) (rang.querySelectorAll('button')[foyer] || rang.querySelector('button')).focus(); }
+  var s = document.createElement('span'); s.textContent = compte(H, W, V, R); rang.appendChild(s); if (foyer >= 0) (rang.querySelectorAll('button')[foyer] || rang.querySelector('button')).focus(); }
 /* rotors d'helicoptere (bpo-rotors.js) : meme horloge, memes boutons */
 function helices() { return window.BPO_rotors ? BPO_rotors.nombre() : 0; }
-function compte(H, W, V) { return [H || !V ? dit(H + (H > 1 ? ' personnages' : ' personnage') + (W ? ', ' + W + (W > 1 ? ' marchent' : ' marche') : '')) : '', V ? dit(V + (V > 1 ? ' hélicoptères' : ' hélicoptère')) : ''].filter(Boolean).join(' · '); }
+function roulants() { return window.BPO_roule ? BPO_roule.nombre() : 0; }
+function compte(H, W, V, R) { return [H || !V && !R ? dit(H + (H > 1 ? ' personnages' : ' personnage') + (W ? ', ' + W + (W > 1 ? ' marchent' : ' marche') : '')) : '', V ? dit(V + (V > 1 ? ' hélicoptères' : ' hélicoptère')) : '', R ? dit(R + (R > 1 ? ' véhicules en route' : ' véhicule en route')) : ''].filter(Boolean).join(' · '); }
 function bulles(V) { return V ? ['Arrêter l\'animation', 'Animer la scène', 'Revenir à la scène de départ'] : ['Arrêter les personnages sur place', 'Animer les personnages de la scène', 'Remettre chaque personnage à sa place et dans sa pose']; }
 function peintBarre(force) {
   if (!barre) { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); barre = document.createElement('div'); barre.id = 'bpo-hanim'; document.getElementById('vp').appendChild(barre); ['pointerdown', 'mousedown', 'wheel', 'click', 'dblclick', 'touchstart'].forEach(function (n) { barre.addEventListener(n, function (e) { e.stopPropagation(); }); }); window.addEventListener('pointerdown', function () { J.vu = performance.now(); }, true); }
-  var H = 0, W = 0, V = helices(), B = bulles(V); SCENE.instances.forEach(function (i) { if (estHumain(i)) { var g = genre(i); if (g !== 'fige') H++; if (g === 'marche') W++; } });
-  var t9 = tel(), k = [H, W, V, J.on, engage(), !!dessin, !!dessin && dessin.pts.length > 1, langue(), t9, prise ? prise.id : 0].join(), pal, tc = performance.now(), ca = t9 && J.on && !dessin && !prise && tc - (J.vu || 0) > 3000; pal = palette(); peintRang(WGL.gActive ? pal : null, H, W, V); barre.style.display = (H + V && !pal || dessin || prise) && WGL.gActive ? 'flex' : 'none'; if (prise && prise.sp && k === peintBarre.k) { var tp = prise.dit(t9); if (prise.sp.textContent !== tp) prise.sp.textContent = tp; } if (barre.classList.contains('cache') !== ca) barre.classList.toggle('cache', ca);
+  var H = 0, W = 0, V = helices(), R = roulants(), B = bulles(V + R); SCENE.instances.forEach(function (i) { if (estHumain(i)) { var g = genre(i); if (g !== 'fige') H++; if (g === 'marche') W++; } });
+  var t9 = tel(), k = [H, W, V, R, J.on, engage(), !!dessin, !!dessin && dessin.pts.length > 1, langue(), t9, prise ? prise.id : 0].join(), pal, tc = performance.now(), ca = t9 && J.on && !dessin && !prise && tc - (J.vu || 0) > 3000; pal = palette(); peintRang(WGL.gActive ? pal : null, H, W, V, R); barre.style.display = (H + V + R && !pal || dessin || prise) && WGL.gActive ? 'flex' : 'none'; if (prise && prise.sp && k === peintBarre.k) { var tp = prise.dit(t9); if (prise.sp.textContent !== tp) prise.sp.textContent = tp; } if (barre.classList.contains('cache') !== ca) barre.classList.toggle('cache', ca);
   if (barre.style.display === 'flex' && (force || k !== peintBarre.k || tc - (peintBarre.t || 0) > 400)) { peintBarre.t = tc; setTimeout(cale, 0); } if (!force && k === peintBarre.k) return; peintBarre.k = k; barre.textContent = ''; barre.classList.toggle('trace', !!(dessin || prise)); barre.classList.toggle('prise', !!prise); barre.classList.toggle('rec', !!(prise && prise.rouge));
   var b = function (t, ti, f, fort, ic) { var x = document.createElement('button'); x.type = 'button'; if (ic && (t9 || ic !== 'oui' && ic !== 'non' && ic !== 'retour')) x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[ic] + '</svg>'; if (t9) { x.className = 'vp-btn' + (fort ? ' fort' : ''); x.setAttribute('aria-label', dit(t)); } else { x.appendChild(document.createTextNode(dit(t))); x.style.cssText = BT + (fort ? 'background:#ff8a3d;border-color:#ff8a3d;color:#1a1d23;' : ''); } if (ti) x.title = dit(ti); x.onclick = f; barre.appendChild(x); return x; }, s = function (t) { var x = document.createElement('span'); x.textContent = dit(t); if (!t9) x.style.cssText = 'padding:0 4px;'; barre.appendChild(x); return x; };
   var fin = function () { finit(true); }, non = function () { finit(false); };
@@ -216,7 +239,7 @@ function peintBarre(force) {
   if (dessin) { s(dessin.o && dessin.o.texte ? dessin.o.texte : dessin.pts.length < 2 ? 'Cliquez au sol pour tracer le chemin' : 'Cliquez la suite, ou le point de départ pour fermer la boucle'); if (t9) b('Annuler', '', non, 0, 'non'); if (dessin.pts.length > 1) b('Terminer', '', fin, 1, 'oui'); if (!t9) b('Annuler', '', non); return; }
   var lit = [J.on ? 'Pause' : 'Animer', J.on ? B[0] : B[1], lecture, !J.on, J.on ? 'pause' : 'lire'], re = ['Revenir au départ', B[2], arret, 0, 'retour'];
   if (t9) { if (engage()) b.apply(null, re); b.apply(null, lit); return; }
-  b.apply(null, lit); if (engage()) b.apply(null, re); s(compte(H, W, V)); }
+  b.apply(null, lit); if (engage()) b.apply(null, re); s(compte(H, W, V, R)); }
 /* le bas de la vue change selon l'interface (classique, Cockpit, telephone, barre de demande ouverte, credits) : la barre part de 100 px et monte
    au-dessus de ce qu'elle couvrirait, avec le systeme de l'application (bpoCreditsLeve) ; la cote de la vue, elle, evite la barre */
 var BAS = ['northRose', 'floorBar', 'annotBar', 'bpoCredits', 'bpoWalkBtn', 'recenter', '.sig', 'ckDit', 'telJoy', 'telCote', 'telAide'];
@@ -242,10 +265,11 @@ function panneau() {
   else { bt(a.trace && a.trace.length > 1 ? 'Redessiner le tracé' : 'Dessiner le tracé au sol', function () { dessine(it); });
     if (g === 'marche' && a.trace && a.trace.length > 1) {
       if (a.trace.length > 2) { var c = document.createElement('label'); c.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:11px;min-height:24px;'; var k = document.createElement('input'); k.type = 'checkbox'; k.checked = !!a.boucle; k.onchange = function () { pose({ boucle: k.checked ? 1 : 0 }); }; c.appendChild(k); c.appendChild(document.createTextNode('Fermer la boucle')); B.appendChild(c); }
+      var cs = document.createElement('label'); cs.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:11px;min-height:24px;'; var ks = document.createElement('input'); ks.type = 'checkbox'; ks.checked = !a.plat; ks.onchange = function () { pose({ plat: ks.checked ? 0 : 1 }); }; cs.appendChild(ks); cs.appendChild(document.createTextNode('Suivre le sol')); B.appendChild(cs);
       var H = etat(it), v0 = a.v || (H ? H.p.allure() : 1.25), r = document.createElement('label'); r.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:11px;'; r.appendChild(document.createTextNode('Allure')); var q = document.createElement('input'); q.type = 'range'; q.min = .5; q.max = 1.8; q.step = .05; q.value = v0; q.style.flex = '1'; var w = document.createElement('span'); w.style.cssText = 'width:52px;text-align:right;font-variant-numeric:tabular-nums;'; var ecrit = function () { w.textContent = nombre(q.value * 3.6, 1) + ' km/h'; }; ecrit(); q.oninput = function () { it.anim.v = +q.value; ecrit(); note(); }; r.appendChild(q); r.appendChild(w); B.appendChild(r); } }
   d.appendChild(B); }
 
-window.BPO_hanim = { cle: cle, prend: prend, envoie: envoie, avance: avance, joue: function () { return J.on; }, tic: function () { return engage() ? '~' + J.n : ''; }, lecture: lecture, pause: pause, arret: arret, dessine: dessine, finit: finit, trace: trace, dessin: function () { return dessin; }, degage: degage, amorce: amorce, ou: ou, nombre: nombre, pret: function () { return !!branche.fait; }, barre: function barrer(o) { barrer.o = o; if (o) { o.id = ++uid; o.dit = function (t9) { return t9 && o.court ? o.court() : o.texte(); }; } prise = o || null; peintBarre(1); }, etat: function () { return { on: J.on, t: J.t, images: J.n, ms: J.ms, actifs: J.actifs.map(function (H) { return { genre: H.genre, x: H.x, z: H.z, ry: H.ry, temoin: H.temoin, lots: H.lots.length, mort: !!H.mort }; }) }; }, _E: E, _J: J };
+window.BPO_hanim = { cleSol: cleSol, pointe: pointe, rayon: rayon, barreMaj: function () { peintBarre(1); }, cle: cle, prend: prend, envoie: envoie, avance: avance, joue: function () { return J.on; }, tic: function () { return engage() ? '~' + J.n : ''; }, lecture: lecture, pause: pause, arret: arret, dessine: dessine, finit: finit, trace: trace, dessin: function () { return dessin; }, degage: degage, amorce: amorce, ou: ou, nombre: nombre, pret: function () { return !!branche.fait; }, barre: function barrer(o) { barrer.o = o; if (o) { o.id = ++uid; o.dit = function (t9) { return t9 && o.court ? o.court() : o.texte(); }; } prise = o || null; peintBarre(1); }, etat: function () { return { on: J.on, t: J.t, images: J.n, ms: J.ms, actifs: J.actifs.map(function (H) { return { genre: H.genre, x: H.x, z: H.z, ry: H.ry, temoin: H.temoin, lots: H.lots.length, mort: !!H.mort }; }) }; }, _E: E, _J: J };
 ['bpo-lang', 'bpo-i18n-plus'].forEach(function (n) { document.addEventListener(n, function () { setTimeout(function () { if (barre && enScene()) peintBarre(1); }, 0); }); });
 document.addEventListener('DOMContentLoaded', branche); addEventListener('load', branche); if (document.readyState !== 'loading') branche();
 })();

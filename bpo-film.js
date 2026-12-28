@@ -84,7 +84,9 @@ function enScene() { try { return MODE === 'scene' && !!SCENE && !!SCENE.instanc
 function occupe() { return !!(A || FAB); }
 function amb() { var c = $('ambcv'); return !!c && c.style.display !== 'none'; }
 function doigt() { return matchMedia('(pointer:coarse)').matches; }
-function suivi() { if (!enScene()) return null; for (var i = 0; i < SCENE.instances.length; i++) if (SCENE.instances[i] && SCENE.instances[i].suivi && SCENE.instances[i].mode === 'humain') return SCENE.instances[i]; return null; }
+/* personnages, et vehicules qui suivent un trajet (bpo-roule.js) */
+function suivable(i) { return !!i && !i.group && (i.mode === 'humain' || !!(window.BPO_roule && BPO_roule.genre(i))); }
+function suivi() { if (!enScene()) return null; for (var i = 0; i < SCENE.instances.length; i++) if (SCENE.instances[i] && SCENE.instances[i].suivi && suivable(SCENE.instances[i])) return SCENE.instances[i]; return null; }
 function vise() { var i = suivi(); return i ? HA.ou(i) : null; }
 function applique(q) { var c = G.WGL.cam, d = [-Math.sin(q.ph) * Math.sin(q.th), -Math.cos(q.ph), -Math.sin(q.ph) * Math.cos(q.th)]; c.r = q.r; c.th = q.th; c.ph = q.ph; c.tx = q.x + d[0] * q.r; c.ty = q.y + d[1] * q.r; c.tz = q.z + d[2] * q.r; }
 function rends(c) { var k = G.WGL.cam; for (var i in c) k[i] = c[i]; try { G.WGL.render(); drawGizov(); } catch (e) {} }
@@ -148,7 +150,7 @@ async function fabrique() {
   /* Annuler repond tout de suite, meme si l'encodeur se fait attendre */
   X.halte = new Promise(function (ok) { X.arrete = function () { X.stop = true; ok(null); }; }); var ou = function (p) { p.catch(function () {}); return Promise.race([p, X.halte]); };
   q('.bf-t').textContent = dit('Film en cours…'); bouton(q('.bf-b'), 'Annuler', X.arrete).focus();
-  try { enc = await BPO_mp4.ouvre({ w: w, h: h, ips: IPS, debit: petit ? 8e6 : 16e6 }); if (!enc) throw Error('encodeur'); epure(true); applique(P.pose(0, vise())); HA.amorce(1 + P.av); D = BPO_ambiance.film.ouvre(w, h); if (!D) throw Error('moteur');
+  try { enc = await BPO_mp4.ouvre({ w: w, h: h, ips: IPS, debit: petit ? 8e6 : 16e6 }); if (!enc) throw Error('encodeur'); try { await ou(BPO_mobile.solPret()); } catch (e) {} epure(true); applique(P.pose(0, vise())); HA.amorce(1 + P.av); D = BPO_ambiance.film.ouvre(w, h); if (!D) throw Error('moteur');
     for (i = 0; i < 15 && !X.stop; i++) { ms += 1000 / IPS; BPO_ambiance.film.image(ms, 1 / IPS); await souffle(); }   /* lumiere, ombres et feuillages prennent leur place avant la premiere image */
     for (i = 0; i < N && !X.stop; i++) { if (!enScene()) throw Error('scene quittee'); ms += 1000 / IPS; HA.avance(ms); applique(P.pose(P.dur * i / Math.max(1, N - 1), vise())); BPO_ambiance.film.image(ms, 1 / IPS); enc.ajoute(D, i); await ou(enc.place()); if (i % 5 === 0) { var pc = Math.round(100 * i / N); q('.bf-j i').style.width = pc + '%'; q('.bf-j').setAttribute('aria-valuenow', pc); q('.bf-t').textContent = dit('Film en cours…') + ' ' + pc + ' %'; } await souffle(); X.n = i + 1; }
     if (!X.stop) blob = await ou(enc.fin()); } catch (e) { err = e; console.warn('[film]', e); }
@@ -179,7 +181,7 @@ function panneau() {
     /* hauteurs : 30 cm a 40 m, le meme geste pour un enfant et pour un drone */
     var lin = function (c) { return Math.round(1000 * Math.log(c / 30) / Math.log(4000 / 30)); }, cm = function (v) { var c = 30 * Math.pow(4000 / 30, v / 1000); return Math.round(c / (c < 500 ? 5 : 25)) * (c < 500 ? 5 : 25); }, m = function (v) { var c = cm(v); return nombre(c / 100, c < 1000 ? 2 : 1) + ' m'; };
     curseur('Hauteur au départ', 'filmH0', 0, 1000, 1, lin(f.h0), m, function (v) { change({ h0: cm(v) }, true); }); curseur('Hauteur à la fin', 'filmH1', 0, 1000, 1, lin(f.h1), m, function (v) { change({ h1: cm(v) }, true); });
-    var gens = [], su = suivi(); SCENE.instances.forEach(function (i, k) { if (i && !i.group && i.mode === 'humain') gens.push(['p' + k, dit('Suivre :') + ' ' + dit(i.name || i.label || ''), 1]); });
+    var gens = [], su = suivi(); SCENE.instances.forEach(function (i, k) { if (suivable(i)) gens.push(['p' + k, dit('Suivre :') + ' ' + dit(i.name || i.label || ''), 1]); });
     choix('La caméra regarde', 'filmRegard', [['droit', 'Droit devant'], ['point', 'Vers un point']].concat(gens), f.regard === 'perso' ? su ? 'p' + SCENE.instances.indexOf(su) : 'droit' : f.regard, function (v) { SCENE.instances.forEach(function (i) { if (i) delete i.suivi; }); if (v[0] === 'p' && v !== 'point') { SCENE.instances[+v.slice(1)].suivi = 1; change({ regard: 'perso' }); } else if (v === 'point' && !SCENE.film.point) viser(); else change({ regard: v }); });
     if (f.regard === 'point') bt('Choisir un autre point', viser); }
   var no = G.BPO_mp4 && BPO_mp4.possible() ? '' : empeche(); bt('Aperçu', apercu, 'filmApercu'); var b = bt('Enregistrer le film (MP4)', fabrique, 'bpoFilmGo', 1); if (no) { b.disabled = true; b.style.opacity = .45; b.style.cursor = 'default'; note(no); }

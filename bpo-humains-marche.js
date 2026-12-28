@@ -85,6 +85,8 @@ Jambe.prototype.portee = function (k) { return Math.sqrt(this.A + this.Rk * Math
 Jambe.prototype.resout = function (T, hy, kmin, R) {
   var sk = this.sk, o = this.bas * 12, P = sk.P, L = sk.L, h = this.h1 * 12, F = sk.t12; mul34(P, o, L, h, F, 0);
   var dx = T[0] - F[3], dy = T[1] - F[7], dz = T[2] - F[11], t = [F[0] * dx + F[4] * dy + F[8] * dz, F[1] * dx + F[5] * dy + F[9] * dz, F[2] * dx + F[6] * dy + F[10] * dz];
+  /* cheville jamais a moins de 45 % de la jambe sous la hanche : au-dela la jambe claque (bord de bassin). Sans effet sur le plat */
+  var lg = this.portee(0), q0 = .45 * lg, w0 = .10 * lg, sg = this.v(.2)[1] < 0 ? -1 : 1, h0 = sg * t[1]; if (h0 < q0 + w0) t[1] = sg * (h0 > q0 - w0 ? h0 + (q0 + w0 - h0) * (q0 + w0 - h0) / (4 * w0) : q0);
   var d = Math.hypot(t[0], t[1], t[2]), dm = this.portee(kmin); R.manque = Math.max(0, d - dm); if (d > dm) { t[0] *= dm / d; t[1] *= dm / d; t[2] *= dm / d; d = dm; }
   var k = this.k0 + Math.acos(borne((d * d - this.A) / this.Rk, -1, 1)), v = this.v(k), cy = Math.cos(hy), sy = Math.sin(hy);
   var E = cy * v[0], Fz = -cy * v[1], Gz = t[0] - sy * v[2], q = Math.hypot(E, Fz), m = Math.atan2(Fz, E), w = Math.acos(borne(Gz / q, -1, 1));
@@ -134,7 +136,7 @@ function chemin(pts, boucle, opt) {
     var tour = function (c, n) { var o = [], m = Math.ceil(Math.PI * ecart / pas); for (var q = 1; q < m; q++) { var a = q / m * Math.PI, u = Math.cos(a) * ecart, v = Math.sin(a) * ecart; o.push([c[0] + n[1] * u + n[0] * v, c[1] - n[0] * u + n[1] * v]); } return o; };
     var f = C.length - 1; C = A.concat(tour(C[f], N[f]), R, tour(C[0], [-N[0][0], -N[0][1]]));
   }
-  C = lisse(reech(C, pas), 5, 2); C = reech(C, pas); return C;
+  C = lisse(reech(C, pas), 5, 2); C = reech(C, pas); C.demi = boucle ? 0 : Math.PI * ecart; return C;
 }
 function arrondit(P, boucle, r, pas) { var n = P.length, O = [], i;
   for (i = 0; i < n; i++) { var p = P[i]; if (!boucle && (i === 0 || i === n - 1)) { O.push(p); continue; }
@@ -212,27 +214,39 @@ Perso.prototype.vie = function (t) {
 /* ==================== marche ==================== */
 /* boucle : resultat de chemin(), en metres du monde. v : allure voulue (m/s) ou 0 = la sienne */
 Perso.prototype.allure = function () { return 1.25 * Math.sqrt(this.haut * this.ech / 1.7) * (this.o.vieux ? .74 : 1); };
-Perso.prototype.trace = function (C, v) {
+/* relief le long du chemin (28/12/2026) : sol(x, z, p) rend le sol ou l'on passe quand on vient de la hauteur p, y0 est la hauteur de depart, k0 le rang
+   du depart. h : marches comprises, pour les pieds ; s : adouci, sous le bassin ; t : sa pente. Un mur ou un bord de bassin devient une rampe. */
+function profil(C, ds, sol, y0, k0) { var n = C.length, h = new Float64Array(n), i, j, p = y0, a = 1e9, b = -1e9, pas = n > 12000 ? 3 : 1, w0 = C.demi ? Math.round(C.demi / ds) : 0, mi = (n - w0) >> 1;
+  /* le retour d'un aller-retour reste a l'etage de l'aller : passe sous un escalier, on repasse dessous */
+  var aller = function (j) { var m = 1e9, k = mi; for (var q = mi; q >= 0 && q > mi - 60; q--) { var x = C[q][0] - C[j][0], z = C[q][1] - C[j][1], d = x * x + z * z; if (d < m) { m = d; k = q; } } mi = k; return h[k] - .25; };
+  for (i = 0; i < n; i++) { j = (k0 + i) % n; if (i % pas === 0) p = sol(C[j][0], C[j][1], w0 && j > (n - w0) >> 1 && j < n - w0 ? aller(j) : p); h[j] = p; if (p < a) a = p; if (p > b) b = p; } if (b - a < .004) return { plat: a };
+  /* un bord : le trace qui deborde de moins de 1,6 m reste a son etage ; sinon on descend du cote bas, jamais a travers le sol que l'on quitte */
+  var v = function (i) { return ((i % n) + n) % n; }, S = [], g = Math.round(1.6 / ds); for (i = 0; i < n; i++) if (h[v(i + 1)] - h[i] < -.5) for (j = 2; j < g && j < n >> 1; j++) if (Math.abs(h[v(i + j)] - h[i]) < .3 && h[v(i + j)] - h[v(i + j - 1)] > .3) { for (var q = 1; q < j; q++) h[v(i + q)] = h[i] + (h[v(i + j)] - h[i]) * q / j; break; }
+  for (i = 0; i < n; i++) { var d = h[v(i + 1)] - h[i]; if (Math.abs(d) > .5) S.push([d < 0 ? i : i + 1, d < 0 ? 1 : -1, Math.abs(d), Math.max(h[i], h[v(i + 1)])]); }
+  S.forEach(function (e) { var w = Math.min(n >> 2, Math.ceil(e[2] * 2.3 / ds)); for (var m = 1; m < w; m++) { var k = v(e[0] + e[1] * m); h[k] = Math.max(h[k], e[3] - e[2] * doux(m / w)); } });
+  var s = lisse1(h, Math.max(2, Math.round(.28 / ds)), 2), t = new Float64Array(n), m = Math.max(1, Math.round(.2 / ds)); for (i = 0; i < n; i++) t[i] = borne((s[(i + m) % n] - s[(i - m + n * 4) % n]) / (2 * m * ds), -1.2, 1.2); return { h: h, s: s, t: t }; }
+Perso.prototype.trace = function (C, v, sol, y0, k0) {
   var n = C.length, S = C.S, ds = S / n, H = this.haut * this.ech, v0 = v || this.allure(), i, t = this;
   var L0 = .39 * H * Math.pow(v0 / (1.25 * Math.sqrt(H / 1.7)), .45) * (this.o.vieux ? .93 : 1);
   var cap = new Float64Array(n + 1), kap = new Float64Array(n), Ls = new Float64Array(n), V = new Float64Array(n);
   for (i = 0; i < n; i++) { var a = C[(i + n - 1) % n], b = C[(i + 1) % n], h = Math.atan2(b[0] - a[0], b[1] - a[1]); cap[i] = i ? cap[i - 1] + angle(h - cap[i - 1]) : h; } cap[n] = cap[n - 1] + angle(cap[0] - cap[n - 1]);
   for (i = 0; i < n; i++) kap[i] = Math.abs(angle(cap[(i + 4) % n] - cap[(i + n - 4) % n])) / (8 * ds);
   for (i = 0; i < n; i++) Ls[i] = Math.min(L0, Math.max(.20 * H * .7, .62 / Math.max(1e-6, kap[i])));      /* au plus 35 degres par pas */
+  var Z = sol ? profil(C, ds, sol, y0 || 0, k0 || 0) : { plat: y0 || 0 }; if (Z.h) for (i = 0; i < n; i++) Ls[i] = Math.max(.15 * H, Ls[i] / (1 + 3.8 * Z.t[i] * Z.t[i]));      /* pente, escalier : pas plus courts */
   var w = Math.max(3, Math.round(.22 / ds)); Ls = lisse1(mini(Ls, Math.round(.10 / ds)), w, 2);
   for (i = 0; i < n; i++) V[i] = Math.min(v0, v0 * Math.pow(Ls[i] / L0, .80));
   /* phase entiere sur la boucle : le dernier pas retombe exactement sur le premier */
   var ph = new Float64Array(n + 1), T = new Float64Array(n + 1), k; for (i = 0; i < n; i++) ph[i + 1] = ph[i] + ds / (2 * (Ls[i] + Ls[(i + 1) % n]) / 2); var tot = Math.max(1, Math.round(ph[n])), f = tot / ph[n];
   for (i = 0; i <= n; i++) ph[i] *= f; for (i = 0; i < n; i++) { Ls[i] /= f; T[i + 1] = T[i] + ds / V[i]; }
-  this.ch = { C: C, n: n, S: S, ds: ds, cap: cap, tour: cap[n] - cap[0], L: Ls, L0: L0, V: V, ph: ph, T: T, tot: tot, duree: T[n], v0: v0, pas: new Map() };
-  if (!this.hy || this.hy.L0 !== L0) this.hauteurs(L0); return this.ch; };
+  this.ch = { C: C, n: n, S: S, ds: ds, cap: cap, tour: cap[n] - cap[0], L: Ls, L0: L0, V: V, ph: ph, T: T, tot: tot, duree: T[n], v0: v0, pas: new Map(), y: Z.plat || 0, H: Z.h, Hs: Z.s, Ht: Z.t, sol: sol };
+  if (!this.hy || this.hy.L0 !== L0) this.hauteurs(L0); if (Z.h) this.enveloppe(); return this.ch; };
 function mini(A, w) { var n = A.length, B = new Float64Array(n); for (var i = 0; i < n; i++) { var m = 1e9; for (var k = -w; k <= w; k++) m = Math.min(m, A[(i + k + n * 4) % n]); B[i] = m; } return B; }
 function cherche(T, x) { var a = 0, b = T.length - 1; while (b - a > 1) { var m = (a + b) >> 1; if (T[m] <= x) a = m; else b = m; } return a + (x - T[a]) / Math.max(1e-12, T[a + 1] - T[a]); }
 /* point du chemin a l'abscisse u (en indices, hors bornes accepte) */
-Perso.prototype.ou = function (u) { var c = this.ch, n = c.n, q = Math.floor(u / n), r = u - q * n, i = Math.floor(r), f = r - i, a = c.C[i % n], b = c.C[(i + 1) % n]; return { x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, cap: c.cap[i] + (c.cap[i + 1] - c.cap[i]) * f + q * c.tour, L: c.L[i] + (c.L[(i + 1) % n] - c.L[i]) * f }; };
+Perso.prototype.ou = function (u) { var c = this.ch, n = c.n, q = Math.floor(u / n), r = u - q * n, i = Math.floor(r), f = r - i, a = c.C[i % n], b = c.C[(i + 1) % n]; return { x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, cap: c.cap[i] + (c.cap[i + 1] - c.cap[i]) * f + q * c.tour, L: c.L[i] + (c.L[(i + 1) % n] - c.L[i]) * f, y: c.H ? c.Hs[i] + (c.Hs[(i + 1) % n] - c.Hs[i]) * f : c.y, t: c.H ? c.Ht[i] : 0 }; };
 Perso.prototype.deph = function (p) { var c = this.ch, q = Math.floor(p / c.tot), r = p - q * c.tot; return cherche(c.ph, r) + q * c.n; };
 /* mouvement du bassin selon la phase ; r = longueur du pas / pas normal */
-Perso.prototype.tangue = function (p, r) { var a = TAU * p, f = Math.min(1.15, r); return { x: .021 * Math.sin(a - TAU * .06) * (1.25 - .35 * f), y: -.016 * f * f * Math.cos(2 * a - TAU * .12), lac: -.085 * f * Math.cos(a - .10), roul: .060 * f * Math.sin(a + TAU * .10), tang: .035 }; };
+Perso.prototype.tangue = function (p, r, t) { var a = TAU * p, f = Math.min(1.15, r); return { x: .021 * Math.sin(a - TAU * .06) * (1.25 - .35 * f), y: -.016 * f * f * Math.cos(2 * a - TAU * .12), lac: -.085 * f * Math.cos(a - .10), roul: .060 * f * Math.sin(a + TAU * .10), tang: .035 + (t ? borne(t * .28, -.07, .15) : 0) }; };
 /* hauteur du bassin : la plus haute que les jambes permettent, genou jamais bloque, pour plusieurs longueurs de pas */
 Perso.prototype.hauteurs = function (L0) { var t = this, Y = [], R = []; this.hy = { L0: L0 };
   for (var r = .2; r <= 1.21; r += .2) { var y0 = 1; for (var q = 0; q < 50; q++) { var p = q / 50, m = this.tangue(p, r); [this.G, this.D].forEach(function (J) { var pj = p - (J.g > 0 ? 0 : .5); pj -= Math.floor(pj); if (pj > APPUI) return;
@@ -245,20 +259,48 @@ Perso.prototype.cheville = function (J, p, r) { var f = borne(r, .25, 1.1), th =
   if (th < 0) { pli = Math.min(-th, 40 * RAD); var reste = -th - pli; h += Math.sin(reste) * (J.zp - J.zb) + .009 * doux(-th / .8); }
   return [0, h, z, th, pli]; };
 /* pied numero k : pose a l'abscisse de son attaque + un demi-pas ; pair = gauche du paquet */
-Perso.prototype.pose1 = function (k) { var c = this.ch, m = 2 * c.tot, kk = ((k % m) + m) % m, e = c.pas.get(kk); if (e) return e; if (c.pas.size > 60) c.pas.clear();
-  var J = kk % 2 ? this.D : this.G, u = this.deph(kk / 2), L = this.ou(u).L, q = this.ou(u + AVANT * L / c.ds), g = J.g * this.fl, w = this.demi() * this.ech, cap = q.cap + g * .10; e = { J: J, L: L, r: L / c.L0, x: q.x + Math.cos(q.cap) * w * g, z: q.z - Math.sin(q.cap) * w * g, cap: cap }; c.pas.set(kk, e); return e; };
+Perso.prototype.pose1 = function (k) { var c = this.ch, m = 2 * c.tot, kk = ((k % m) + m) % m, e = c.pas.get(kk); if (e) return e; if (c.pas.size > 400) c.pas.clear();
+  var J = kk % 2 ? this.D : this.G, u = this.deph(kk / 2), L = this.ou(u).L, q = this.ou(u + AVANT * L / c.ds), g = J.g * this.fl, w = this.demi() * this.ech, cap = q.cap + g * .10; e = { J: J, L: L, r: L / c.L0, x: q.x + Math.cos(q.cap) * w * g, z: q.z - Math.sin(q.cap) * w * g, cap: cap, y: c.y, al: 0 }; if (c.H) this.auSol(e, u + AVANT * L / c.ds); c.pas.set(kk, e); return e; };
+/* hauteur du chemin a l'abscisse u, marches comprises */
+Perso.prototype.haut1 = function (u) { var c = this.ch, n = c.n, i = Math.floor(u), f = u - i, a = c.H[((i % n) + n) % n], b = c.H[(((i + 1) % n) + n) % n]; return Math.abs(b - a) > .05 ? (f < .5 ? a : b) : a + (b - a) * f; };
+/* le pied se pose sur le vrai sol, incline comme lui ; au bord d'une marche il avance ou recule, 24 cm au plus, pour porter en entier */
+Perso.prototype.auSol = function (e, u) { var c = this.ch, J = e.J, k = this.ech, s = Math.sin(e.cap), o = Math.cos(e.cap), h0 = this.haut1(u), a = J.zt * k, b = J.zp * k, B = null, m = 1e9;
+  var g = function (d) { var y = c.sol(e.x + s * d, e.z + o * d, h0); return Math.abs(y - h0) < .3 ? y : h0; };
+  if (Math.abs(c.sol(e.x, e.z, h0) - h0) > .3 || Math.abs(c.Ht[((Math.floor(u) % c.n) + c.n) % c.n]) > .95) { e.y = h0; e.al = 0; return; }      /* rampe qui remplace un mur : pas de vrai sol dessous */
+  /* une contremarche dans la pointe ou le talon coute cher, un bout de pied dans le vide presque rien : on monte sur la pointe, on descend sur le talon */
+  for (var i = 0; i < 25; i++) { var d = (i & 1 ? 1 : -1) * Math.ceil(i / 2) * .02, y = g(d), t = g(d + a - .03), p = g(d + b + .03), l = (p - t) / (b - a + .06), x = Math.abs(y - t + l * (a - .03)), bon = x < .02 && Math.abs(l) < .9, q = bon ? Math.abs(d) : .05 + Math.max(0, p - y - .02) * 9 + Math.max(0, t - y - .02) * 9 + Math.max(0, y - p) * .3 + Math.max(0, y - t) * .3 + Math.abs(d); if (q < m) { m = q; B = [d, y, bon ? Math.atan(l) : 0]; } if (bon) break; }
+  e.x += s * B[0]; e.z += o * B[0]; e.y = B[1]; e.al = B[2]; };
+/* bassin sur un relief : le plus haut que les deux jambes permettent, pied par pied, puis adouci ; toujours sous la limite */
+Perso.prototype.limite = function (p) { var c = this.ch, u = this.deph(p), q = this.ou(u), r = q.L / c.L0, m = this.tangue(p, r, q.t), R = { x: q.x, z: q.z, cap: q.cap, gy: q.y }, y0 = 1, t = this, G = this.sk.G; this.bassin(m.x, 0, 0, m.tang, m.lac, m.roul);
+  [this.G, this.D].forEach(function (J, j) { var a = p - j * .5, n = Math.floor(a), pj = a - n; if (pj > APPUI) return; var F = t.pose1(2 * n + j), A = t.cible(J, F, pj, R), h = J.hanche, x = A.T[0] - (G[0] * h[0] + G[1] * h[1] + G[2] * h[2] + G[3]), y = G[4] * h[0] + G[5] * h[1] + G[6] * h[2] + G[7], z = A.T[2] - (G[8] * h[0] + G[9] * h[1] + G[10] * h[2] + G[11]), d = J.portee(pj < .05 ? .22 : pj > .3 && pj < .45 ? .10 : .13);
+    y0 = Math.min(y0, A.T[1] + Math.sqrt(Math.max(.01, d * d - x * x - z * z)) - y); }); return Math.max(y0 - m.y, this.hy.f(Math.min(1, r)) - .30); };
+var NE = 16;
+Perso.prototype.enveloppe = function () { var c = this.ch, n = c.tot * NE, L = new Float64Array(n); for (var i = 0; i < n; i++) L[i] = this.limite(i / NE); c.Y = lisse1(mini(L, NE / 4), NE / 8, 2); };
+Perso.prototype.bassinY = function (p) { var Y = this.ch.Y, n = Y.length, x = p * NE, i = Math.floor(x), f = x - i, g = function (k) { return Y[(((i + k) % n) + n) % n]; }, a = g(-1), b = g(0), c = g(1), d = g(2); return b + .5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); };
 /* etat du bassin a la phase p, et passage du monde au repere du paquet */
-Perso.prototype.repere = function (p) { var u = this.deph(p), q = this.ou(u), r = q.L / this.ch.L0, m = this.tangue(p, r); return { x: q.x, z: q.z, cap: q.cap, r: r, m: m, y: this.hy.f(r) + m.y }; };
+Perso.prototype.repere = function (p) { var u = this.deph(p), q = this.ou(u), r = q.L / this.ch.L0, m = this.tangue(p, r, q.t); return { x: q.x, z: q.z, cap: q.cap, r: r, m: m, gy: q.y, y: (this.ch.Y ? this.bassinY(p) : this.hy.f(r)) + m.y }; };
 Perso.prototype.posee = function (R) { this.bassin(R.m.x, R.y, 0, R.m.tang, R.m.lac, R.m.roul); var sk = this.sk; sk.os(0); sk.os(this.G.bas); sk.os(this.D.bas); };
 /* angles de la jambe J, pied k, a la phase p (appui) ; le bassin doit etre pose */
-Perso.prototype.appui = function (J, F, pj, R, out) { var A = this.cheville(J, pj, F.r), c = Math.cos(F.cap), s = Math.sin(F.cap), X = F.x + s * A[2] * this.ech - R.x, Z = F.z + c * A[2] * this.ech - R.z, C = Math.cos(R.cap), S = Math.sin(R.cap), de = angle(F.cap - R.cap) * this.fl;
-  var T = [(C * X - S * Z) / this.ech * this.fl, A[1] + this.sol, (S * X + C * Z) / this.ech + this.piv[2]], hy = J.sy * (de - R.m.lac) * .75; J.resout(T, hy, .05, out); out.hy = hy; out.th = A[3]; out.de = de; out.pli = A[4]; return out; };
+/* cheville voulue, dans le repere du personnage : le pied tourne avec le sol qui le porte */
+Perso.prototype.cible = function (J, F, pj, R) { var A = this.cheville(J, pj, F.r); if (F.al) { var ca = Math.cos(F.al), sa = Math.sin(F.al), h = A[1], v = A[2]; A[1] = h * ca + v * sa; A[2] = v * ca - h * sa; A[3] += F.al; } var c = Math.cos(F.cap), s = Math.sin(F.cap), X = F.x + s * A[2] * this.ech - R.x, Z = F.z + c * A[2] * this.ech - R.z, C = Math.cos(R.cap), S = Math.sin(R.cap);
+  A.T = [(C * X - S * Z) / this.ech * this.fl, A[1] + this.sol + (F.y - R.gy) / this.ech, (S * X + C * Z) / this.ech + this.piv[2]]; return A; };
+Perso.prototype.appui = function (J, F, pj, R, out) { var A = this.cible(J, F, pj, R), T = A.T, de = angle(F.cap - R.cap) * this.fl, hy = J.sy * (de - R.m.lac) * .75; J.resout(T, hy, .05, out); out.hy = hy; out.th = A[3]; out.de = de; out.pli = A[4]; return out; };
 function neuf() { return [0, 0, 0]; }
 /* extremites d'un envol : angles et vitesses au depart et a l'arrivee, calcules une fois par pas */
 Perso.prototype.envol = function (k) { var F = this.pose1(k); if (F.env) return F.env; var N = this.pose1(k + 2), J = F.J, t = this, h = .012, un = 1 - APPUI, ph = k / 2, val = function (F, pj, p) { var R = t.repere(p); t.posee(R); var o = t.appui(J, F, pj, R, neuf()); return [o[0], o[1], o[2], o.hy, o.de]; };
-  var a = val(F, APPUI, ph + APPUI), a1 = val(F, APPUI - h, ph + APPUI - h), b = val(N, 0, ph + 1), b1 = val(N, h, ph + 1 + h), E = { a: a, b: b, da: [], db: [], f: Math.min(1.08, (F.r + N.r) / 2) }; for (var i = 0; i < 5; i++) { { var va = (a[i] - a1[i]) / h * un, fr = Math.min(1, F.r); E.da.push(i === 0 ? borne(va, -2.4, -1.35 * fr) : i === 2 ? borne(va, 1.1 * fr, 2.6) : va); } E.db.push((b1[i] - b[i]) / h * un); }
+  var a = val(F, APPUI, ph + APPUI), a1 = val(F, APPUI - h, ph + APPUI - h), b = val(N, 0, ph + 1), b1 = val(N, h, ph + 1 + h), E = { a: a, b: b, da: [], db: [], f: Math.min(1.08, (F.r + N.r) / 2) }; if (this.ch.H) { this.bosses(E, F, N, k); } var lib = this.ch.H ? Math.min(1, Math.abs(N.y - F.y) * 8) : 0; for (var i = 0; i < 5; i++) { { var va = (a[i] - a1[i]) / h * un, fr = Math.min(1, F.r); var vb = i === 0 ? borne(va, -2.4, -1.35 * fr) : i === 2 ? borne(va, 1.1 * fr, 2.6) : va; E.da.push(vb + (borne(va, -9, 9) - vb) * lib); } E.db.push((b1[i] - b[i]) / h * un); }
   b[4] = a[4] + angle(b[4] - a[4]); var e = .004; [[2, GENOU, 1], [0, HANCHE, -1]].forEach(function (q) { E.da[q[0]] -= q[2] * E.f * bosse(q[1], e) / e; E.db[q[0]] -= q[2] * E.f * -bosse(q[1], 1 - e) / e; });
-  E.db[2] = borne(E.db[2], -1.2, 1.2); E.db[0] = borne(E.db[0], -1, 1); E.da[3] = E.db[3] = E.da[4] = E.db[4] = 0; F.env = E; return E; };
+  E.db[2] = borne(E.db[2], -1.2 - 5 * lib, 1.2 + 5 * lib); E.db[0] = borne(E.db[0], -1 - 5 * lib, 1 + 5 * lib); E.da[3] = E.db[3] = E.da[4] = E.db[4] = 0; F.env = E; return E; };
+/* relief sous l'envol : hauteur dont la semelle a besoin au-dessus de la droite entre les deux appuis, pointe et talon compris */
+Perso.prototype.bosses = function (E, F, N, k) { var c = this.ch, u0 = this.deph(k / 2) + AVANT * F.L / c.ds, u1 = this.deph(k / 2 + 1) + AVANT * N.L / c.ds, z = [F.J.zt, 0, F.J.zp], m = 0, i, q; E.L2 = (N.x - F.x) * (N.x - F.x) + (N.z - F.z) * (N.z - F.z);
+  for (i = 1; i < 16; i++) { var f = i / 16, l = F.y + (N.y - F.y) * f; for (q = 0; q < 3; q++) { var g = f + z[q] * this.ech / c.ds / (u1 - u0); if (g > 0 && g < 1) m = Math.max(m, this.haut1(u0 + (u1 - u0) * g) - l - z[q] * this.ech * Math.tan(F.al + (N.al - F.al) * f)); } } E.bo = Math.min(m, .28); };
+/* marche d'escalier : la cheville a sa trajectoire ; elle monte d'abord et avance ensuite, ou avance d'abord et descend ensuite */
+Perso.prototype.arc = function (J, F, N, E, R, v) { var k = this.ech, a = this.cheville(J, APPUI, F.r), b = this.cheville(J, 1, N.r), d = N.y - F.y, v1 = borne(d > .05 ? (v - .12) / .88 : d < -.05 ? v / .88 : v, 0, 1), S = v1 * v1 * v1 * (10 + v1 * (6 * v1 - 15)), za = a[2] * k, zb = b[2] * k, ha = F.y + a[1] * k, hb = N.y + b[1] * k;
+  var X0 = F.x + Math.sin(F.cap) * za, Z0 = F.z + Math.cos(F.cap) * za, X1 = N.x + Math.sin(N.cap) * zb, Z1 = N.z + Math.cos(N.cap) * zb, u = d > 0 ? doux(v / .56) : doux((v - .38) / .62), w = Math.sin(Math.PI * v), y = ha + (hb - ha) * u + (.08 + .5 * Math.max(0, E.bo - Math.abs(d) * .5)) * w * w;
+  var X = X0 + (X1 - X0) * S - R.x, Z = Z0 + (Z1 - Z0) * S - R.z, C = Math.cos(R.cap), s = Math.sin(R.cap); return [(C * X - s * Z) / k * this.fl, (y - R.gy) / k + this.sol, (s * X + C * Z) / k + this.piv[2]]; };
+/* hauteur du sol sous la cheville en envol, repere du paquet, et son inclinaison */
+Perso.prototype.sousEnvol = function (J, F, N, E, R, v) { var P = this.sk.P, i = J.pied * 12, x = P[i + 3] * this.fl * this.ech, z = (P[i + 11] - this.piv[2]) * this.ech, c = Math.cos(R.cap), s = Math.sin(R.cap), X = R.x + c * x + s * z, Z = R.z - s * x + c * z, f = E.L2 > 1e-4 ? borne(((X - F.x) * (N.x - F.x) + (Z - F.z) * (N.z - F.z)) / E.L2, 0, 1) : v;
+  return [(F.y + (N.y - F.y) * f + E.bo * Math.sin(Math.PI * f) - R.gy) / this.ech, F.al + (N.al - F.al) * doux(v)]; };
 /* t en secondes ; dec : decalage de depart, en secondes. Remplit pos/nrm (repere du paquet) et lieu (monde). */
 Perso.prototype.marche = function (t, sansPeau) {
   var c = this.ch, T = ((t % c.duree) + c.duree) % c.duree, u = cherche(c.T, T), i0 = Math.floor(u), p = c.ph[i0] + (c.ph[i0 + 1] - c.ph[i0]) * (u - i0), sk = this.sk, I = sk.i, self = this, b = this.base, z = [0, 0, 0], art = this.o.art || {};
@@ -276,11 +318,11 @@ Perso.prototype.marche = function (t, sansPeau) {
     if (pj < APPUI) { o = self.appui(J, F, pj, R, neuf()); o.sol = 1; }
     else { var E = env[j], v = (pj - APPUI) / (1 - APPUI), H = function (i) { return hermite(v, E.a[i], E.da[i], E.b[i], E.db[i]); }, N = self.pose1(k + 2); o = [H(0) - E.f * bosse(HANCHE, v), H(1), Math.max(.03, H(2) + E.f * bosse(GENOU, v))]; o.hy = H(3); o.manque = 0;
       /* le cap du pied suit le monde, pas le bassin : il tourne pendant l'envol */
-      o.de = angle(F.cap + angle(N.cap - F.cap) * doux(v * 1.15) - R.cap) * self.fl; o.th = TANG(pj) * borne(F.r + (N.r - F.r) * v, .25, 1.1) * RAD; o.pli = v < .6 ? Math.max(0, Math.min(-o.th, 40 * RAD)) * (1 - doux((v - .06) / .5)) : 0; }
-    o.pj = pj; J.applique(o, o.hy, o.th, o.de, o.pli); if (!o.sol) self.garde(J, o, (pj - APPUI) / (1 - APPUI)); self.etat[j] = o; });
-  sk.tout(); if (!sansPeau) this.peau(); this.lieu = { x: R.x, z: R.z, cap: R.cap, dz: -this.piv[2] * this.ech }; return this.lieu; };
+      o.de = angle(F.cap + angle(N.cap - F.cap) * doux(v * 1.15) - R.cap) * self.fl; o.th = TANG(pj) * borne(F.r + (N.r - F.r) * v, .25, 1.1) * RAD; o.al = 0; if (c.H) { o.al = F.al + (N.al - F.al) * doux(v); o.th += o.al; o.F = F; o.N = N; o.E = E; if (E.bo > .05) { o.arc = 1; o.th = (TANG(APPUI) * borne(F.r, .25, 1.1) * (1 - doux(v / .34)) + TANG(1) * borne(N.r, .25, 1.1) * doux((v - .62) / .38)) * RAD + o.al; J.resout(self.arc(J, F, N, E, R, v), o.hy, .03, o); } } o.pli = v < .6 ? Math.max(0, Math.min(o.al - o.th, 40 * RAD)) * (1 - doux((v - .06) / .5)) : 0; }
+    o.pj = pj; J.applique(o, o.hy, o.th, o.de, o.pli); if (!o.sol && !o.arc) self.garde(J, o, (pj - APPUI) / (1 - APPUI), R); self.etat[j] = o; });
+  sk.tout(); if (!sansPeau) this.peau(); this.lieu = { x: R.x, z: R.z, cap: R.cap, dz: -this.piv[2] * this.ech, y: R.gy }; return this.lieu; };
 /* semelle trop basse en envol : on remonte la cheville et on resout la jambe a nouveau. Fenetre nulle aux deux bouts : aucun a-coup */
-Perso.prototype.garde = function (J, o, v) { var P = this.sk.P, i = J.pied * 12, a = -o.th, c = Math.cos(a), s = Math.sin(a), y = P[i + 7] - this.sol, q = Math.sin(Math.PI * borne(v, 0, 1)), bas = y - J.ha * c + Math.min(-s * J.zt, -s * J.zb - Math.max(0, Math.sin(a - o.pli)) * (J.zp - J.zb), -s * J.zb) - .009 * doux(a / .8);
+Perso.prototype.garde = function (J, o, v, R) { var P = this.sk.P, i = J.pied * 12, g = o.E ? this.sousEnvol(J, o.F, o.N, o.E, R, v) : null, a = -o.th + (g ? g[1] : 0), c = Math.cos(a), s = Math.sin(a), y = P[i + 7] - this.sol - (g ? g[0] : 0), q = Math.sin(Math.PI * borne(v, 0, 1)), bas = y - J.ha * c + Math.min(-s * J.zt, -s * J.zb - Math.max(0, Math.sin(a - o.pli)) * (J.zp - J.zb), -s * J.zb) - .009 * doux(a / .8);
   var m = .013 * q - bas, e = .007 * q, up = .5 * (m + Math.sqrt(m * m + e * e)); o.up = up; if (up < 2e-4) return; var T = [P[i + 3], P[i + 7] + up, P[i + 11]]; J.resout(T, o.hy, .03, o); J.applique(o, o.hy, o.th, o.de, o.pli); };
 /* abscisse (secondes) du point de la boucle le plus proche de (x,z), depart d'un pas */
 Perso.prototype.depart = function (x, z) { var c = this.ch, m = 1e9, k = 0; for (var i = 0; i < c.n; i++) { var d = (c.C[i][0] - x) * (c.C[i][0] - x) + (c.C[i][1] - z) * (c.C[i][1] - z); if (d < m) { m = d; k = i; } } return c.T[k]; };
