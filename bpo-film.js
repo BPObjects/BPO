@@ -111,8 +111,8 @@ function finPromenade(garde) { if (!R) return; var r = R; R = null; HA.barre(nul
 function message(t) { var o = { texte: function () { return dit(t); }, boutons: [['Fermer', '', function () { HA.barre(null); }, 0, 'non']] }; HA.barre(o); setTimeout(function () { if (HA.barre.o === o) HA.barre(null); }, 5000); }
 /* telephone : la feuille s'est fermee pour laisser voir la scene ; elle revient sur les reglages */
 function reviens() { if (!H.classList.contains('tel') || H.classList.contains('marche') || !enScene() || !G.BPO_mobile) return; BPO_mobile.ouvre('scene'); setTimeout(function () { var e = $('scnFilm'); if (e) e.scrollIntoView({ block: 'center' }); }, 60); }
-/* marche au doigt : elle tient la camera en continu, on la quitte avant de prendre la main */
-function posePied() { if (H.classList.contains('marche')) { var b = $('telStop'); if (b) b.click(); } }
+/* la marche tient la camera en continu : on la quitte avant de prendre la main */
+function posePied() { if (G.BPO_mobile && BPO_mobile.finMarche) BPO_mobile.finMarche(); }
 
 /* ==================== trace et point vise ==================== */
 function dessine() { if (R || occupe()) return; HA.barre(null); HA.trace({ fin: function (pts, ferme) { if (!pts) { buildSceneUI(); drawGizov(); return; } var T0 = pts.map(function (p) { return [Math.round(p[0] * 100), Math.round(p[1] * 100)]; }), C = chemin(pts, ferme); if (!C) { buildSceneUI(); return; } change({ src: 'trace', trace: T0, boucle: ferme ? 1 : 0, duree: Math.round(borne(C.T / 1.2, 4, 60)) }); reviens(); } }); buildSceneUI(); }

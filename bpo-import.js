@@ -1301,73 +1301,14 @@
     });
   }
 
-  /* ---- navigation vol dans la scene : clic DROIT glisse = regarder, FLECHES = avancer (axe du regard) ---- */
-  var WALK = { on: false, keys: {}, raf: null, btn: null, look: null, eye: null, r0: 1 };
-  function walkBtnUpdate() { if (WALK.btn) { WALK.btn.style.background = WALK.on ? 'var(--am,#e08a3c)' : ''; WALK.btn.textContent = WALK.on ? 'Marche ON (Échap)' : 'Se déplacer'; } }
-  function walkUpdateCam() {
-    var W = glob.WGL, c = W && W.cam; if (!c || !W.camBasis || !WALK.eye) return;
-    var b = W.camBasis();
-    c.tx = WALK.eye[0] + b.fwd[0] * c.r; c.ty = WALK.eye[1] + b.fwd[1] * c.r; c.tz = WALK.eye[2] + b.fwd[2] * c.r;
-    if (W.render) W.render();
-  }
-  function walkStart() {
-    var W = glob.WGL;
-    if (glob.MODE !== 'scene' || !W || !W.gActive || !W.camBasis) { glob.alert("Passez d'abord en mode Scène."); return; }
-    var b = W.camBasis(), c = W.cam, r = c.r || 1;
-    WALK.eye = [(c.tx || 0) - b.fwd[0] * r, (c.ty || 0) - b.fwd[1] * r, (c.tz || 0) - b.fwd[2] * r];
-    WALK.r0 = r; c.r = 0.6;
-    WALK.on = true; WALK.keys = {};
-    walkUpdateCam();
-    if (!WALK.raf) walkLoop();
-    walkBtnUpdate();
-  }
-  function walkStop() {
-    var W = glob.WGL, c = W && W.cam;
-    if (WALK.eye && c && W.camBasis) { c.r = WALK.r0 || c.r; var b = W.camBasis(); c.tx = WALK.eye[0] + b.fwd[0] * c.r; c.ty = WALK.eye[1] + b.fwd[1] * c.r; c.tz = WALK.eye[2] + b.fwd[2] * c.r; if (W.render) W.render(); }
-    WALK.on = false; WALK.keys = {}; WALK.look = null; WALK.eye = null;
-    if (WALK.raf) { try { glob.cancelAnimationFrame(WALK.raf); } catch (e) {} WALK.raf = null; }
-    walkBtnUpdate();
-  }
-  function walkToggle() { if (WALK.on) walkStop(); else walkStart(); }
-  function walkLoop() {
-    WALK.raf = glob.requestAnimationFrame(walkLoop);
-    if (!WALK.on || glob.MODE !== 'scene' || !glob.WGL || !glob.WGL.camBasis || !WALK.eye) return;
-    var k = WALK.keys, sp = 0.09, b = glob.WGL.camBasis(), f = b.fwd, rt = b.right, moved = false;
-    if (k['arrowup']) { WALK.eye[0] += f[0] * sp; WALK.eye[1] += f[1] * sp; WALK.eye[2] += f[2] * sp; moved = true; }
-    if (k['arrowdown']) { WALK.eye[0] -= f[0] * sp; WALK.eye[1] -= f[1] * sp; WALK.eye[2] -= f[2] * sp; moved = true; }
-    if (k['arrowleft']) { WALK.eye[0] -= rt[0] * sp; WALK.eye[2] -= rt[2] * sp; moved = true; }
-    if (k['arrowright']) { WALK.eye[0] += rt[0] * sp; WALK.eye[2] += rt[2] * sp; moved = true; }
-    if (k[' '] || k['pageup']) { WALK.eye[1] += sp; moved = true; }
-    if (k['shift'] || k['pagedown']) { WALK.eye[1] -= sp; moved = true; }
-    if (moved) walkUpdateCam();
-  }
-  var WALK_KEYS = ['arrowup','arrowdown','arrowleft','arrowright',' ','pageup','pagedown','shift'];
-  function walkKeyDown(e) { if (!WALK.on) return; var key = (e.key || '').toLowerCase(); if (WALK_KEYS.indexOf(key) >= 0) { WALK.keys[key] = true; e.preventDefault(); } if (key === 'escape') walkStop(); }
-  function walkKeyUp(e) { if (!WALK.on) return; WALK.keys[(e.key || '').toLowerCase()] = false; }
-  function walkMouseDown(e) { if (!WALK.on) return; if ((e.button || 0) === 2) { WALK.look = { x: e.clientX, y: e.clientY }; e.preventDefault(); } }
-  function walkMouseMove(e) {
-    if (!WALK.on || !WALK.look) return;
-    var c = glob.WGL && glob.WGL.cam; if (!c) return;
-    var ddx = e.clientX - WALK.look.x, ddy = e.clientY - WALK.look.y; WALK.look.x = e.clientX; WALK.look.y = e.clientY;
-    c.th = (c.th || 0) - ddx * 0.005;
-    c.ph = Math.max(0.05, Math.min(3.09, (c.ph || 1) - ddy * 0.005));
-    walkUpdateCam();
-  }
-  function walkMouseUp() { if (WALK.look) WALK.look = null; }
+  /* ---- « Se deplacer » : ici le bouton seulement. La marche est celle de bpo-mobile.js, au doigt, a la souris et au clavier ; jusqu'au
+     28/12/2026 un vol dans l'axe du regard tenait ici, qui passait sous le sol. ---- */
   function bindWalk() {
-    if (WALK._bound) return; WALK._bound = true;
-    doc.addEventListener('keydown', walkKeyDown, true);
-    doc.addEventListener('keyup', walkKeyUp, true);
-    doc.addEventListener('mousedown', walkMouseDown, true);
-    doc.addEventListener('mousemove', walkMouseMove, true);
-    doc.addEventListener('mouseup', walkMouseUp, true);
-    doc.addEventListener('contextmenu', function (e) { if (WALK.on) e.preventDefault(); }, true);
-    var vp = doc.getElementById('vp'); if (vp && !doc.getElementById('bpoWalkBtn')) {
-      var btn = doc.createElement('button'); btn.id = 'bpoWalkBtn'; btn.className = 'vp-btn';
-      btn.title = 'Navigation type Lumion : clic DROIT glisse = regarder à 360°, FLÈCHES = se déplacer. Échap pour sortir.';
-      btn.style.cssText = 'left:14px;bottom:14px;top:auto;right:auto;width:auto;padding:0 10px;';
-      btn.onclick = walkToggle; vp.appendChild(btn); WALK.btn = btn; walkBtnUpdate();
-    }
+    var vp = doc.getElementById('vp'); if (!vp || doc.getElementById('bpoWalkBtn')) return;
+    var btn = doc.createElement('button'); btn.id = 'bpoWalkBtn'; btn.className = 'vp-btn'; btn.textContent = 'Se déplacer';
+    btn.title = 'Flèches : marcher. Souris glissée : regarder. Espace : s\'envoler. Échap : quitter.';
+    btn.style.cssText = 'left:14px;bottom:14px;top:auto;right:auto;width:auto;padding:0 10px;';
+    btn.onclick = function () { if (glob.BPO_mobile && glob.BPO_mobile.marche) glob.BPO_mobile.marche(); }; vp.appendChild(btn);
   }
 
   /* ===================== OBJETS AU COMPTE (23/11/2026) =====================
