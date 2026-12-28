@@ -121,22 +121,26 @@
       for (var i = 0; i < n; i++) { var q = i * 15, w = i * 18; for (var v = 0; v < 6; v++) for (var k = 0; k < 3; k++) { b.p[w + v * 3 + k] = d[q + k] + CO[v][0] * d[q + 3 + k] + CO[v][1] * d[q + 6 + k]; b.vn[w + v * 3 + k] = d[q + 9 + k]; }
         b.uv.set(UV, i * 12); b.col[i * 6] = b.col[i * 6 + 3] = d[q + 12]; b.col[i * 6 + 1] = b.col[i * 6 + 4] = d[q + 13]; b.col[i * 6 + 2] = b.col[i * 6 + 5] = d[q + 14]; }
       B.push(b); });
-    /* herbe : mêmes brins que la vue, semés plus loin ; rien dans l'emprise des objets, les bassins, la rue ou la plage */
-    var RG = RENDER_GRASS_R / 3.4;
-    if (RG > 0 && D.dec !== 3 && o[1] < 40 && !(window.PREFS && PREFS.grass === 0)) {
+    /* herbe : les brins mêmes de la vue (même tampon, mêmes nappes, même herbe haute que VS_BLADE) ; rien dans l'emprise des objets, les bassins, la rue ou la plage */
+    if (RENDER_GRASS_R > 0 && D.dec !== 3 && o[1] < 40 && !(window.PREFS && PREFS.grass === 0)) {
       var px = function (m) { if (!m) return null; var W = m.c.width, d = m.g.getImageData(0, 0, W, W).data, b = m.bb; return function (x, z) { var u = (x - b[0]) / b[2], v = (z - b[1]) / b[3]; return u > 0 && v > 0 && u < 1 && v < 1 && d[((v * W | 0) * W + (u * W | 0)) * 4] > 76; }; };
       var surPied = px(D.pied), surTrou = px(D.trou), k0 = Math.max(0, 1 - 12 / Math.max(12, Math.hypot(o[0] - D.cible[0], o[1] - D.cible[1], o[2] - D.cible[2]))) * 0.9, k0 = D.dec === 4 || D.dec === 5 || D.dec === 6 ? Math.max(k0, 1 - 10 / Math.max(10, Math.hypot(o[0] - D.cible[0], o[1] - D.cible[1], o[2] - D.cible[2]))) : k0, /* décors BORD DE MER, MONTAGNE et FORÊT : comme la vue */ X0 = D.cible[0] + (o[0] - D.cible[0]) * k0, Z0 = D.cible[2] + (o[2] - D.cible[2]) * k0;
-      var nb = Math.min(170000, Math.round(Math.PI * RG * RG * 78)), bh = lot(nb * 3, mat(7, { alpha: 0.9 }), { vn: 1, col: 1 }), w3 = 0;
-      for (var ib = 0; ib < nb; ib++) {
-        var ra = Math.sqrt(rnd()) * RG, an = rnd() * 6.2832, x = X0 + Math.cos(an) * ra, z = Z0 + Math.sin(an) * ra, H = (0.05 + 0.075 * rnd()) * (1 - smooth(0.6 * RG, RG, ra)), av = rnd() * 6.2832, pe = 0.2 + 0.7 * rnd(), to = rnd(), qx = x - D.cen[0], qz = z - D.cen[1];
-        if (H < 0.006 || (surPied && surPied(x, z)) || (surTrou && surTrou(x, z))) continue;
+      var NP = RENDER_GRASS_R >= 90 ? D.nappes : D.nappes.slice(0, 1), T8 = D.brins, haute = D.dec === 0 || (D.dec > 3 && D.dec < 7);
+      var bh = lot(NP.reduce(function (s, n) { return s + n[0]; }, 0) * 3, mat(7, { alpha: 0.9 }), { vn: 1, col: 1 }), w3 = 0;
+      NP.forEach(function (np) { var C4 = np[1], ap = np[2], enrg = function (v, c) { v = (v * C4[0] - c) % C4[0]; return (v < 0 ? v + C4[0] : v) - C4[0] / 2 + c; };
+      for (var ib = 0; ib < np[0]; ib++) {
+        var i8 = ib * 8, x = enrg(T8[i8], X0), z = enrg(T8[i8 + 2], Z0), dz0 = Math.hypot(x - X0, z - Z0), av = T8[i8 + 4], pe = T8[i8 + 5], to = T8[i8 + 6], qx = x - D.cen[0], qz = z - D.cen[1];
+        var H = T8[i8 + 3] * C4[3] * (1 - smooth(C4[1], C4[2], dz0)) * smooth(ap[0], ap[1], dz0);
+        if (H < 0.004) continue;
+        if (haute) H *= 1 + 2.1 * smooth(0.42, 0.72, D.vn(x * 0.23 + 5, z * 0.23 + 5) * 0.7 + D.vn(x * 0.9, z * 0.9) * 0.3);
+        if ((surPied && surPied(x, z)) || (surTrou && surTrou(x, z))) continue;
         if (D.dec === 2 && Math.max(Math.abs(qx), Math.abs(qz)) - (D.flat - 14) > 5.6) continue;
         if (D.dec === 4 && D.cote(qx, qz) > -7) continue;
         if (D.dec > 5 && Math.hypot(qx, qz) > D.flat - (D.dec === 7 ? 8 : -6)) continue;
         var y = D.relief(x, z) - 0.03, dx = Math.cos(av), dz = Math.sin(av), W1 = 0.0065 * (1 + Math.hypot(o[0] - x, o[1] - y, o[2] - z) * 0.16), lx = dx * pe * H + 0.05 * H, lz = dz * pe * H + 0.03 * H;
         var pt = function (k, c2) { var w4 = c2 * W1 * (1 - k * 0.92); return [x + lx * k * k - dz * w4, y + H * k * (1 - 0.22 * k * pe), z + lz * k * k + dx * w4]; }, p0 = pt(0, -1), p1 = pt(0, 1), p2 = pt(0.6, -1), p3 = pt(0.6, 1), p4 = pt(1, 0), nl = 1 / Math.hypot(dx * 0.45, 1, dz * 0.45), N3 = [dx * 0.45 * nl, nl, dz * 0.45 * nl];
         [[p0, p1, p3], [p0, p3, p2], [p2, p3, p4]].forEach(function (T3) { for (var v = 0; v < 3; v++) { bh.p.set(T3[v], w3 * 9 + v * 3); bh.vn.set(N3, w3 * 9 + v * 3); } var se = D.dec === 4 ? 0.25 + 0.65 * (to * 7.3 % 1) : 0; bh.col[w3 * 3] = (0.075 + 0.060 * to) * (1 - se) + 0.200 * se; bh.col[w3 * 3 + 1] = (0.115 + 0.050 * to) * (1 - se) + 0.172 * se; bh.col[w3 * 3 + 2] = (0.024 + 0.018 * to) * (1 - se) + 0.072 * se; w3++; });
-      }
+      } });
       if (w3) { bh.n = w3; B.push(bh); }
     }
     return B;
@@ -904,7 +908,8 @@
     var env = DECOR ? envDecor(DECOR) : getEnv();
     /* les DERNIERS réglages de l'utilisateur priment sur les défauts */
     var RP = rpLoad();
-    if (RP && DECOR) { if (RP.interior != null) INTERIOR_ON = !!RP.interior; if (RP.grassR != null) RENDER_GRASS_R = RP.grassR; }
+    if (!RENDER_GRASS_R) RENDER_GRASS_R = 90;   /* « Sans herbe » ne vaut que pour le rendu où on l'a choisi */
+    if (RP && DECOR) { if (RP.interior != null) INTERIOR_ON = !!RP.interior; if (RP.grassR) RENDER_GRASS_R = RP.grassR; }
     else if (RP) {
       if (RP.sun != null) env.sunIntensity = RP.sun;
       if (RP.warm != null) env.warm = RP.warm;
@@ -916,7 +921,7 @@
       }
       if (RP.ground != null) GROUND_MODE = RP.ground;
       if (RP.interior != null) INTERIOR_ON = !!RP.interior;
-      if (RP.grassR != null) RENDER_GRASS_R = RP.grassR;
+      if (RP.grassR) RENDER_GRASS_R = RP.grassR;
     }
     try {
       var _T0 = performance.now(), _TL = [];
@@ -1154,7 +1159,7 @@
       rpSnap();
     }));
     var bHerbe = mkBtn('');
-    function updHerbe() { bHerbe.textContent = (RENDER_GRASS_R === 0) ? 'Sans herbe' : ('Herbe ' + (DECOR ? Math.round(RENDER_GRASS_R / 3.4) : RENDER_GRASS_R) + ' m'); }
+    function updHerbe() { bHerbe.textContent = (RENDER_GRASS_R === 0) ? 'Sans herbe' : ('Herbe ' + (DECOR ? Math.round(DECOR.nappes[RENDER_GRASS_R >= 90 ? 1 : 0][1][2]) : RENDER_GRASS_R) + ' m'); }
     updHerbe();
     bHerbe.title = 'Herbe 3D au rendu : 90 m (finale) / 45 m (brouillon, demarrage bien plus court) / sans';
     bHerbe.onclick = function () {
