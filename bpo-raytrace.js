@@ -794,6 +794,11 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
     }
 
     /*PLUS:MOUILLE*/
+    // --- matiere POLIE (marbre, carrelage...) : Fresnel entier, comme la vue en qualite Maximale ; ce qui se reflete n'est plus diffuse ---
+    let poli = select(0.0, 1.0 - smoothstep(0.12, 0.5, rough), amb && metal < 0.1);
+    let F0p = max(vec3f(0.10 * poli), mix(vec3f(0.04), albedo, metal));
+    let Frp = (F0p + (vec3f(1.0) - F0p) * pow(1.0 - clamp(dot(-rd, n), 0.0, 1.0), 5.0) * mix(0.5, 1.0, poli)) * (1.0 - rough * 0.75);
+    if (poli > 0.0) { albedo = albedo * (vec3f(1.0) - Frp * poli); }
     // --- éclairage direct du soleil (NEE, source directionnelle) ---
     let ldir = sampleSun();
     let ndl = dot(n, ldir);
@@ -839,7 +844,7 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
     if ((m1.w > 0.5 && m1.w < 1.5) || (m1.w > 2.5 && m1.w < 3.5)) {
       Fr = mix(F0v, Fr, 0.12);
     }
-    if (amb && metal < 0.1) { Fr = mix(F0v, Fr, 0.5) * (1.0 - rough * 0.75); }   // meme eclat que la vue : une terrasse n'est pas un miroir
+    if (amb && metal < 0.1) { Fr = select(mix(F0v, Fr, 0.5) * (1.0 - rough * 0.75), Frp, poli > 0.0); }   // meme eclat que la vue : une terrasse n'est pas un miroir
     let pSpec = clamp((Fr.x + Fr.y + Fr.z) / 3.0, 0.05, 0.95);
     if (rnd() < pSpec) {
       let refl = reflect(rd, n);
