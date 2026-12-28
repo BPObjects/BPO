@@ -74,7 +74,7 @@
     /* maillages du décor : 11 flottants par sommet (position, normale, couleur, matière, occlusion) */
     var MODE = { 5: 8, 6: 9, 7: 10, 8: 11, 9: 12 }, idM = {};
     D.mailles.forEach(function (d) {
-      var par = {}, i; for (i = 0; i + 32 < d.length; i += 33) { var m = MODE[Math.round(d[i + 9])] || 12; (par[m] = par[m] || []).push(i); }
+      var par = {}, i; for (i = 0; i + 32 < d.length; i += 33) { var u9 = Math.round(d[i + 9]), m = MODE[u9] || 12; if (u9 === 8 || u9 === 9) m = Math.round((m + Math.max(0, d[i + 9] - u9)) * 100) / 100; (par[m] = par[m] || []).push(i); }
       Object.keys(par).forEach(function (m) {
         if (idM[m] == null) idM[m] = mat(+m, +m === 8 ? { alpha: 0.9 } : null); /* le relief ne porte pas d'ombre, comme dans la vue */ var L = par[m], b = lot(L.length, idM[m], { vn: 1, col: 1 });
         L.forEach(function (o, t) { for (var v = 0; v < 3; v++) for (var k = 0; k < 3; k++) { b.p[t * 9 + v * 3 + k] = d[o + v * 11 + k]; b.vn[t * 9 + v * 3 + k] = d[o + v * 11 + 3 + k]; } b.col.set(lin3(d[o + 6], d[o + 7], d[o + 8]), t * 3); });
