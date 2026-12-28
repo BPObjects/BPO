@@ -211,6 +211,7 @@ function attendEssai(){
      (vraie fenêtre SketchUp 2021, ou banc forcé ?es5=1), on s'efface —
      sur moteur ancien ce module ne se charge de toute façon jamais. */
   if (window.BPO_OLD_ENGINE) return;
+  if (window.BPO_BRIQUE) return;   /* brique fabricant (bpo-brique.js) : ni compte, ni essai, ni bandeau */
   let { data:{ session } } = await sb.auth.getSession();
   if(!session){
     /* ESSAI LIBRE : session anonyme (2 jours côté serveur). Désactivé : compte.html. */
