@@ -152,6 +152,51 @@
       amb: { glow: C.glow, ex: C.ex, lamp: C.lamp, tv: D.tv, te: D.te, eau: D.eau, flat: D.flat, dec: D.relief5 ? 5.25 : D.dec, cen: D.cen, coupe: D.coupe, trou: t ? t.bb : null, nua: D.nuages ? 1 : 0, etal: D.etal || null } };
   }
 
+  /* VOIRIE SOUS LA PELOUSE (28/12/2026). Une chaussée descend sous le sol vers ses bords (dévers) : au rendu, la pelouse est ouverte à son
+     emprise, par le masque des bassins dans un décor, par la géométrie sinon. Le programme de la carte graphique ne change pas : un second
+     parcours, ou un test de plus dans le sien, divisait la vitesse par deux. Un petit talus de terre ferme le bord des voies sans trottoir. */
+  function voirieDe(Q, trous, ySol) {
+    var b = [1e9, 1e9, -1e9, -1e9], tout = Q.map(function (q) { return q.map(function (p) { return [p[0], p[2]]; }); }).concat(trous || []);
+    tout.forEach(function (q) { q.forEach(function (p) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }); });
+    b = [b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1];
+    var W = b[2] - b[0], D = b[3] - b[1], S = Math.max(1024, Math.min(3072, Math.ceil(Math.max(W, D) / 0.04))), pas = Math.max(W, D) / S;
+    var c = document.createElement('canvas'); c.width = c.height = S; var g = c.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.fillStyle = '#fff';
+    tout.forEach(function (q) { g.beginPath(); q.forEach(function (p, i) { var u = (p[0] - b[0]) / W * S, v = (p[1] - b[1]) / D * S; if (i) g.lineTo(u, v); else g.moveTo(u, v); }); g.closePath(); g.fill(); });
+    var px = g.getImageData(0, 0, S, S).data, plein = function (x, z) { var u = (x - b[0]) / W * S | 0, v = (z - b[1]) / D * S | 0; return u >= 0 && v >= 0 && u < S && v < S && px[(v * S + u) * 4] > 127; };
+    /* talus : de chaque bord libre, un plan monte vers la pelouse (10 cm, ou un pixel et demi du masque) et passe dessous */
+    var L = Math.max(0.1, 1.5 * pas), T = [], yT = ySol - 0.001;
+    Q.forEach(function (q) {
+      var a = 0, i, n = q.length; for (i = 0; i < n; i++) { var r = q[(i + 1) % n]; a += q[i][0] * r[2] - r[0] * q[i][2]; } var s = a > 0 ? 1 : -1;
+      for (i = 0; i < n; i++) {
+        var A = q[i], B = q[(i + 1) % n], dx = B[0] - A[0], dz = B[2] - A[2], l = Math.hypot(dx, dz); if (l < 1e-4 || Math.min(A[1], B[1]) >= yT) continue;
+        dx /= l; dz /= l; var nx = dz * s, nz = -dx * s, N = Math.ceil(l / 0.5), e = Math.max(0.04, 1.2 * pas);
+        for (var k = 0; k < N; k++) {
+          var t0 = l * k / N, t1 = l * (k + 1) / N, m = (t0 + t1) / 2; if (plein(A[0] + dx * m + nx * e, A[2] + dz * m + nz * e)) continue;
+          var P = function (t, h, w) { return [A[0] + dx * (t + h) + nx * w, w ? yT : Math.min(yT, A[1] + (B[1] - A[1]) * t / l), A[2] + dz * (t + h) + nz * w]; };
+          var bout = function (t, h) { var o = P(t, h, L); return plein(o[0], o[2]) ? P(t, 0, L) : o; };
+          var u = P(t0, 0, 0), v = P(t1, 0, 0), w = bout(t1, k === N - 1 ? L : 0), y = bout(t0, k ? 0 : -L);
+          T.push([u, v, w], [u, w, y]);
+        }
+      }
+    });
+    return { c: c, g: g, bb: [b[0], b[1], W, D], b: b, tout: tout, talus: T, plein: plein };
+  }
+  /* sans décor : le sol en bandes parallèles à x, ouvert entre les bords de la voirie et des bassins */
+  function solVoirie(tris, gm, gy, S, V) {
+    var b = V.b, n = Math.min(2000, Math.ceil((b[3] - b[1]) / 0.05)), R = [], i, j, quad = function (x0, X0, x1, X1, z0, z1) { tris.push({ a: [x0, gy, z0], b: [X0, gy, z0], c: [X1, gy, z1], mat: gm }, { a: [x0, gy, z0], b: [X1, gy, z1], c: [x1, gy, z1], mat: gm }); };
+    var fonds = function (L) { L.sort(function (p, q) { return p[0] - q[0]; }); var M = []; L.forEach(function (p) { var d = M[M.length - 1]; if (d && p[0] <= d[1] + 0.002) d[1] = Math.max(d[1], p[1]); else M.push(p.slice()); }); return M; };
+    for (i = 0; i <= n; i++) R.push([]);
+    var h = (b[3] - b[1]) / n; V.tout.forEach(function (q) { var a = 1e9, z = -1e9; q.forEach(function (p) { a = Math.min(a, p[1]); z = Math.max(z, p[1]); });
+      for (var k = Math.max(0, Math.ceil((a - b[1]) / h)); k <= n && b[1] + k * h <= z; k++) { var y = b[1] + k * h, X = [];
+        for (var e = 0; e < q.length; e++) { var A = q[e], B = q[(e + 1) % q.length]; if ((A[1] > y) !== (B[1] > y)) X.push(A[0] + (B[0] - A[0]) * (y - A[1]) / (B[1] - A[1])); }
+        X.sort(function (p, r) { return p - r; }); for (e = 0; e + 1 < X.length; e += 2) R[k].push([X[e], X[e + 1]]); } });
+    R = R.map(fonds); quad(-S, S, -S, S, -S, b[1]); quad(-S, S, -S, S, b[3], S);
+    for (i = 0; i < n; i++) { var z0 = b[1] + i * h, z1 = z0 + h, a = R[i], c = R[i + 1], x = -S, y = -S;
+      if (a.length !== c.length || a.some(function (p, k) { return p[0] > c[k][1] || c[k][0] > p[1]; })) a = c = fonds(a.concat(c));   /* le contour change de forme dans la bande : elle s'ouvre en entier */
+      if (!a.length) { var f = i; while (f + 1 < n && !R[f + 1].length && !R[f + 2].length) f++; quad(-S, S, -S, S, z0, b[1] + (f + 1) * h); i = f; continue; }
+      for (j = 0; j < a.length; j++) { quad(x, a[j][0], y, c[j][0], z0, z1); x = a[j][1]; y = c[j][1]; } quad(x, S, y, S, z0, z1); }
+  }
   /* ---- extraction de la scène (triangles + matériaux) ---- */
   /* Mode du sol du rendu : 0 = aplat (couleur PREFS), 1 = herbe, 2 = béton.
      (3 = gazon photo mappé, choisi automatiquement quand la tuile est chargée.) */
@@ -368,7 +413,7 @@
     /* végétation en volume (bpo-vegetation.js) : version détaillée pour le rendu seulement */
     var faces; window.BPO_VEG_FIN = 1; try { faces = gatherFaces(); } finally { window.BPO_VEG_FIN = 0; }
     if (CRED_PRISE) { CRED_FACES = faces; CRED_PRISE = false; }   /* CRÉDITS DES DONNÉES (21/12/2026) : au lancement seulement (IM2) */
-    var tris = [], mats = [], matMap = {};
+    var tris = [], mats = [], matMap = {}, VQ = [], ySol = DECOR ? -0.03 : 0;   /* VQ : dessus de voirie passés sous la pelouse */
     var vegLayers = {}, vegList = [], tuileS = 0;   /* tuile -> couche du tableau de textures */
     /* VEINAGE DES MURS AU RENDU (06/09, demande AL). Une face qui porte `tex`
        sans marqueur d'intention — mur, sol, toiture — n'était pas échantillonnée :
@@ -505,6 +550,7 @@
          moteur : rien a corriger de ce cote (releve par code-8e, 28/08).
          Le miroir vu par AL a donc une autre cause, a caracteriser. */
       var hasVN = !!(f.vn && f.vn.length === vs.length);
+      if (f.rsol && f.n && f.n[1] > 0.3 && !(f.ifc && f.ifc.ty === 'rmarquage')) { var hV = vs.map(function (p) { return p[1]; }); if (Math.min.apply(0, hV) < ySol && Math.max.apply(0, hV) > SOL_BAS) VQ.push(vs); }
       for (var k = 1; k < vs.length - 1; k++) {
         tris.push({ a: vs[0], b: vs[k], c: vs[k + 1], mat: mi,
                     uv: hasUV ? [_uv[0], _uv[k], _uv[k + 1]] : null,
@@ -520,7 +566,16 @@
         bb[3] = Math.max(bb[3], p[0]); bb[4] = Math.max(bb[4], p[1]); bb[5] = Math.max(bb[5], p[2]);
       }
     }
+    var VO = null;
+    if (VQ.length) try {
+      var bassins = null; try { bassins = MODE === 'scene' ? scnGroundHoles() : (typeof GROUND_HOLE !== 'undefined' && GROUND_HOLE) || null; } catch (e) {}
+      if (bassins && bassins.length && typeof bassins[0][0] === 'number') bassins = [bassins];
+      VO = voirieDe(VQ, bassins, ySol);
+      var mT = mats.length; mats.push({ albedo: [0.055, 0.062, 0.026], metal: 0, rough: 0.95, alpha: 1, ior: 1.5, emissive: [0, 0, 0] });
+      VO.talus.forEach(function (t) { tris.push({ a: t[0], b: t[1], c: t[2], mat: mT }); });
+    } catch (e) { VO = null; console.warn('[rendu] voirie sous la pelouse :', e && e.message); }
     if (DECOR) {
+      if (VO) DECOR = Object.assign({}, DECOR, { trou: VO });   /* même masque que les bassins, qu'il reprend */
       var lots = lotsDecor(DECOR, mats, 0), nb = 0; lots.forEach(function (b) { nb += b.n; });
       if (bb[0] > bb[3]) bb = [-1, 0, -1, 1, 1, 1];
       try { window.__RTSCENE = { nTris: tris.length, nMats: mats.length, bulk: nb, vegTiles: vegList.slice() }; } catch (_e) {}
@@ -541,7 +596,8 @@
     /* PERCEMENT (06/09) : la piscine decoupait le sol du viewer par un masque de
        texture, que le path tracer ne peut pas lire. solPerce() emet le meme sol en
        geometrie, troue ; s'il refuse, on retombe sur le sol plein d'avant. */
-    if (!solPerce(tris, gm, gy, S)) {
+    if (VO) solVoirie(tris, gm, gy, S, VO);
+    else if (!solPerce(tris, gm, gy, S)) {
       tris.push({ a: [-S, gy, -S], b: [S, gy, -S], c: [S, gy, S], mat: gm });
       tris.push({ a: [-S, gy, -S], b: [S, gy, S], c: [-S, gy, S], mat: gm });
     }
@@ -933,6 +989,7 @@
       var sc = extractScene();
       _tick('extraction+herbe');
       CRED_PRISE = false;
+      if (DECOR && DECOR.trou && env.amb) env.amb.trou = DECOR.trou.bb;   /* l'extraction a pu y ajouter la voirie */
       try { CRED_TXT = credTexte(CRED_FACES); } catch (eCred) { CRED_TXT = ''; }   /* crédits des données : ce que montre la vue rendue */
       CRED_FACES = null;
       if (!sc.triangles.length && !sc.bulk) { alert('Aucune géométrie à rendre.'); close(); return; }
