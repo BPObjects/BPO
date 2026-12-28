@@ -36,6 +36,8 @@ function immense(i) { try { const it = SCENE.instances[i], B = scnBBox(it), Y = 
 function saisit(i) { let g0, l0; try { const it = SCENE.instances[i], p = wglProjPt(wglVP(), [it.x/100, (it.y || 0)/100, it.z/100]), r = $('gizov').getBoundingClientRect(); if (!p) return null; g0 = SCN_GIZS; l0 = SCN_LIGHT_HITS; SCN_GIZS = [{ idx: i, px: p.x, py: p.y }]; SCN_LIGHT_HITS = []; souris('mousedown', p.x+r.left, p.y+r.top, $('gizov')); SCN_LIGHT_HITS = l0; return [p.x+r.left, p.y+r.top]; } catch (e) { if (g0) { SCN_GIZS = g0; SCN_LIGHT_HITS = l0; } return null; } }
 /* appui bref : sélectionne l'objet touché, où qu'on le touche */
 function choisit(x, y) { const i = special() ? -1 : vise(x, y); if (i < 0) return false; if (!scnSelIs(i)) { scnSelSingle(i); try { buildSceneUI(); } catch (e) {} } try { drawGizov(); } catch (e) {} DIRTY = true; return true; }
+/* appui bref dans le vide (ciel, décor) : désélectionne, comme Échap au clavier */
+function deselectionne() { scnSelClear(); try { buildSceneUI(); } catch (e) {} try { drawGizov(); } catch (e) {} DIRTY = true; }
 const deux = t => ({ x: (t[0].clientX+t[1].clientX)/2, y: (t[0].clientY+t[1].clientY)/2, d: Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY) || 1 });
 const enGL = c => { try { return (c === $('gizov') && MODE === 'scene' || c === $('glcv')) && (WGL.gActive || WGL.txActive); } catch (e) { return false; } };
 /* bilan « Surfaces de plancher » : dessiné dans #cv, où BPO annule les clics au doigt. Un appui bref sur son titre le replie. */
@@ -70,7 +72,7 @@ function leve(e) {
   if (!G) return;
   if (G.m === 'poignee') { souris('mouseup', G.x, G.y, window); if (G.tap && e.type === 'touchend') choisit(G.tap[0], G.tap[1]); }
   else if (G.m === 'orbite' && !G.bouge && e.type === 'touchend' && e.timeStamp-G.t > 550) $('gizov').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, view: window, clientX: G.x0, clientY: G.y0, button: 2 }));
-  else if (G.m === 'orbite' && !G.bouge && e.type === 'touchend') { const z = $('gizov'); if (choisit(G.x0, G.y0)) { G = null; redessine(); return; } souris('mousedown', G.x0, G.y0, z); souris('mouseup', G.x0, G.y0, window); redessine(); }
+  else if (G.m === 'orbite' && !G.bouge && e.type === 'touchend') { const z = $('gizov'); if (choisit(G.x0, G.y0)) { G = null; redessine(); return; } const av = special() ? '' : scnSel().join(); souris('mousedown', G.x0, G.y0, z); souris('mouseup', G.x0, G.y0, window); if (av && scnSel().join() === av) deselectionne(); redessine(); }
   // un doigt levé après un pincement : on attend le suivant, sans saut de la vue
   G = e.touches.length ? { m: 'fini' } : null; if (!G) redessine();
 }
