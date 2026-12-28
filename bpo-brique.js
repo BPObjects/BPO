@@ -42,7 +42,11 @@
   S.setItem('BPO_SKIP_INTRO','1');                       /* pas de film d'accueil */
   L.setItem('BPO_UI','{"on":0}');                        /* disposition classique, que la brique habille */
   var P={}; try{ P=JSON.parse(L.getItem('BPO_PREFS_v1'))||{}; }catch(e){}
-  P.theme='light'; L.setItem('BPO_PREFS_v1',JSON.stringify(P));
+  P.theme='light';
+  /* rendu photo : ciel neutre et sol en béton, sans herbe */
+  P.env='studio'; P.skyTop='#e6eaed'; P.skyHor='#8d9296'; P.ground='#ffffff'; P.grass=0; P.clouds=0; P.bloom=0;
+  if(!L.getItem('BPO_RENDER_PREFS')) L.setItem('BPO_RENDER_PREFS','{"ground":2}');
+  L.setItem('BPO_PREFS_v1',JSON.stringify(P));
   if(q('cle')){ var a={}; a[id]=q('cle'); L.setItem('bpoApercu_v1',JSON.stringify(a)); } else L.removeItem('bpoApercu_v1');
   /* cartouche vierge : celui de l'atelier porte par défaut des coordonnées d'agence et de client */
   if(!L.getItem('BPO_CART_v2')) L.setItem('BPO_CART_v2',JSON.stringify({owner:'',ownerAddr:'',project:'',projAddr:'',phase:'',draw:'',ref:'',planche:'01',agName:'',agPerson:'',agAddr:'',agContact:'',agOrdre:'',logo:''}));
@@ -56,7 +60,7 @@
   var st=D.createElement('style');
   st.textContent=[
   'html.brique,html.brique body{--am:'+ac+'!important;--cy:'+ac+'!important;--bg:#f3f5f6!important;--ln:#d9dee3!important}',
-  'html.brique #mw-boot,html.brique #made-with,html.brique #app>header,html.brique #sidebar,html.brique #sbgrip,html.brique #sbHandle,html.brique #libPanel,html.brique #libHandle,html.brique #panelHandle,html.brique #savecol,html.brique #fab-vitrine,html.brique #bpo-intro,html.brique #panel-tabs,html.brique #sceneBtn,html.brique #tutoPanel,html.brique #themeBtn,html.brique #vp .sig,html.brique #exp-gsm,html.brique #bpoPromptBar,html.brique #paramTopBar>button:first-child,html.brique .product-card>a,html.brique .product-card .pc-maker{display:none!important}',
+  'html.brique #mw-boot,html.brique #made-with,html.brique #app>header,html.brique #sidebar,html.brique #sbgrip,html.brique #sbHandle,html.brique #libPanel,html.brique #libHandle,html.brique #panelHandle,html.brique #savecol,html.brique #fab-vitrine,html.brique #bpo-intro,html.brique #panel-tabs,html.brique #sceneBtn,html.brique #tutoPanel,html.brique #themeBtn,html.brique #vp .sig,html.brique #exp-gsm,html.brique #bpoPromptBar,html.brique #webgl-bar,html.brique #paramTopBar>button:first-child,html.brique .product-card>a,html.brique .product-card .pc-maker{display:none!important}',
   'html.brique #app,html.brique #app.panelhid,html.brique #app.sbhid,html.brique #app.libdock{height:100dvh!important;transition:none;--sbw:0px;--libw:0px;grid-template-columns:232px 0 minmax(0,1fr) 0 360px!important;grid-template-rows:0 minmax(0,1fr) 34px!important}',
   'html.brique #vp{grid-column:3;grid-row:2}',
   'html.brique #panel{grid-column:5;grid-row:2;max-height:none;transform:none!important;overflow-y:auto}',
@@ -126,6 +130,19 @@
       [].forEach.call(g.querySelectorAll('section'),function(s){ var n=0; [].forEach.call(s.querySelectorAll('button'),function(b){ var ok=b.textContent.toLowerCase().indexOf(v)>=0; b.style.display=ok?'':'none'; n+=ok; }); s.style.display=n?'':'none'; }); });
     /* la fiche change aussi depuis le panneau (type de pont...) : la liste suit */
     setInterval(function(){ try{ if(typeof procFicheDe==='function'){ var f=procFicheDe(MODE,paramObjFor(MODE)); if(f&&f.p) marque(f.p.id); } else marque(AL_PRODUCT); }catch(e){} },600);
+
+    /* Le rendu photo lit la caméra WebGL, jamais cadrée tant que la vue est restée « Logiciel » :
+       on passe par la vue WebGL le temps du rendu, au même angle, puis on revient. */
+    var laisse=false;
+    D.addEventListener('click',function(e){
+      var b=e.target.closest&&e.target.closest('#bpo-pt-btn'); if(!b||laisse||ENGINE!=='soft') return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      var th=CAM.th, ph=CAM.ph;
+      ENGINE='webgl'; genericPostBuild(); bpoCadreGL(bpoCadreBoite(DIMS),1.15); WGL.cam.th=th; WGL.cam.ph=ph; WGL.render();
+      setTimeout(function(){ laisse=true; b.click(); laisse=false;
+        var n=0, t=setInterval(function(){ n++; if(window.BPO_RENDU_OUVERT||n<8) return; clearInterval(t); ENGINE='soft'; genericPostBuild(); buildRenderBanner(); },400);
+      },250);
+    },true);
 
     ouvre(q('objet'));
     window.dispatchEvent(new Event('resize'));
