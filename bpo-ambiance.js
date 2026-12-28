@@ -132,6 +132,24 @@ float shadow(vec3 w,vec3 n){
       s/=14.;return bd<.85?s:mix(s,ombreLoin(w,n),smoothstep(.85,.97,bd));}}
 #endif
   return ombreLoin(w,n);}
+#if QUAL>0
+// ombre douce : nette au contact, plus floue quand l'objet est loin. uSoT : rayon du soleil (comme au rendu photo), élargi par ciel couvert
+uniform sampler2D uShTz,uShNz;uniform float uSoT;
+float penombre(sampler2DShadow c,sampler2D z,vec3 k,float R,float cot,float mini,int ns,int np){
+  float a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283,S=uSoT*45.,h=0.,nb=0.;
+  for(int i=0;i<ns;i++){float r=S*(float(i)+.5)/float(ns),t=a+float(i)*2.39996,d=(k.z-textureLod(z,k.xy+vec2(cos(t),sin(t))*r*(.5/R),0.).r)*320.;if(d>.01+r*cot){h+=d;nb+=1.;}}
+  float l=nb>.5?clamp(h/nb*uSoT,mini,S):mini,s=0.;int m=nb>.5?np:5;
+  for(int i=0;i<m;i++){float r=l*sqrt((float(i)+.5)/float(m)),t=a+float(i)*2.39996;s+=texture(c,vec3(k.xy+vec2(cos(t),sin(t))*r*(.5/R),k.z-r*cot/320.));}
+  return s/float(m);}
+float ombre(vec3 w,vec3 n,int ns,int np){
+  float nl=dot(normalize(n),uSun);if(nl<=0.)return 0.;float cot=min(sqrt(1.-min(nl*nl,1.))/max(nl,.05),6.),s=1.,b=1.;
+  if(uSnOn>.5){vec3 k=(uSn*vec4(w+n*(.008+uSnR*.0016),1.)).xyz*.5+.5;float bd=max(abs(k.x*2.-1.),abs(k.y*2.-1.));
+    if(bd<.97&&k.z<1.){s=penombre(uShN,uShNz,k-vec3(0,0,.00006),uSnR,cot,.006+uSnR*.0014,ns,np);b=smoothstep(.85,.97,bd);if(b<=0.)return s;}}
+  vec3 p=(uSh*vec4(w+n*max(.05,uShR*.0026),1.)).xyz*.5+.5;if(any(lessThan(p.xy,vec2(.002)))||any(greaterThan(p.xy,vec2(.998)))||p.z>1.)return mix(s,1.,b);
+  vec2 bo=abs(p.xy*2.-1.);return mix(s,mix(penombre(uShT,uShTz,p-vec3(0,0,.0004),uShR,cot,.02+uShR*.0011,ns,np),1.,smoothstep(.80,.98,max(bo.x,bo.y))),b);}
+#else
+#define ombre(w,n,a,b) shadow(w,n)
+#endif
 vec3 ambient(vec3 n){
   vec3 s=normalize(vec3(uSun.x,.12,uSun.z));
   vec3 up=uZen*.95+uHor*.35,dn=uHor*.16+uSunC*max(uSun.y,0.)*vec3(.09,.08,.05);
@@ -204,9 +222,9 @@ void main(){
   vec3 Ng=N;vec4 ind=indirect(vW);bool devine=uTexOn<.5&&abs(vM.x-.75)<.001&&abs(vM.y-.28)<.001; // « gris clair = métal » : supposition, donc pas de reflet net
   if(uMat.w>.5&&uTexOn>.5){N=bosse(N,vW,vU);if(dot(N,V)<.02)N=normalize(N+V*(.02-dot(N,V)));me=uMat.z;ro=uMat.y;}
   float creux=1.,hau=.5;if(uPbr>.5){vec3 q=texture(uNrm,vU).rgb,k=texture(uRma,vU).rgb;vec2 n2=q.xy*2.-1.;n2=n2/sqrt(max(1.-dot(n2,n2),.12));N=pente(N,vW,vU,vec2(-n2.x,n2.y));if(dot(N,V)<.02)N=normalize(N+V*(.02-dot(N,V)));creux=q.z;hau=k.z;ro=clamp(k.x,.08,1.);me=k.y;}
-  float sh=shadow(vW,Ng);
+  float sh=ombre(vW,Ng,10,18);
 #else
-  float sh=shadow(vW,N);
+  float sh=ombre(vW,N,10,18);
 #endif
 #if PLUIE
   vec2 eau=vec2(0);if(uVeg<.5&&uGlass<.5){vec3 n0=normalize(vN);if(dot(n0,V)<0.)n0=-n0;float hp=.5;
@@ -378,7 +396,7 @@ void main(){if(uMirror>.5&&vW.y<uWy)discard;
       float al=step(.52,h21(id+floor(vC.rg*97.)));vit+=vec3(1.,.60,.28)*al*uLamp*(.55+.7*h21(id+3.));
       float s2=1.;vec3 c0=a*(uSunC*max(dot(N,uSun),0.)/3.1416+ambient(N)*mix(.62,1.,smoothstep(0.,6.,vW.y)));c0=mix(c0,vit,ou);o=vec4(fog(c0,vW),1.);return;}
     else if(vM.x<8.5){float u=abs(N.x)>abs(N.z)?vW.z:vW.x;a*=(.72+.42*vn(vec2(u*5.,vW.y*7.)))*(.80+.20*smoothstep(.1,.5,abs(fract(u*4.5)-.5)));}}
-  float sh=shadow(vW,N)*om;
+  float sh=ombre(vW,N,10,18)*om;
 #if PLUIE
   vec2 eau=vM.x<5.5?mouille(vW,N,.5):vec2(uMo*.7,0.);if(dur<.5)eau.y=0.;a*=mix(1.,dur>.5?.55:.66,max(eau.x,eau.y));
 #endif
@@ -435,7 +453,7 @@ void main(){if(uMirror>.5?vW.y<uWy:dot(vW-uEye,uFwd)<uBat)discard;vec3 N=normali
 #else
   vec4 ind=vec4(0);
 #endif
-  o=vec4(fog(a*(uSunC*max(dot(N,uSun),0.)*shadow(vW,N)/3.1416+ambient(N)*ao+ind.rgb+lamps(vW,N))+em,vW),1.);}`;
+  o=vec4(fog(a*(uSunC*max(dot(N,uSun),0.)*ombre(vW,N,10,18)/3.1416+ambient(N)*ao+ind.rgb+lamps(vW,N))+em,vW),1.);}`;
 const FS_EAU = LIB+SHADOW+`
 in vec3 vW,vC;uniform sampler2D uRef,uScn;uniform vec2 uRes;uniform float uRefOn;out vec4 o;
 vec2 grad(vec2 p){vec2 g=vec2(0);
@@ -997,6 +1015,7 @@ const envoieMasque = m => { gl.bindTexture(gl.TEXTURE_2D, m.t); gl.pixelStorei(g
 const leafT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, leafT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, feuillage()); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
 const SH = low ? 1536 : 2560, shT = tex(SH, SH, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
 const shF = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, shF); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shT, 0); gl.drawBuffers([gl.NONE]);
+const brute = gl.createSampler(); for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.samplerParameteri(brute, p, gl.NEAREST); for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.samplerParameteri(brute, p, gl.CLAMP_TO_EDGE); gl.samplerParameteri(brute, gl.TEXTURE_COMPARE_MODE, gl.NONE);
 let shN = null, shNF = null, snCle = ''; const SN = 2048; const carteProche = () => { if (shN) return; gl.activeTexture(gl.TEXTURE0); shN = tex(SN, SN, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); shNF = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, shNF); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shN, 0); gl.drawBuffers([gl.NONE]); };
 const cible = (w, h, z) => { const o = { w, h, t: tex(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT), f: gl.createFramebuffer() }; gl.bindFramebuffer(gl.FRAMEBUFFER, o.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, o.t, 0); if (z) { o.r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, o.r); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, o.r); } return o; };
 const libere = o => { if (!o) return; o.dz && gl.deleteTexture(o.dz); o.t && gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); o.r && gl.deleteRenderbuffer(o.r); o.c && gl.deleteRenderbuffer(o.c); };
@@ -1269,7 +1288,7 @@ this.image = (t, dt, immobile) => {
   const fige = calme && !st.anime, v0 = st.vent/100, V1 = fige ? 0 : v0*(.7+2*v0), E1 = fige ? .2 : st.eau/100, pas = Math.min(dt, .1); if (V1 > 0) { tv += pas*(.6+v0*1.7); nd = [nd[0]+pas*95*V1*.92, nd[1]+pas*95*V1*.38]; } if (E1 > 0 && !fige) te += pas*(.45+E1*1.7);
   { const kP = dt > .5 || calme ? 1 : 1-Math.exp(-dt*2.2), a = PL ? st.pluie/100 : 0, m = PL ? Math.max(st.mouille/100, Math.min(1, st.pluie/45)) : 0; plu += (a-plu)*kP; mou += (m-mou)*kP; if (!PL) plu = mou = 0; }
   const K = WGL.cam, tg = [K.tx||0, K.ty||0, K.tz||0], So = this.soleil(hVu), C = couvert(ciel(So.el), plu), asp = T.w/T.h, eye = [tg[0]+K.r*Math.sin(K.ph)*Math.sin(K.th), tg[1]+K.r*Math.cos(K.ph), tg[2]+K.r*Math.sin(K.ph)*Math.cos(K.th)];
-  const zN = Math.max(.05, Math.min(DEC === 8 ? 6 : 1.5, K.r*(DEC === 8 ? .01 : .006))), zF = DEC === 8 ? 7000 : 3600, V = vue(eye, tg), VP = mul(persp(.95, asp, zN, zF), V.m), IVP = inv(VP), Rs = Math.min(95, R+13), ce = DEC === 4 ? [ombC[0], 0, ombC[1]] : [CEN[0], 0, CEN[1]];
+  const zN = Math.max(.05, Math.min(DEC === 8 ? 6 : 1.5, K.r*(DEC === 8 ? .01 : .006))), zF = DEC === 8 ? 7000 : 3600, V = vue(eye, tg), VP = mul(persp(.95, asp, zN, zF), V.m), IVP = inv(VP), Rs = Math.min(95, R+(DEC === 2 || DEC === 3 ? 40 : 13)), ce = DEC === 4 ? [ombC[0], 0, ombC[1]] : [CEN[0], 0, CEN[1]];
   const sd = v3.norm([So.d[0], Math.max(So.d[1], .035), So.d[2]]), LV = vue(v3.add(ce, sd, 160), ce), LVP = mul(new Float32Array([1/Rs,0,0,0, 0,1/Rs,0,0, 0,0,-1/160,0, 0,0,-1,1]), LV.m), eauOn = eaux.length > 0, wy = eauOn ? eaux[0].y : -1e4;
   const lampes = ((enScene() && SCENE.lights) || []).filter(l => l && l.on !== false).map(l => ({ p: [(l.x||0)/100, (l.y||0)/100, (l.z||0)/100], c: (l.color || [255,220,170]).map(x => Math.pow(x/255, 2.2)*(l.intensity == null ? 30 : l.intensity)/30) })).sort((a, b) => Math.hypot(...v3.sub(a.p, tg))-Math.hypot(...v3.sub(b.p, tg))).slice(0, 6), lp = new Float32Array(24), lc = new Float32Array(24); lampes.forEach((l, i) => { lp.set(l.p, i*4); lc.set(l.c, i*4); });
   /* carte d'ombre proche : centrée sur ce qu'on regarde, calée sur ses propres texels pour ne pas frémir */
@@ -1283,14 +1302,14 @@ this.image = (t, dt, immobile) => {
   const clip = DEC === 8 && V3 && window.BPO_ville.st.degage && this.B; if (DEC === 8 && V3) { V3.pose = this.y0 || 0; dalle(clip, V3.pose); V3.choisit(eye, VP, T.h); }
   if (BV) rangePlantes(this.sigV, eye, [-V.z[0],-V.z[1],-V.z[2]], K.r);
   // téléphone : ombres calculées sans vent, une fois ; ordinateur : elles suivent les branches
-  const ombreFixe = low || V1 === 0 && !(this.flotte && E1 > 0 && !fige);
-  const UNITE = { uShT: 0, uTex: 1, uRef: 2, uMap: 3, uHole: 4, uFoot: 5, uScn: 6, uShN: 7, uDep: 8, uPrev: 9, uGi: 10, uRel: 3, uN0: 11, uN1: 12, uAbT: 13, uNrm: 14, uRma: 15 };
+  const ombreFixe = low || Q === 0 && (DEC === 2 || DEC === 3) || V1 === 0 && !(this.flotte && E1 > 0 && !fige);
+  const UNITE = { uShT: 0, uTex: 1, uRef: 2, uMap: 3, uHole: 4, uFoot: 5, uScn: 6, uShN: 7, uDep: 8, uPrev: 9, uGi: 10, uRel: 3, uN0: 11, uN1: 12, uAbT: 13, uNrm: 14, uRma: 15, uShTz: 16, uShNz: 17 };
   const U = (p, vp, mir, right, upv) => { gl.useProgram(p.p); const u = p.u, m4 = (n, x) => u[n] && gl.uniformMatrix4fv(u[n], false, x), f3 = (n, x) => u[n] && gl.uniform3fv(u[n], x), f1 = (n, x) => u[n] && gl.uniform1f(u[n], x), f4 = (n, x) => u[n] && gl.uniform4fv(u[n], x); m4('uVP', vp); m4('uSh', LVP); m4('uIVP', IVP);
     f3('uEye', mir ? [eye[0], 2*wy-eye[1], eye[2]] : eye); f3('uSun', So.d); f3('uSunC', C.sun); f3('uZen', C.zen); f3('uHor', C.hor); f3('uGlow', C.glow); f3('uR', right || V.x); f3('uU', upv || V.y); f3('uFwd', [-V.z[0],-V.z[1],-V.z[2]]);
     f1('uTv', tv); f1('uDec', DEC); f1('uMont', +(mont.n > 0 && DEC === 5)); f1('uOmb', +(vp === LVP || !!SNP && vp === SNP)); f1('uTe', te); f1('uVent', ombreFixe && (vp === LVP || (SNP && vp === SNP)) ? 0 : V1); f1('uEau', E1); f1('uLamp', C.lamp); f1('uMirror', +mir); f1('uWy', wy); f1('uFlat', FLAT); f1('uNear', K.r > R*.8 ? K.r-R*.55 : -1e6); f1('uBat', K.r*Math.sin(K.ph) > R+19 ? K.r-R-3 : -1e6); f1('uCone', (R+1.5)/Math.max(1, K.r)); f1('uShR', Rs); u.uCen && gl.uniform2fv(u.uCen, CEN); if (u.uCam2) { const kb = Math.max(Math.max(0, 1-12/Math.max(12, K.r))*.9, DEC === 4 || DEC === 5 || DEC === 6 ? 1-10/Math.max(10, K.r) : 0); gl.uniform2f(u.uCam2, tg[0]+(eye[0]-tg[0])*kb, tg[2]+(eye[2]-tg[2])*kb); }
     f4('uLp', lp); f4('uLc', lc); f4('uWat', wat); u.uWl && gl.uniform1fv(u.uWl, wl); f4('uHb', trou.bb); f4('uFb', pied.bb); f1('uHon', +!!this.trous); f1('uA2C', +(!mir && T.n > 1)); f1('uRefOn', +eauOn); u.uRes && gl.uniform2f(u.uRes, T.w, T.h); for (const n in UNITE) u[n] && gl.uniform1i(u[n], UNITE[n]);
     if (PL) { f1('uPl', plu); f1('uMo', mou); m4('uAb', abM); f1('uAbR', abR); }
-    if (Q > 0) { m4('uSn', SNP || LVP); f1('uSnR', Rn); f1('uSnOn', +proche); m4('uVPp', VPp || VP); f1('uHist', hist); f1('uPas', nPas()); f1('uNon', +!!ciN); f1('uNk', ciN ? ciN.i/(NT*NT) : 0); u.uNd && gl.uniform4f(u.uNd, ...(ciN ? derive(ciN.c[0]).concat(derive(ciN.c[1])) : [0,0,0,0])); u.uNf && gl.uniform2f(u.uNf, NFp[0], NFp[1]); } };
+    if (Q > 0) { f1('uSoT', .008*(1+2.5*plu)); m4('uSn', SNP || LVP); f1('uSnR', Rn); f1('uSnOn', +proche); m4('uVPp', VPp || VP); f1('uHist', hist); f1('uPas', nPas()); f1('uNon', +!!ciN); f1('uNk', ciN ? ciN.i/(NT*NT) : 0); u.uNd && gl.uniform4f(u.uNd, ...(ciN ? derive(ciN.c[0]).concat(derive(ciN.c[1])) : [0,0,0,0])); u.uNf && gl.uniform2f(u.uNf, NFp[0], NFp[1]); } };
   const tri = o => { if (o.n) { gl.bindVertexArray(o.vao); gl.drawArrays(gl.TRIANGLES, 0, o.n); } }, ins = o => { if (o.n) { gl.bindVertexArray(o.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, o.v, o.n); } }, met = (u, t) => { gl.activeTexture(gl.TEXTURE0+u); gl.bindTexture(gl.TEXTURE_2D, t); };
   for (const e of S) for (const l of e.o.lots) if (l.tex) { l.t = texture(l.tex); l.pb = cartes(l.tex); if (l.pb && l.t) l.t = l.pb.c; }
   const objets = (p, genre) => { for (const e of G) { for (const l of e.o.lots) { if ((genre === 0 && (l.eau || l.verre)) || (genre === 1 && !l.verre) || (genre === 2 && !l.eau)) continue;
@@ -1298,12 +1317,14 @@ this.image = (t, dt, immobile) => {
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); met(0, null); met(2, null); met(6, null); met(1, leafT); met(4, trou.t); met(5, pied.t);
   /* ombres : elles ne dépendent pas de l'œil, on ne les refait que si le soleil ou la scène bouge */
   const cleO = [this.sigV, this.anime, So.d.map(x => x.toFixed(4)), decCle, dernR, S.reduce((n, e) => n+e.o.lots.filter(l => l.t).length, 0)].join('|');
-  if (cleO !== ombreCle || ++ombreAge > (ombreFixe ? 45 : 1)) { ombreCle = cleO; ombreAge = 0; gl.bindFramebuffer(gl.FRAMEBUFFER, shF); gl.viewport(0, 0, SH, SH); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); U(P.objD, LVP, false); objets(P.objD, 0); U(P.decD, LVP, false); tri(troncs); tri(pil); U(P.leafD, LVP, false, LV.x, LV.y); ins(feu); if (BV) { U(P.trvD, LVP, false); dessinePlantes(null, 1, 0); met(1, atT); U(P.vegD, LVP, false, LV.x, LV.y); dessinePlantes(P.vegD, 0, 1); if (sap.n) { U(P.sapD, LVP, false, LV.x, LV.y); met(1, sapT); dessineSapins(sap.pres); } met(1, leafT); } gl.disable(gl.POLYGON_OFFSET_FILL); snCle = ''; }
-  if (proche) { const k = ombreFixe ? cleO+'|'+SNP.join() : ''; if (!k || k !== snCle) { snCle = k; gl.bindFramebuffer(gl.FRAMEBUFFER, shNF); gl.viewport(0, 0, SN, SN); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.3, 2); met(7, null); U(P.objD, SNP, false); objets(P.objD, 0); U(P.decD, SNP, false); tri(troncs); tri(pil); U(P.leafD, SNP, false, LV.x, LV.y); ins(feu); if (BV) { U(P.trvD, SNP, false); dessinePlantes(null, 1, 0); met(1, atT); U(P.vegD, SNP, false, LV.x, LV.y); dessinePlantes(P.vegD, 0, 1); if (sap.n) { U(P.sapD, SNP, false, LV.x, LV.y); met(1, sapT); dessineSapins(sap.pres); } met(1, leafT); } gl.disable(gl.POLYGON_OFFSET_FILL); } }
+  const batiO = bati.n > 0 && (DEC === 2 || DEC === 3); met(16, null); met(17, null);
+  if (cleO !== ombreCle || ++ombreAge > (ombreFixe ? 45 : 1)) { ombreCle = cleO; ombreAge = 0; gl.bindFramebuffer(gl.FRAMEBUFFER, shF); gl.viewport(0, 0, SH, SH); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
+    gl.clear(gl.DEPTH_BUFFER_BIT); U(P.objD, LVP, false); objets(P.objD, 0); U(P.decD, LVP, false); tri(troncs); tri(pil); if (batiO) tri(bati); U(P.leafD, LVP, false, LV.x, LV.y); ins(feu); if (BV) { U(P.trvD, LVP, false); dessinePlantes(null, 1, 0); met(1, atT); U(P.vegD, LVP, false, LV.x, LV.y); dessinePlantes(P.vegD, 0, 1); if (sap.n) { U(P.sapD, LVP, false, LV.x, LV.y); met(1, sapT); dessineSapins(sap.pres); } met(1, leafT); } gl.disable(gl.POLYGON_OFFSET_FILL); snCle = ''; }
+  if (proche) { const k = ombreFixe ? cleO+'|'+SNP.join() : ''; if (!k || k !== snCle) { snCle = k; gl.bindFramebuffer(gl.FRAMEBUFFER, shNF); gl.viewport(0, 0, SN, SN); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.3, 2); met(7, null); U(P.objD, SNP, false); objets(P.objD, 0); U(P.decD, SNP, false); tri(troncs); tri(pil); if (batiO) tri(bati); U(P.leafD, SNP, false, LV.x, LV.y); ins(feu); if (BV) { U(P.trvD, SNP, false); dessinePlantes(null, 1, 0); met(1, atT); U(P.vegD, SNP, false, LV.x, LV.y); dessinePlantes(P.vegD, 0, 1); if (sap.n) { U(P.sapD, SNP, false, LV.x, LV.y); met(1, sapT); dessineSapins(sap.pres); } met(1, leafT); } gl.disable(gl.POLYGON_OFFSET_FILL); } }
   if (PL) { const k = this.sigV+dernR+S.reduce((n, e) => n+e.o.lots.filter(l => l.t).length, 0); if (k !== abCle) { abCle = k; met(13, null); gl.bindFramebuffer(gl.FRAMEBUFFER, abF); gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT); U(P.objD, abM, false); objets(P.objD, 0); objets(P.objD, 1); } }
   if (Q > 1 || niveau() > 1 && prep && prep.q > 1 && NUA() && prep.n.nua) try { const N = ciels(So, C, (Q > 1 ? P : prep.n).nua); if (Q > 1) ciN = N; } catch (e) { console.warn('[ambiance] nuages en volume refusés :', String(e && e.message).slice(0, 300)); plafond = 1; prep = null; this.pose(1); taille(); }
   if (ciN) { met(11, ciN.c[0].t); met(12, ciN.c[1].t); }
-  if (PL) met(13, abT); met(0, shT); if (Q > 0) { met(7, shN); met(8, T.sc.dz); met(9, T.sc.t); met(10, T.g1.t); }
+  if (PL) met(13, abT); met(0, shT); if (Q > 0) { met(16, shT); met(17, shN); gl.bindSampler(16, brute); gl.bindSampler(17, brute); met(7, shN); met(8, T.sc.dz); met(9, T.sc.t); met(10, T.g1.t); }
   const A2C = on => on && T.n > 1 ? gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE) : gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   const monde = mir => { U(P.obj, VP, mir); A2C(!mir); objets(P.obj, 0); A2C(false); if (DEC === 8 && !mir) { U(P.ville, VP, false); gl.uniform4fv(P.ville.u.uClip, clip ? [clip[0]-1, clip[1]-1, clip[2]+1, clip[3]+1] : [1e9,1e9,1e9,1e9]); gl.uniform1f(P.ville.u.uPort, window.BPO_ville.portee); V3.dessine(P.ville); } batA = false; const qu = DEC === 2 || DEC === 3 ? [progPart(rues, () => variante('RUE')), progPart(bats, () => FS_BAT)] : null; U(P.dec, VP, mir); if (mont.n) met(3, relT); if (mont.n) { gl.bindVertexArray(mont.vao); gl.drawElements(gl.TRIANGLES, mont.n, gl.UNSIGNED_INT, 0); } else if (DEC !== 8 && !qu) tri(sol); tri(troncs); tri(pil); if (qu) { if (qu[0]) U(qu[0], VP, mir); tri(sol); if (qu[1]) U(qu[1], VP, mir); else if (qu[0]) U(P.dec, VP, mir); } tri(bati); if (DEC === 4 && !mir) { U(P.mer, VP, false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); dessineNappe(P.mer.u, eye, [-V.z[0],-V.z[1],-V.z[2]], asp); gl.disable(gl.BLEND); } U(P.leaf, VP, mir); A2C(!mir); ins(feu); A2C(false); if (BV) { U(P.trv, VP, mir); dessinePlantes(null, 1, 0); met(1, atT); U(P.veg, VP, mir); A2C(!mir); dessinePlantes(P.veg, 0, mir ? 2 : 0); if (sap.n) { U(P.sap, VP, mir); met(3, relT); met(1, sapT); dessineSapins(sap.n); } A2C(false); met(1, leafT); } if (!mir && DEC !== 3 && DEC !== 8) { U(P.blade, VP, false); dessineHerbe(P.blade); } U(P.sky, VP, false); if (mir) gl.uniform1f(P.sky.u.uMirror, 1); gl.bindVertexArray(vide); gl.drawArrays(gl.TRIANGLES, 0, 3); };
   if (eauOn) { gl.bindFramebuffer(gl.FRAMEBUFFER, T.rf.f); gl.viewport(0, 0, T.rf.w, T.rf.h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); monde(true); }
