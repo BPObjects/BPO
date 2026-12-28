@@ -352,7 +352,7 @@ fn capK(q : vec2f) -> f32 { return abs(dot(q, vec2f(0.6, -0.8))) - U.eau.z; }
 fn cote(q : vec2f) -> f32 { let u = dot(q, vec2f(0.6, -0.8)); let c = smoothstep(95.0, 330.0, abs(u) - U.eau.z);
   return dot(q, vec2f(-0.80, -0.60)) - (U.eau.z - 4.0) + (vnoise(q * 0.045 + 3.0) - 0.5) * 9.0 - c * (150.0 + 130.0 * vnoise(vec2f(u * 0.006 + 11.0, 3.0))) - (vnoise(q * 0.021 + 7.0) - 0.5) * 52.0 * c; }
 fn pinede(q : vec2f) -> f32 { return smoothstep(0.40, 0.52, fbm4(q * 0.0095 + 4.0)); }
-fn cre(x : f32) -> f32 { return 1.0 - abs(2.0 * x - 1.0); }
+fn cre(x : f32) -> f32 { return max(1.0 - abs(2.0 * x - 1.0), 0.0); }
 fn percee(p : vec3f) -> bool {
   if (U.lightN.w < 0.5) { return false; }
   let h = (p.xz - U.trou.xy) / U.trou.zw;
@@ -677,9 +677,12 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
         let te = U.eau.x; let ea = U.eau.y; let p = h.p.xz; let q = p - U.cen.xy; let s = cote(q); let V = -rd; let far = length(U.camPos.xyz - h.p); let pf = pixel(h.p) / max(sqrt(max(V.y, 0.0)), 0.08); let cp = smoothstep(40.0, 120.0, capK(q));
         let vent = fbm4(q * 0.0075 + te * 0.004); let A = (0.35 + ea * 1.5) * (0.62 + 0.80 * vent) * (0.45 + 0.55 * smoothstep(4.0, 45.0, s)); let mer = vec2f(-0.80, -0.60);
         if (s < 10.5 && rnd() >= smoothstep(3.4, 5.0, s) * smoothstep(3.6, 8.6, s + (fbm4(p * 1.6 + te * 0.12) - 0.5) * 3.0)) { ro = h.p; continue; }   // la lame se fond dans la nappe du rivage
-        var g = vec2f(0.0); let w = p + 2.6 * vec2f(vnoise(p * 0.045), vnoise(p * 0.045 + 17.0)); var va = 0.0; var ht = 0.0;
-        for (var i = 0; i < 10; i = i + 1) { let f = f32(i); let k = 0.1428 * pow(1.64, f); let an = sin(f * 4.1 + 0.6) * (0.35 + 0.10 * f); let d = mat2x2f(cos(an), sin(an), -sin(an), cos(an)) * (-mer); let ph = dot(w, d) * k - te * sqrt(9.8 * k) * 0.62 + f * 1.7; let x = pf * k * 0.42; let fa = 1.0 / (1.0 + x * x * x); let st = select(0.046, 0.030, i < 3);
-          let e = exp(sin(ph) - 1.0); g = g + d * cos(ph) * e * st * 1.7 * fa; ht = ht + e * fa * step(f, 3.5) * 0.3; va = va + st * st * 0.55 * (1.0 - fa * fa); }
+        var g = vec2f(0.0); var w = p + 3.4 * vec2f(vnoise(p * 0.037), vnoise(p * 0.037 + 17.0)); var va = 0.0; var ht = 0.0;
+        for (var i = 0; i < 26; i = i + 1) { let f = f32(i); let k = 0.131 * pow(1.232, f); let x = pf * k * 0.42; let fa = 1.0 / (1.0 + x * x * x); let st = 0.0165 + 0.0165 * smoothstep(2.0, 12.0, f);
+          if (fa > 0.02) { let an = (fract(f * 0.618034 + 0.13) - 0.5) * (1.5 + 0.055 * f) + 0.22 * sin(f * 2.3); let d = mat2x2f(cos(an), sin(an), -sin(an), cos(an)) * (-mer);
+            let pq = 0.35 + 1.3 * vnoise(w * k * 0.085 * vec2f(1.0, 1.27) + vec2f(f * 7.3, f * 3.1 - te * 0.05)); let ph = dot(w, d) * k - te * sqrt(9.8 * k) * 0.62 + f * f * 1.93 + f * 4.1 + pq * 4.2; let e = exp(sin(ph) - 1.0); let c0 = cos(ph) * e;
+            g = g + d * c0 * pq * st * 1.7 * fa; w = w - d * c0 * pq * 0.16 / k; ht = ht + e * pq * fa * step(k, 0.75) * 0.15; }
+          va = va + st * st * 0.62 * (1.0 - fa * fa); }
         g = g + (vec2f(vnoise(p * 2.9 + te * 0.9), vnoise(p * 2.9 + 9.0 - te * 0.8)) - 0.5) * 0.13 * exp(-far * 0.03);
         let al = dot(q, vec2f(0.6, -0.8)); let ph = s / 10.5 + te * 0.105 + (vnoise(q * 0.030) - 0.5) * 1.5 + (fbm4(p * 0.55 + te * 0.05) - 0.5) * 0.24 + (vnoise(p * 3.1) - 0.5) * 0.035; let id = floor(ph); let f = ph - id; let zo = smoothstep(2.4, 5.0, s) * (1.0 - smoothstep(15.0, 31.0, s)) * (1.0 - 0.6 * cp); let sg = smoothstep(0.30, 0.55, vnoise(vec2f(al * 0.040 + id * 5.7, id * 7.3))) * zo * (0.55 + 0.55 * ea);
         g = g + mer * (0.42 * exp(-(1.0 - f) * 8.0) - 0.12 * exp(-f * 6.0)) * sg / max(A, 0.25); g = g * A;
@@ -688,13 +691,13 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
         let dep = clamp(pow(max(s + 6.0, 0.0), 1.15) * 0.085 - 1.05, 0.0, 5.9) + max(0.0, s - 36.0) * 0.055; let cr = sqrt(1.0 - (1.0 - Vy * Vy) * 0.565); let fo = p - V.xz / max(Vy, 0.12) * min(dep, 3.0) * 0.35; let tr = exp(-dep * (1.0 + 1.0 / cr) * vec3f(0.40, 0.082, 0.062));
         let cau = pow(max(cre(vnoise(fo * 1.5 + te * 0.35) * 0.5 + vnoise(fo * 2.3 - te * 0.28) * 0.5), 0.0), 5.0) * exp(-dep * 0.45) * exp(-far * 0.02);
         let fd = mix(vec3f(0.50, 0.43, 0.30) * (0.80 + 0.30 * vnoise(fo * 0.5)) * (1.0 + 0.9 * cau * max(sol.y, 0.0)), vec3f(0.030, 0.044, 0.026), max(smoothstep(0.47, 0.57, fbm4(q * 0.040 + 20.0)) * smoothstep(1.6, 3.2, dep), cp * 0.8 * smoothstep(0.40, 0.55, fbm4(q * 0.09))));
-        var bd = fd * tr + vec3f(0.0065, 0.050, 0.082) * (1.0 - tr); bd = (bd + vec3f(0.010, 0.105, 0.088) * (ht * 0.10 * A * smoothstep(0.0, 0.5, 1.0 - Vy) + sg * exp(-(1.0 - f) * 6.0) * 0.9)) * am;
-        let H = normalize(sol + V); let nh = max(dot(nM, H), 1e-3); let t2 = (1.0 - nh * nh) / (nh * nh); let hv = 0.02 + 0.98 * pow(1.0 - max(dot(H, V), 0.0), 5.0); let gl = sc * min(exp(-t2 / (2.0 * sig)) / (25.0 * sig * nh * nh * nh * nh) * hv / max(Vy, 0.06) * max(sol.y + 0.05, 0.0), 2.6);
+        var bd = fd * tr + vec3f(0.0065, 0.050, 0.082) * (1.0 - tr); bd = (bd + vec3f(0.010, 0.105, 0.088) * (ht * 0.10 * A * smoothstep(0.0, 0.5, 1.0 - Vy) + sg * exp(-(1.0 - f) * 6.0) * 0.9)) * am * clamp(1.0 + 1.25 * dot(g, normalize(sol.xz + 1e-4)) + 0.55 * (ht - 0.42), 0.5, 1.7);
+        let H = normalize(sol + V); let nh = clamp(dot(nM, H), 0.05, 1.0); let t2 = (1.0 - nh * nh) / (nh * nh); let hv = 0.02 + 0.98 * pow(1.0 - clamp(dot(H, V), 0.0, 1.0), 5.0); let gl = sc * min(exp(-t2 / (2.0 * sig)) / (25.0 * sig * nh * nh * nh * nh) * hv / max(Vy, 0.06) * max(sol.y + 0.05, 0.0), 2.6);
         let pe = p + vec2f(vnoise(p * 0.7 + te * 0.10), vnoise(p * 0.7 + 5.0 - te * 0.08)) * 0.6; let la = mix(smoothstep(0.70, 0.97, max(cre(vnoise(pe * 2.9)), cre(vnoise(pe * 6.3 + 3.0)) * 0.95)), 0.34, smoothstep(0.04, 0.24, pf)) * (0.18 + 1.05 * smoothstep(0.36, 0.62, fbm4(p * 0.42 - te * 0.03))); let nE = fbm4(p * 1.6 + te * 0.12);
         var ec = sg * (1.15 * exp(-f * 12.0) * smoothstep(0.28, 0.50, nE + 0.12) + 0.80 * exp(-f * 2.4) * la) + (1.0 - smoothstep(3.0, 9.0, s)) * la * 0.60 * (1.0 - cp);
-        ec = ec + cp * (1.0 - smoothstep(1.5, 7.0 + 3.0 * sin(te * 0.5 + al * 0.05), s)) * smoothstep(0.34, 0.60, nE + 0.10) + smoothstep(0.70, 0.80, fbm4(vec2f(dot(p, mer), dot(p, vec2f(0.6, -0.8)) * 0.45) * 0.11 + te * vec2f(0.05, 0.01)) * 0.75 + nE * 0.30) * smoothstep(60.0, 140.0, s) * smoothstep(0.25, 0.9, ea) * 0.8; ec = clamp(ec, 0.0, 1.0) * 0.90;
+        ec = ec + cp * (1.0 - smoothstep(1.5, 7.0 + 3.0 * sin(te * 0.5 + al * 0.05), s)) * smoothstep(0.34, 0.60, nE + 0.10) + smoothstep(0.70, 0.80, fbm4(vec2f(dot(p, mer), dot(p, vec2f(0.6, -0.8)) * 0.45) * 0.11 + te * vec2f(0.05, 0.01)) * 0.75 + nE * 0.30) * smoothstep(60.0, 140.0, s) * smoothstep(0.25, 0.9, ea) * 0.8; ec = ec + smoothstep(0.62, 1.05, ht * (0.55 + 0.9 * vent) + (nE - 0.5) * 0.5) * smoothstep(0.35, 0.95, ea) * smoothstep(26.0, 60.0, s) * (0.35 + 0.65 * la); ec = clamp(ec, 0.0, 1.0) * 0.90;
         L = L + thr * (mix(bd * (1.0 - fr), vec3f(0.80, 0.84, 0.86) * am, ec) + (1.0 - ec) * gl);
-        thr = thr * fr * (1.0 - ec); var rm = reflect(rd, nM); rm.y = abs(rm.y) + 0.015 + sqrt(sig) * 0.8; rd = normalize(rm); ro = h.p + vec3f(0.0, 0.01, 0.0); spec = false; continue;
+        thr = thr * fr * (1.0 - ec); let jr = sqrt(-2.0 * min(sig, 0.03) * log(max(rnd(), 1e-4))); let ja = 6.2831853 * rnd(); var rm = reflect(rd, normalize(vec3f(-g.x + jr * cos(ja), 1.0, -g.y + jr * sin(ja)))); rm.y = abs(rm.y) + 0.015 + sqrt(sig) * 0.8; rd = normalize(rm); ro = h.p + vec3f(0.0, 0.01, 0.0); spec = false; continue;
       }
       if (md > 7.5 || sousEau) {                       // TERRAIN, ECORCE, BATI, et tout ce qui est sous l'eau : diffus
         var al = albedo; var em = vec3f(0.0); var ombreV = 1.0;

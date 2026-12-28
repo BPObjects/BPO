@@ -542,44 +542,57 @@ vec3 tone(vec3 x){const mat3 A=mat3(.59719,.076,.0284,.35458,.90834,.13383,.0482
 void main(){vec3 c=texture(a,v).rgb*ex;if(uE0.w>.5)c*=uEx;
   c+=texture(b,v).rgb*.16+texture(d,v).rgb*.34;c*=1.45;c=tone(c);
     float l=dot(c,vec3(.3,.6,.1));c=mix(vec3(l),c,1.08);c+=vec3(-.006,.0,.012)*(1.-smoothstep(0.,.35,l));
-    c=pow(c,vec3(1./2.2));vec2 q=v-.5;c*=1.-dot(q,q)*.42;
+    c=pow(max(c,vec3(0.)),vec3(1./2.2));vec2 q=v-.5;c*=1.-dot(q,q)*.42;
     if(uE0.w>.5){c*=uE0.rgb;float m=dot(c,vec3(.3,.59,.11));c=mix(vec3(m),c,uE1.w);c=pow(max(c,0.)/.45,vec3(uE2.w))*.45;c+=uE1.rgb*(1.-m)*(1.-m)+uE2.rgb*m*m;c=clamp(c,0.,1.);}
   o=vec4(c+(h(gl_FragCoord.xy+fract(tm)*61.)-.5)*.012,1.);}`;
 // Mer : houle, ciel réfléchi, écume au rivage
 const VS_MER = LIB+`layout(location=0)in vec3 p;out vec3 vW;void main(){vW=p;gl_Position=uVP*vec4(p,1.);}`;
 const FS_MER = LIB+SHADOW+`in vec3 vW;uniform vec2 uRes;out vec4 o;
-float cre(float x){return 1.-abs(2.*x-1.);}
+float cre(float x){return max(1.-abs(2.*x-1.),0.);}
+float p5(float x){x=clamp(x,0.,1.);float y=x*x;return y*y*x;}
+#if QUAL>0
+#define PAS 1.232
+#define GAIN 1.
+#else
+#define PAS 1.40
+#define GAIN 1.27
+#endif
 void main(){vec2 q=vW.xz-uCen,p=vW.xz;float s=cote(q);if(s<1.)discard;vec3 V=normalize(uEye-vW);float far=length(uEye-vW),pf=far*1.03/uRes.y/max(sqrt(V.y),.08),cp=smoothstep(40.,120.,capK(q));
   float vent=fbm(q*.0075+uTe*.004),A=(.35+uEau*1.5)*(.62+.80*vent)*(.45+.55*smoothstep(4.,45.,s));
-  // houle : dix trains d'ondes de 44 m à 50 cm ; ceux que le pixel ne voit plus deviennent de la rugosité
-  vec2 g=vec2(0),w=p+2.6*vec2(vn(p*.045),vn(p*.045+17.));float va=0.,ht=0.;for(int i=0;i<
+  // houle : spectre large, de 48 m à 20 cm. Chaque onde a son cap et ses paquets, et pousse les plus courtes : aucun quadrillage ;
+  // celles que le pixel ne voit plus deviennent de la rugosité
+  vec2 g=vec2(0),w=p+3.4*vec2(vn(p*.037),vn(p*.037+17.));float va=0.,ht=0.;for(int i=0;i<
 #if QUAL>0
-  10
+  26
 #else
-  7
+  16
 #endif
-  ;i++){float f=float(i),k=.1428*pow(1.64,f),an=sin(f*4.1+.6)*(.35+.10*f);vec2 d=mat2(cos(an),sin(an),-sin(an),cos(an))*(-MER);float ph=dot(w,d)*k-uTe*sqrt(9.8*k)*.62+f*1.7,x=pf*k*.42,fa=1./(1.+x*x*x),st=i<3?.030:.046;
-    float e=exp(sin(ph)-1.);g+=d*cos(ph)*e*st*1.7*fa;ht+=e*fa*step(f,3.5)*.3;va+=st*st*.55*(1.-fa*fa);}
+  ;i++){float f=float(i),k=.131*pow(PAS,f),x=pf*k*.42,fa=1./(1.+x*x*x),st=(.0165+.0165*smoothstep(2.,12.,f))*GAIN;
+    if(fa>.02){float an=(fract(f*.618034+.13)-.5)*(1.5+.055*f)+.22*sin(f*2.3);vec2 d=mat2(cos(an),sin(an),-sin(an),cos(an))*(-MER);
+      float pq=.35+1.3*vn(w*k*.085*vec2(1.,1.27)+vec2(f*7.3,f*3.1-uTe*.05)),ph=dot(w,d)*k-uTe*sqrt(9.8*k)*.62+f*f*1.93+f*4.1+pq*4.2,e=exp(sin(ph)-1.),c0=cos(ph)*e;
+      g+=d*c0*pq*st*1.7*fa;w-=d*c0*pq*.16/k;ht+=e*pq*fa*step(k,.75)*.15*GAIN;}
+    va+=st*st*.62*(1.-fa*fa);}
   g+=(vec2(vn(p*2.9+uTe*.9),vn(p*2.9+9.-uTe*.8))-.5)*.13*exp(-far*.03);
   // déferlantes : elles se lèvent sur le haut-fond et courent vers la plage
   float al=dot(q,vec2(.6,-.8)),ph=s/10.5+uTe*.105+(vn(q*.030)-.5)*1.5+(fbm(p*.55+uTe*.05)-.5)*.24+(vn(p*3.1)-.5)*.035,id=floor(ph),f=ph-id,zo=smoothstep(2.4,5.,s)*(1.-smoothstep(15.,31.,s))*(1.-.6*cp),sg=smoothstep(.30,.55,vn(vec2(al*.040+id*5.7,id*7.3)))*zo*(.55+.55*uEau);
   g+=MER*(.42*exp(-(1.-f)*8.)-.12*exp(-f*6.))*sg/max(A,.25);
   g*=A;vec3 N=normalize(vec3(-g.x,1.,-g.y));float sig=.0016+va*A*A+.0012*vent;
-  float NV=max(dot(N,V),0.),fr=.02+.98*pow(1.-min(1.,NV+sqrt(sig)*.55),5.);vec3 r=reflect(-V,N);r.y=abs(r.y)+.015+sqrt(sig)*.8;
+  float NV=max(dot(N,V),0.),fr=.02+.98*p5(1.-NV-sqrt(sig)*.55);vec3 r=reflect(-V,N);r.y=abs(r.y)+.015+sqrt(sig)*.8;
   float so=shadow(vW,vec3(0,1,0));vec3 am=ambient(vec3(0,1,0))*(.72+.28*so)+uSunC*max(uSun.y,0.)*.28*so;
   // l'eau elle-même : le fond de sable clair, les herbiers, puis le bleu du large
   float dep=clamp(pow(max(s+6.,0.),1.15)*.085-1.05,0.,5.9)+max(0.,s-36.)*.055,cr=sqrt(1.-(1.-V.y*V.y)*.565);vec2 fo=p-V.xz/max(V.y,.12)*min(dep,3.)*.35;vec3 tr=exp(-dep*(1.+1./cr)*vec3(.40,.082,.062));
-  float cau=pow(cre(vn(fo*1.5+uTe*.35)*.5+vn(fo*2.3-uTe*.28)*.5),5.)*exp(-dep*.45)*exp(-far*.02);
+  float cau=p5(cre(vn(fo*1.5+uTe*.35)*.5+vn(fo*2.3-uTe*.28)*.5))*exp(-dep*.45)*exp(-far*.02);
   vec3 fd=mix(vec3(.50,.43,.30)*(.80+.30*vn(fo*.5))*(1.+.9*cau*max(uSun.y,0.)),vec3(.030,.044,.026),max(smoothstep(.47,.57,fbm(q*.040+20.))*smoothstep(1.6,3.2,dep),cp*.8*smoothstep(.40,.55,fbm(q*.09))));
-  vec3 bd=fd*tr+vec3(.0065,.050,.082)*(1.-tr);bd+=vec3(.010,.105,.088)*(ht*.10*A*smoothstep(0.,.5,1.-V.y)+sg*exp(-(1.-f)*6.)*.9);bd*=am;
+  vec3 bd=fd*tr+vec3(.0065,.050,.082)*(1.-tr);bd+=vec3(.010,.105,.088)*(ht*.10*A*smoothstep(0.,.5,1.-V.y)+sg*exp(-(1.-f)*6.)*.9);bd*=am*clamp(1.+1.25*dot(g,normalize(uSun.xz+1e-4))+.55*(ht-.42),.5,1.7);
   vec3 c=mix(bd,skyBase(normalize(r)),min(fr,.80));
-  vec3 H=normalize(uSun+V);float nh=max(dot(N,H),1e-3),t2=(1.-nh*nh)/(nh*nh),hv=.02+.98*pow(1.-max(dot(H,V),0.),5.);c+=uSunC*min(exp(-t2/(2.*sig))/(25.*sig*nh*nh*nh*nh)*hv/max(V.y,.06)*max(uSun.y+.05,0.),2.6)*so;
+  vec3 H=normalize(uSun+V);float nh=clamp(dot(N,H),.05,1.),t2=(1.-nh*nh)/(nh*nh),hv=.02+.98*p5(1.-max(dot(H,V),0.));c+=uSunC*min(exp(-t2/(2.*sig))/(25.*sig*nh*nh*nh*nh)*hv/max(V.y,.06)*max(uSun.y+.05,0.),2.6)*so;
   // écume : dentelle derrière la crête, frange du rivage, ressac au pied des roches, quelques moutons
   vec2 pe=p+vec2(vn(p*.7+uTe*.10),vn(p*.7+5.-uTe*.08))*.6;float lp=smoothstep(.04,.24,pf),la=mix(smoothstep(.70,.97,max(cre(vn(pe*2.9)),cre(vn(pe*6.3+3.))*.95)),.34,lp)*(.18+1.05*smoothstep(.36,.62,fbm(p*.42-uTe*.03))),n=fbm(p*1.6+uTe*.12);
   float ec=sg*(1.15*exp(-f*12.)*smoothstep(.28,.50,n+.12)+.80*exp(-f*2.4)*la);
   ec+=(1.-smoothstep(3.,9.,s))*la*.60*(1.-cp);
   ec+=cp*(1.-smoothstep(1.5,7.+3.*sin(uTe*.5+al*.05),s))*smoothstep(.34,.60,n+.10);ec+=smoothstep(.70,.80,fbm(vec2(dot(p,MER),dot(p,vec2(.6,-.8))*.45)*.11+uTe*vec2(.05,.01))*.75+n*.30)*smoothstep(60.,140.,s)*smoothstep(.25,.9,uEau)*.8;
-  c=mix(c,vec3(.80,.84,.86)*am,clamp(ec,0.,1.)*.90);o=vec4(mix(c,fog(c,vW),.86),smoothstep(3.4,5.,s)*smoothstep(3.6,8.6,s+(n-.5)*3.));}`; // la lame se fond dans la nappe du rivage
+  ec+=smoothstep(.62,1.05,ht*(.55+.9*vent)+(n-.5)*.5)*smoothstep(.35,.95,uEau)*smoothstep(26.,60.,s)*(.35+.65*la);
+  c=max(mix(c,vec3(.80,.84,.86)*am,clamp(ec,0.,1.)*.90),vec3(0.));o=vec4(mix(c,fog(c,vW),.86),smoothstep(3.4,5.,s)*smoothstep(3.6,8.6,s+(n-.5)*3.));}`; // la lame se fond dans la nappe du rivage
 
 // Ville photo : la photo porte déjà sa lumière ; on la teinte selon l'heure, avec un peu de relief et l'ombre du projet
 const VS_VILLE = LIB+`layout(location=0)in vec3 p;layout(location=1)in vec2 uv;out vec3 vW;out vec2 vU;void main(){vec4 w=uM*vec4(p,1.);vW=w.xyz;vU=uv;gl_Position=uVP*w;}`;
