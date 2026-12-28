@@ -678,7 +678,7 @@ async function traiterReponse(r, mode, n) {
 function mettreDeCote() {
   if (E.mise) return;
   const S = W.SCENE;
-  E.mise = { instances: JSON.parse(enJson(S.instances || [])), lights: copie(S.lights || []),
+  E.mise = { instances: JSON.parse(enJson(S.instances || [])), lights: copie(S.lights || []), film: copie(S.film || null),
     north: (W.SITE ? W.SITE.north : 0), scnCur: W.SCN_CUR || null };
 }
 function rafraichir(cadrer) {
@@ -708,7 +708,7 @@ async function poser(ctrl, modification, images) {
   E.manquants = ctrl.manquants;
   const liste = ctrl.insts.concat(ctrl.manquants.filter((m) => m.etat !== 'fait').map(boiteAFabriquer), gardes);
   S.instances = liste; E.liste = liste;
-  if (!modification) S.lights = [];
+  if (!modification) { S.lights = []; S.film = null; }
   W.SCN_CUR = null;   /* aperçu : l'autosauvegarde n'écrit rien tant que la scène n'est pas gardée */
   veiller();
   await poserPlan(ctrl, images, planAvant);
@@ -881,7 +881,7 @@ function enregistrer(entree) {
   const lu = W.scnLoad().filter((x) => x.id === entree.id)[0];
   return !!lu && enJson(lu.instances || []) === enJson(entree.instances || []);
 }
-function photoScene() { const S = W.SCENE; return { instances: JSON.parse(enJson(S.instances || [])), lights: copie(S.lights || []), north: W.SITE ? W.SITE.north : 0, date: new Date().toLocaleDateString('fr-FR') }; }
+function photoScene() { const S = W.SCENE; return { instances: JSON.parse(enJson(S.instances || [])), lights: copie(S.lights || []), film: copie(S.film || null) || undefined, north: W.SITE ? W.SITE.north : 0, date: new Date().toLocaleDateString('fr-FR') }; }
 /* la scène gardée suit la scène affichée (la sienne) ; retirée de Mes scènes entre-temps, elle n'est pas recréée */
 function majSceneGardee() {
   if (!E.sceneId || !W.scnLoad().some((x) => x.id === E.sceneId)) return false;
@@ -892,7 +892,7 @@ function majSceneGardee() {
 function enregistrerAvant(M) {
   if (!M || M.scnCur || !M.instances.length) return '';
   const id = nouvelId(), name = nomLibre(T('Avant composition — ') + maintenantTexte(), W.scnLoad());
-  if (!enregistrer({ id, name, instances: M.instances, lights: M.lights, north: M.north, date: new Date().toLocaleDateString('fr-FR') })) return null;
+  if (!enregistrer({ id, name, instances: M.instances, lights: M.lights, film: M.film || undefined, north: M.north, date: new Date().toLocaleDateString('fr-FR') })) return null;
   M.scnCur = id;
   return name;
 }
@@ -917,7 +917,7 @@ function annuler() {
   if (E.enCours || verrou) return;
   const M = E.mise, S = W.SCENE;
   if (M && !aMoi()) { abandonner(); return; }   /* une autre scène est à l'écran : elle n'est pas remplacée par celle d'avant */
-  if (M) { S.instances = M.instances; S.lights = M.lights; if (W.SITE) W.SITE.north = M.north; W.SCN_CUR = M.scnCur; rafraichir(true); }
+  if (M) { S.instances = M.instances; S.lights = M.lights; S.film = M.film || null; if (W.SITE) W.SITE.north = M.north; W.SCN_CUR = M.scnCur; rafraichir(true); }
   remettre(); nettoyerPlans();
   if (P) { P.res.style.display = 'none'; P.res.innerHTML = ''; etatTexte(M ? T('Composition annulée : la scène d’avant est revenue.') : ''); }
 }

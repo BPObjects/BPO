@@ -1001,7 +1001,7 @@ let shN = null, shNF = null, snCle = ''; const SN = 2048; const carteProche = ()
 const cible = (w, h, z) => { const o = { w, h, t: tex(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT), f: gl.createFramebuffer() }; gl.bindFramebuffer(gl.FRAMEBUFFER, o.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, o.t, 0); if (z) { o.r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, o.r); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, o.r); } return o; };
 const libere = o => { if (!o) return; o.dz && gl.deleteTexture(o.dz); o.t && gl.deleteTexture(o.t); gl.deleteFramebuffer(o.f); o.r && gl.deleteRenderbuffer(o.r); o.c && gl.deleteRenderbuffer(o.c); };
 let T = null; this.ech = 1;
-const taille = () => { const cw = cv.clientWidth || 2, ch = cv.clientHeight || 2, s = Math.min(devicePixelRatio || 1, Math.sqrt((low ? 1.05e6 : 2.1e6)/(cw*ch)))*this.ech, w = Math.max(16, cw*s|0), h = Math.max(16, ch*s|0);
+const taille = () => { const cw = cv.clientWidth || 2, ch = cv.clientHeight || 2, s = Math.min(devicePixelRatio || 1, Math.sqrt((low ? 1.05e6 : 2.1e6)/(cw*ch)))*this.ech, w = film ? film.w : Math.max(16, cw*s|0), h = film ? film.h : Math.max(16, ch*s|0);
   if (T && T.w === w && T.h === h && T.q === Q) return; if (T) { [T.ms, T.sc, T.rf, T.ra, T.g1, T.g2, ...T.bl].forEach(libere); } hist = 0; gl.activeTexture(gl.TEXTURE0); cv.width = w; cv.height = h; const ms = { f: gl.createFramebuffer(), c: gl.createRenderbuffer(), r: gl.createRenderbuffer() }; gl.bindFramebuffer(gl.FRAMEBUFFER, ms.f);
   const n = Math.min(4, (gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) || [0])[0] || 0);
   for (const [r, f, a] of [[ms.c, gl.RGBA16F, gl.COLOR_ATTACHMENT0], [ms.r, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]]) { gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, f, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, a, gl.RENDERBUFFER, r); }
@@ -1109,7 +1109,7 @@ function proto(q, dec) { const m = BV.modele(q.essence || 'chene', q.graine|0, q
   p = { m, n, nt: m.tronc.length/11, ib: gl.createBuffer(), f: gl.createVertexArray(), t: gl.createVertexArray(), l: [], lots: [0,0,0] }; const b = gl.createBuffer(); gl.bindVertexArray(p.f); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); attr(0,2,14,0); attr(1,4,14,2); attr(2,4,14,6); attr(3,4,14,10); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx);
   const t = gl.createBuffer(); gl.bindVertexArray(p.t); gl.bindBuffer(gl.ARRAY_BUFFER, t); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.tronc), gl.STATIC_DRAW); attr(0,3,11,0); attr(1,3,11,3); attr(2,3,11,6); attr(3,2,11,9); gl.bindVertexArray(null); p.dec = !!dec; protos.set(cl, p); return p; }
 /* Une plante du décor ne s'efface que si elle se trouve vraiment entre l'œil et le projet, et elle s'efface en entier. */
-let tFondu = 0; function cache3(eye, fw, L) { const t = performance.now(), pas = Math.min(.1, (t-tFondu)/1000)*3.4; tFondu = t; let ch = false; const portee = L-R*.55;
+let tFondu = 0; function cache3(eye, fw, L) { const t = film ? film.ms : performance.now(), pas = Math.max(0, Math.min(.1, (t-tFondu)/1000))*3.4; tFondu = t; let ch = false; const portee = L-R*.55;
   for (const it of plDec) { const h = it[1]; if (h < 2.2) continue; let but = 1; if (portee > 0 && L > R*.8) { const vx = it[2]-eye[0], vy = h*.6-eye[1], vz = it[3]-eye[2], al = vx*fw[0]+vy*fw[1]+vz*fw[2]; if (al > -h && al < portee) { const pe = Math.hypot(vx-fw[0]*al, vy-fw[1]*al, vz-fw[2]*al); if (pe < (R+1.5)*Math.max(0, al)/L+h*.42) but = 0; } }
     const f = it[5] == null ? but : it[5]; if (f !== but) { it[5] = but > f ? Math.min(1, f+pas) : Math.max(0, f-pas); ch = true; } else if (it[5] == null) { it[5] = but; ch = true; } } return ch; }
 function rangePlantes(sig, eye, fw, L) { const ch = plDec.length ? cache3(eye, fw, L) : false; // positions, puis tri par distance : au loin, moins de cartes mais plus grandes
@@ -1124,7 +1124,7 @@ const recolte = (i, ch, out) => { if (estVeg(i)) out.push({ q: i.params, ch }); 
 
 /* ---- objets de la scène : un jeu de tampons par instance, en repère local ---- */
 const cache = new Map();
-const cleInst = i => { try { return JSON.stringify(i.mer || i.flot != null ? Object.assign({}, i, { mer: undefined, flot: undefined }) : i, (k, v) => k === 'x' || k === 'y' || k === 'z' || k === 'rotX' || k === 'rotY' || k === 'rotZ' || k === 'name' || k === 'label' || k === 'anim' || k[0] === '_' ? undefined : v); } catch (e) { return String(Math.random()); } };
+const cleInst = i => { try { return JSON.stringify(i.mer || i.flot != null ? Object.assign({}, i, { mer: undefined, flot: undefined }) : i, (k, v) => k === 'x' || k === 'y' || k === 'z' || k === 'rotX' || k === 'rotY' || k === 'rotZ' || k === 'name' || k === 'label' || k === 'anim' || k === 'suivi' || k[0] === '_' ? undefined : v); } catch (e) { return String(Math.random()); } };
 // les enfants d'un groupe gardent leur position dans la clé
 // disponibilité des données chargées en différé (ASSET_SIGS d'app.html), enfants compris : sans elle l'ébauche reste en cache
 const dispo = i => { try { return i.group ? (i.children || []).map(c => c ? dispo(c) : '').join('') : assetSig(i); } catch (e) { return ''; } };
@@ -1346,6 +1346,7 @@ this.rendu = () => { this.lit(); hVu = heure(); this.image(performance.now()/100
 }
 
 /* ---- branchement dans l'application ---- */
+let film = null; // film en cours (bpo-film.js) : sa taille et son heure remplacent celles de la page
 let cv = null, mot = null, mort = false, bar = null, appui = false, vu = false, sale = true, av = 0, tLit = 0, tMvt = 0, camS = '', cumul = 0, nb = 0, une = 0;
 const $ = i => document.getElementById(i);
 function possible() { try { return !mort && (MODE === 'scene' || (MODE === 'vegetation' && window.BPO_vegetation)) && WGL.gActive && WGL.ready && !WGL.txActive && !ORTHO && !(typeof RENDER !== 'undefined' && (RENDER === 'wire' || RENDER === 'hidden')) && !(typeof SITE !== 'undefined' && SITE.on && SITE.show !== 0); } catch (e) { return false; } }
@@ -1399,12 +1400,16 @@ function prepare() { if (reprise > performance.now() || (WGL.gl && WGL.gl.isCont
   const r0 = WGL.renderSceneTex; WGL.renderSceneTex = function () { if (vu && appui) return; return r0.apply(this, arguments); };
   addEventListener('pointerdown', e => { appui = !!(e.target && e.target.closest && e.target.closest('#vp')); }, true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { if (appui) { appui = false; sale = true; if (vu) setTimeout(() => { try { WGL.render(); } catch (e) {} }, 0); } }, true); return true; }
 function boucle(ms) {
-  requestAnimationFrame(boucle); if (document.hidden || window.BPO_RENDU_OUVERT) { av = 0; if (window.BPO_RENDU_OUVERT && mot) mot.repos(); return; } const p = possible(); if (p && !cv && !prepare()) return;
+  requestAnimationFrame(boucle); if (film) return; if (document.hidden || window.BPO_RENDU_OUVERT) { av = 0; if (window.BPO_RENDU_OUVERT && mot) mot.repos(); return; } const p = possible(); if (p && !cv && !prepare()) return;
   if (p && !bar) panneau(); if (bar) bar.style.display = p ? '' : 'none'; const on = p && !!st.on; if (BVI) mentions(on && leDecor() === 'ville');
   if (on !== vu) { vu = on; if (cv) cv.style.display = on ? 'block' : 'none'; if (WGL.cachee) WGL.cachee(on); sale = true; av = 0; if (!on && p) WGL.render(); } if (!on) return;
   const K = WGL.cam, s = K.th+','+K.ph+','+K.r+','+K.tx+','+K.ty+','+K.tz; if (s !== camS || appui) { camS = s; tMvt = ms; } const an = window.BPO_hanim, vit = !!(an && an.joue()); if (ms-tMvt > 1500 && !vit && (une ^= 1)) return; // au repos : une image sur deux
   try { if (vit) an.avance(ms); if (sale || ms-tLit > 900) { sale = false; tLit = ms; mot.lit(); if (!appui) texte(); } mot.image(ms/1000, av ? Math.min((ms-av)/1000, .1) : 1, !appui); } catch (e) { console.warn('[ambiance]', e); panne(); return; }
   if (av && ms-tMvt < 1500 && ms-av < 400) { cumul += ms-av; if (++nb === 40) { if (cumul/40 > 27) { if (st.q == null && niveau() > 0) { lent = true; texte(); } else if (mot.ech > .5) mot.ech *= .84; } cumul = nb = 0; } } av = ms; }
-window.BPO_ambiance = { flotteurs: () => mot ? mot.flotteurs() : [], bilan: () => mot && mot.bilan(), matiere: k => mot && mot.matiere(k), tr, rendu: () => vu && mot && !mort && leDecor() !== 'ville' ? mot.rendu() : null, ciel: el => mot.ciel(el), etat: st, active: v => { st.on = v ? 1 : 0; garde(); texte(); }, heure: h => { st.h = h; garde(); texte(); }, relit: () => { sale = true; } };
+window.BPO_ambiance = { flotteurs: () => mot ? mot.flotteurs() : [], bilan: () => mot && mot.bilan(), matiere: k => mot && mot.matiere(k), tr, rendu: () => vu && mot && !mort && leDecor() !== 'ville' ? mot.rendu() : null, ciel: el => mot.ciel(el), etat: st, active: v => { st.on = v ? 1 : 0; garde(); texte(); }, heure: h => { st.h = h; garde(); texte(); }, relit: () => { sale = true; },
+  film: { etat: () => st.on && possible() && leDecor() === 'ville' ? 'ville' : vu && mot && !mort && possible() ? 'pret' : 'absent',
+    ouvre: (w, h) => { if (film || BPO_ambiance.film.etat() !== 'pret') return null; film = { w, h, ms: performance.now() }; return cv; },
+    image: (ms, dt) => { if (!film || !mot || mort) throw Error('affichage'); film.ms = ms; if (sale || ms-tLit > 900) { sale = false; tLit = ms; mot.lit(); } mot.image(ms/1000, dt, true); },
+    ferme: () => { film = null; sale = true; av = tLit = cumul = nb = 0; } } };
 requestAnimationFrame(boucle);
 })();

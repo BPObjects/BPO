@@ -59,7 +59,7 @@
   /* 1) Boutons à identifiant stable : exports de configuration + impressions.
      Écouteur en phase de CAPTURE sur document : il court-circuite les .onclick
      posés par l'app sans toucher à son code. */
-  var IDS = ['exp-obj','exp-dae','exp-ifc','exp-ifc23','psPrint','plotPrint','bpo-pt-btn'];
+  var IDS = ['exp-obj','exp-dae','exp-ifc','exp-ifc23','psPrint','plotPrint','bpo-pt-btn','bpoFilmGo'];
   document.addEventListener('click', function(e){
     if(!demo()) return;
     var t = (e.target && e.target.closest) ? e.target.closest('#'+IDS.join(',#')) : null;

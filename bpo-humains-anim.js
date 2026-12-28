@@ -14,7 +14,7 @@ if (typeof window === 'undefined' || window.BPO_hanim) return;
 var M = window.BPO_hmarche, RAD = Math.PI / 180;
 if (!M) { console.warn('[animation] noyau absent'); return; }
 
-var E = new WeakMap(), J = { on: false, t: 0, n: 0, der: 0, amb: 0, ms: 0, actifs: [] }, uid = 0, brut = false, dessin = null, barre = null;
+var E = new WeakMap(), J = { on: false, t: 0, n: 0, der: 0, amb: 0, ms: 0, actifs: [] }, uid = 0, brut = false, dessin = null, prise = null, barre = null;
 function enScene() { try { return MODE === 'scene' && !!SCENE && !!SCENE.instances; } catch (e) { return false; } }
 function estHumain(i) { return !!(i && !i.group && i.mode === 'humain' && i.params); }
 function engage() { return J.on || J.t > 0; }
@@ -71,6 +71,11 @@ function pause() { J.on = false; J.der = 0; try { if (enScene()) drawGizov(); } 
 /* retour a la scene telle qu'elle a ete composee */
 function arret() { J.on = false; J.t = 0; J.der = 0; J.actifs = []; if (enScene()) SCENE.instances.forEach(function (it) { var H = E.get(it); if (!H) return; H.pret = false; H.t0 = 0; H.fondu = 0; H.genre = null; H.lots = []; H.cl = null; if (it._sgl) it._sglsig = null; }); relit(); try { WGL.render(); drawGizov(); } catch (e) {} peintBarre(1); }
 
+/* aperçu et film (bpo-film.js) : les personnages repartent du debut et ont deja <sec> secondes de marche a la premiere image */
+function amorce(sec) { arret(); J.on = true; J.vu = performance.now(); var m = 1000, i; avance(m); J.t += Math.max(0, sec - .7); for (i = 0; i < 21; i++) avance(m += 1000 / 30); J.der = 0; relit(); peintBarre(1); }
+/* ou regarder pour suivre un personnage : le haut du buste, en metres */
+function ou(it) { var H = vivant(it), q = H ? place(it, H) : { x: it.x || 0, z: it.z || 0 }; return [q.x / 100, ((it.y || 0) + (it.params && it.params.h || 170) * .8) / 100, q.z / 100]; }
+
 /* ==================== moteur d'ambiance ==================== */
 /* cle de geometrie : un personnage anime a la sienne, les autres restent partages */
 function cle(it) { if (!engage() || !enScene() || !estHumain(it) || SCENE.instances.indexOf(it) < 0) return ''; var H = etat(it); return H && !H.mort ? '#anim' + H.u + '.' + H.g : ''; }
@@ -126,22 +131,28 @@ function pointe(e) { var r = document.getElementById('gizov').getBoundingClientR
 function sol(e, it) { var m = pointe(e), g = wglGroundH(wglVP(), m.x, m.y, (it.y || 0) / 100); return g && Math.hypot(g[0], g[1]) < 400 ? g : null; }
 function trait(g, v, pts, y, col, ferme, lt) { var pr = pts.map(function (p) { return wglProjPt(v, [p[0], y, p[1]]); }), l = false; g.beginPath(); (ferme ? pr.concat([pr[0]]) : pr).forEach(function (s) { if (!s) { l = false; return; } l ? g.lineTo(s.x, s.y) : g.moveTo(s.x, s.y); l = true; }); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = lt + 2; g.stroke(); g.strokeStyle = col; g.lineWidth = lt; g.stroke(); return pr; }
 function peintTraces(garde) {
-  var gz = document.getElementById('gizov'), g = gz.getContext('2d'); if (!garde) g.clearRect(0, 0, gz.width, gz.height); if (!WGL.gActive) return; var v = wglVP(), it = dessin ? dessin.it : choisi(); if (!it || !estHumain(it)) return; var y = (it.y || 0) / 100 + .01, X = (it.x || 0) / 100, Z = (it.z || 0) / 100; g.save();
+  var gz = document.getElementById('gizov'), g = gz.getContext('2d'); if (!garde) g.clearRect(0, 0, gz.width, gz.height); if (!WGL.gActive) return; var v = wglVP(), it = dessin ? dessin.it : choisi(); if (!it || !estHumain(it) && !(dessin && dessin.o)) return; var y = (it.y || 0) / 100 + .01, X = (it.x || 0) / 100, Z = (it.z || 0) / 100; g.save();
   if (dessin) { var P = dessin.pts.concat(dessin.vol ? [dessin.vol] : []), s = trait(g, v, P, y, '#ff8a3d', false, 3); s.slice(0, dessin.pts.length).forEach(function (q, i) { if (!q) return; g.beginPath(); g.arc(q.x, q.y, i ? 5 : 7, 0, 7); g.fillStyle = i ? '#ff8a3d' : '#fff'; g.fill(); g.lineWidth = 2; g.strokeStyle = i ? '#fff' : '#ff8a3d'; g.stroke(); });
     if (dessin.vol && dessin.pts.length) { var a = dessin.pts[dessin.pts.length - 1], d = Math.hypot(dessin.vol[0] - a[0], dessin.vol[1] - a[1]), q = s[s.length - 1]; if (q && d > .1) { g.font = '600 12px system-ui'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.7)'; g.fillStyle = '#fff'; var tx = nombre(d, 2) + ' m'; g.strokeText(tx, q.x + 12, q.y - 10); g.fillText(tx, q.x + 12, q.y - 10); } } }
   else if (voirTrace()) { var T = it.anim.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), C = M.chemin(T, !!it.anim.boucle); if (C) trait(g, v, C.filter(function (_, i) { return i % 6 === 0; }), y, 'rgba(255,138,61,.85)', true, 2); }
   g.restore(); }
 /* le trace et les reglages suivent l'enregistrement automatique et l'annulation de l'application */
 function note() { try { undoSchedule(); } catch (e) {} try { bpoAutoSaveSoon(); } catch (e) {} }
-function dessine(it) { if (J.on) pause(); arret(); if (tel()) { var tx = document.getElementById('telX'); if (tx && document.documentElement.classList.contains('f')) tx.click(); } /* telephone : la feuille ouverte cacherait le sol a toucher */ dessin = { it: it, pts: [[(it.x || 0) / 100, (it.z || 0) / 100]], vol: null, down: null }; document.getElementById('gizov').style.cursor = 'crosshair'; drawGizov(); buildSceneUI(); peintBarre(1); }
+/* fin d'un trace commence ; telephone : la feuille ouverte cacherait la vue */
+function degage() { if (dessin) finit(false); if (tel()) { var tx = document.getElementById('telX'); if (tx && document.documentElement.classList.contains('f')) tx.click(); } }
+function dessine(it) { commence({ it: it, pts: [[(it.x || 0) / 100, (it.z || 0) / 100]], vol: null, down: null }); }
+/* trace pour un autre module : o = { fin(points en metres ou null, boucle), texte, clic(m) }. Avec clic, un seul appui : il rend true quand il l'a pris. */
+function trace(o) { commence({ it: { x: 0, y: 0, z: 0 }, o: o, pts: [], vol: null, down: null }); }
+function commence(d) { if (J.on) pause(); arret(); degage(); dessin = d; document.getElementById('gizov').style.cursor = 'crosshair'; drawGizov(); buildSceneUI(); peintBarre(1); }
 function finit(garde) { var d = dessin; if (!d) return; dessin = null; document.getElementById('gizov').style.cursor = 'default';
+  if (d.o) { peintBarre(1); d.o.fin(garde && d.pts.length > 1 ? d.pts : null, !!d.ferme); return; }
   if (garde && d.pts.length > 1 && SCENE.instances.indexOf(d.it) >= 0) { var it = d.it, x = it.x || 0, z = it.z || 0; it.anim = Object.assign({}, it.anim, { type: 'marche', trace: d.pts.map(function (p) { return [Math.round(p[0] * 100 - x), Math.round(p[1] * 100 - z)]; }) }); if (d.ferme) it.anim.boucle = 1; else delete it.anim.boucle; note(); buildSceneUI(); if (!J.on) lecture(); }
   else { buildSceneUI(); drawGizov(); } peintBarre(1); }
 function appuie(x, y, seuil) { dessin.down = { x: x, y: y, ox: x, oy: y, s: seuil, tire: false }; }
 function glisse(x, y) { var d = dessin.down; if (Math.hypot(x - d.ox, y - d.oy) > d.s) d.tire = true; if (!d.tire) return; var c = WGL.cam; c.th -= (x - d.x) * .01; c.ph = Math.max(.15, Math.min(2.9, c.ph - (y - d.y) * .01)); d.x = x; d.y = y; dessin.vol = null; scnRenderRAF(); }
-function relache(x, y) { var d = dessin.down; dessin.down = null; if (d.tire) return; var e = { clientX: x, clientY: y }, p = sol(e, dessin.it), P = dessin.pts; if (!p) return; var a = P[P.length - 1];
+function relache(x, y) { var d = dessin.down; dessin.down = null; if (d.tire) return; if (dessin.o && dessin.o.clic) { if (dessin.o.clic(pointe({ clientX: x, clientY: y }))) finit(true); return; } var e = { clientX: x, clientY: y }, p = sol(e, dessin.it), P = dessin.pts; if (!p) return; var a = P[P.length - 1];
   if (P.length > 2) { var m = pointe(e), s = wglProjPt(wglVP(), [P[0][0], (dessin.it.y || 0) / 100, P[0][1]]); if (s && Math.hypot(s.x - m.x, s.y - m.y) < (d.s > 5 ? 24 : 14)) { dessin.ferme = true; finit(true); return; } }
-  if (Math.hypot(p[0] - a[0], p[1] - a[1]) < .12) { if (P.length > 1) finit(true); return; } P.push(p); dessin.vol = null; drawGizov(); peintBarre(1); }
+  if (a && Math.hypot(p[0] - a[0], p[1] - a[1]) < .12) { if (P.length > 1) finit(true); return; } P.push(p); dessin.vol = null; drawGizov(); peintBarre(1); }
 function souris() {
   var gz = document.getElementById('gizov'), stop = function (e) { e.preventDefault(); e.stopImmediatePropagation(); };
   gz.addEventListener('mousedown', function (e) { if (!enScene() || !WGL.gActive || (e.button || 0) !== 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -150,14 +161,14 @@ function souris() {
     if (!engage()) return; var m = pointe(e), v = wglVP(), b = 1e9, k = -1; SCENE.instances.forEach(function (it, i) { var H = vivant(it); if (!H || H.genre !== 'marche') return; var y = (it.y || 0) / 100, a = wglProjPt(v, [H.x / 100, y, H.z / 100]), h = wglProjPt(v, [H.x / 100, y + H.p.haut * H.s, H.z / 100]); if (!a || !h) return; var d = Math.max(Math.abs(m.x - (a.x + h.x) / 2) - Math.abs(a.y - h.y) * .16, h.y - m.y, m.y - a.y); if (d < 6 && a.z !== 0 && d < b) { b = d; k = i; } });
     if (k >= 0) { scnSelSingle(k); buildSceneUI(); drawGizov(); stop(e); } }, true);
   window.addEventListener('mousemove', function (e) { if (!dessin) return; if (dessin.down) { glisse(e.clientX, e.clientY); return; }
-    if (e.target !== gz) { dessin.vol = null; return; } dessin.vol = sol(e, dessin.it); drawGizov(); }, true);
+    if (e.target !== gz) { dessin.vol = null; return; } dessin.vol = dessin.o && dessin.o.clic ? null : sol(e, dessin.it); drawGizov(); }, true);
   window.addEventListener('mouseup', function (e) { if (!dessin || !dessin.down) return; stop(e); relache(e.clientX, e.clientY); }, true);
   /* au doigt : bpo-mobile.js choisirait l'objet touche ; pendant le trace, un appui pose un point. A deux doigts, la vue reste a lui. */
   var doigt = function (e) { if (!dessin) return; var T = e.touches; if (e.type === 'touchstart') { if (e.target !== gz) return; if (T.length !== 1) { dessin.down = null; return; } appuie(T[0].clientX, T[0].clientY, 9); stop(e); return; }
     if (!dessin.down) return; stop(e); if (e.type === 'touchmove') glisse(T[0].clientX, T[0].clientY); else if (e.type === 'touchend') relache(dessin.down.x, dessin.down.y); else dessin.down = null; };
   ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (n) { window.addEventListener(n, doigt, { capture: true, passive: false }); });
   gz.addEventListener('dblclick', function (e) { if (dessin) stop(e); }, true);
-  window.addEventListener('keydown', function (e) { if (!dessin) return; if (e.key === 'Enter') { stop(e); finit(true); } else if (e.key === 'Escape') { stop(e); finit(false); } else if (e.key === 'Backspace' || e.key === 'Delete') { stop(e); if (dessin.pts.length > 1) { dessin.pts.pop(); drawGizov(); } } }, true); }
+  window.addEventListener('keydown', function (e) { if (!dessin) return; if (e.key === 'Enter') { stop(e); finit(true); } else if (e.key === 'Escape') { stop(e); finit(false); } else if (e.key === 'Backspace' || e.key === 'Delete') { stop(e); if (dessin.pts.length > (dessin.o ? 0 : 1)) { dessin.pts.pop(); drawGizov(); peintBarre(1); } } }, true); }
 
 /* ==================== interface ==================== */
 function langue() { try { return LANG; } catch (e) { return 'fr'; } }
@@ -169,7 +180,8 @@ var BT = 'height:34px;padding:0 13px;border-radius:7px;border:1px solid #3a4150;
    3 s, comme les commandes d'une video, et reviennent des qu'on touche la vue ; pendant le trace, une bande d'une rangee */
 var CSS = '#bpo-hanim{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);z-index:8;display:none;width:max-content;max-width:calc(100% - 20px);flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;background:rgba(26,29,35,.9);border:1px solid #343a45;border-radius:10px;padding:7px 9px;color:#e8e9ec;font:600 12px system-ui;-webkit-user-select:none;user-select:none}' +
   '#bpo-hanim svg{width:14px;height:14px;fill:currentColor;flex:none}#bpo-hanim button{display:inline-flex;align-items:center;gap:7px}' +
-  'html.tel #bpo-hanim{left:auto;right:calc(8px + env(safe-area-inset-right));transform:none;flex-wrap:nowrap;transition:opacity .3s}html.tel #bpo-hanim.cache{opacity:0;pointer-events:none}html.tel.marche #bpo-hanim{display:none!important}' +
+  'html.tel #bpo-hanim{left:auto;right:calc(8px + env(safe-area-inset-right));transform:none;flex-wrap:nowrap;transition:opacity .3s}html.tel #bpo-hanim.cache{opacity:0;pointer-events:none}html.marche #bpo-hanim:not(.prise){display:none!important}html.marche #bpo-hanim.prise{z-index:60}' +
+  '#bpo-hanim span{min-width:0}#bpo-hanim.prise span{font-variant-numeric:tabular-nums}#bpo-hanim.rec span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:5px;background:#ff4d4d;margin-inline-end:8px}' +
   'html.tel #bpo-hanim:not(.trace){direction:ltr;background:none;border:0;padding:0}html.tel #bpo-hanim.trace{border-radius:27px;padding:4px;padding-inline-start:16px;box-sizing:border-box;line-height:1.3}html.tel #bpo-hanim.trace span{min-width:0}' +
   'html.tel #bpo-hanim .vp-btn{position:static;flex:none;width:44px;height:44px;padding:0;border-radius:22px;justify-content:center;touch-action:manipulation}html.tel #bpo-hanim .vp-btn svg{width:20px;height:20px}html.tel #bpo-hanim .fort{color:var(--am)}';
 var ICO = { lire: '<path d="M7 4.500v15l12.500-7.500z"/>', pause: '<path d="M6.500 5h4v14h-4zM13.500 5h4v14h-4z"/>', retour: '<path d="M5 5h2.600v14H5zM19.500 5v14L9 12z"/>', oui: '<path d="M9.600 18.600 3.700 12.700l2-2 3.900 3.900 8.700-8.700 2 2z"/>', non: '<path d="M6.700 4.700 12 10l5.300-5.300 2 2L14 12l5.300 5.300-2 2L12 14l-5.300 5.300-2-2L10 12 4.700 6.700z"/>' };
@@ -177,22 +189,29 @@ function tel() { return document.documentElement.classList.contains('tel'); }
 function peintBarre(force) {
   if (!barre) { var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); barre = document.createElement('div'); barre.id = 'bpo-hanim'; document.getElementById('vp').appendChild(barre); ['pointerdown', 'mousedown', 'wheel', 'click', 'dblclick', 'touchstart'].forEach(function (n) { barre.addEventListener(n, function (e) { e.stopPropagation(); }); }); window.addEventListener('pointerdown', function () { J.vu = performance.now(); }, true); }
   var H = 0, W = 0; SCENE.instances.forEach(function (i) { if (estHumain(i)) { var g = genre(i); if (g !== 'fige') H++; if (g === 'marche') W++; } });
-  var t9 = tel(), k = [H, W, J.on, engage(), !!dessin, !!dessin && dessin.pts.length > 1, langue(), t9].join(), tc = performance.now(), ca = t9 && J.on && !dessin && tc - (J.vu || 0) > 3000; barre.style.display = (H || dessin) && WGL.gActive ? 'flex' : 'none'; if (barre.classList.contains('cache') !== ca) barre.classList.toggle('cache', ca);
-  if (barre.style.display === 'flex' && (force || k !== peintBarre.k || tc - (peintBarre.t || 0) > 400)) { peintBarre.t = tc; setTimeout(cale, 0); } if (!force && k === peintBarre.k) return; peintBarre.k = k; barre.textContent = ''; barre.classList.toggle('trace', !!dessin);
-  var b = function (t, ti, f, fort, ic) { var x = document.createElement('button'); x.type = 'button'; if (ic && (t9 || ic !== 'oui' && ic !== 'non' && ic !== 'retour')) x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[ic] + '</svg>'; if (t9) { x.className = 'vp-btn' + (fort ? ' fort' : ''); x.setAttribute('aria-label', dit(t)); } else { x.appendChild(document.createTextNode(dit(t))); x.style.cssText = BT + (fort ? 'background:#ff8a3d;border-color:#ff8a3d;color:#1a1d23;' : ''); } if (ti) x.title = dit(ti); x.onclick = f; barre.appendChild(x); return x; }, s = function (t) { var x = document.createElement('span'); x.textContent = dit(t); if (!t9) x.style.cssText = 'padding:0 4px;'; barre.appendChild(x); };
+  var t9 = tel(), k = [H, W, J.on, engage(), !!dessin, !!dessin && dessin.pts.length > 1, langue(), t9, prise ? prise.id : 0].join(), tc = performance.now(), ca = t9 && J.on && !dessin && !prise && tc - (J.vu || 0) > 3000; barre.style.display = (H || dessin || prise) && WGL.gActive ? 'flex' : 'none'; if (prise && prise.sp && k === peintBarre.k) { var tp = prise.dit(t9); if (prise.sp.textContent !== tp) prise.sp.textContent = tp; } if (barre.classList.contains('cache') !== ca) barre.classList.toggle('cache', ca);
+  if (barre.style.display === 'flex' && (force || k !== peintBarre.k || tc - (peintBarre.t || 0) > 400)) { peintBarre.t = tc; setTimeout(cale, 0); } if (!force && k === peintBarre.k) return; peintBarre.k = k; barre.textContent = ''; barre.classList.toggle('trace', !!(dessin || prise)); barre.classList.toggle('prise', !!prise); barre.classList.toggle('rec', !!(prise && prise.rouge));
+  var b = function (t, ti, f, fort, ic) { var x = document.createElement('button'); x.type = 'button'; if (ic && (t9 || ic !== 'oui' && ic !== 'non' && ic !== 'retour')) x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[ic] + '</svg>'; if (t9) { x.className = 'vp-btn' + (fort ? ' fort' : ''); x.setAttribute('aria-label', dit(t)); } else { x.appendChild(document.createTextNode(dit(t))); x.style.cssText = BT + (fort ? 'background:#ff8a3d;border-color:#ff8a3d;color:#1a1d23;' : ''); } if (ti) x.title = dit(ti); x.onclick = f; barre.appendChild(x); return x; }, s = function (t) { var x = document.createElement('span'); x.textContent = dit(t); if (!t9) x.style.cssText = 'padding:0 4px;'; barre.appendChild(x); return x; };
   var fin = function () { finit(true); }, non = function () { finit(false); };
-  if (dessin) { s(dessin.pts.length < 2 ? 'Cliquez au sol pour tracer le chemin' : 'Cliquez la suite, ou le point de départ pour fermer la boucle'); if (t9) b('Annuler', '', non, 0, 'non'); if (dessin.pts.length > 1) b('Terminer', '', fin, 1, 'oui'); if (!t9) b('Annuler', '', non); return; }
+  if (prise) { prise.sp = s(prise.dit(t9)); prise.boutons.forEach(function (q) { b.apply(null, q); }); return; }
+  if (dessin) { s(dessin.o && dessin.o.texte ? dessin.o.texte : dessin.pts.length < 2 ? 'Cliquez au sol pour tracer le chemin' : 'Cliquez la suite, ou le point de départ pour fermer la boucle'); if (t9) b('Annuler', '', non, 0, 'non'); if (dessin.pts.length > 1) b('Terminer', '', fin, 1, 'oui'); if (!t9) b('Annuler', '', non); return; }
   var lit = [J.on ? 'Pause' : 'Animer', J.on ? 'Arrêter les personnages sur place' : 'Animer les personnages de la scène', lecture, !J.on, J.on ? 'pause' : 'lire'], re = ['Revenir au départ', 'Remettre chaque personnage à sa place et dans sa pose', arret, 0, 'retour'];
   if (t9) { if (engage()) b.apply(null, re); b.apply(null, lit); return; }
   b.apply(null, lit); if (engage()) b.apply(null, re); s(H + (H > 1 ? ' personnages' : ' personnage') + (W ? ', ' + W + (W > 1 ? ' marchent' : ' marche') : '')); }
 /* le bas de la vue change selon l'interface (classique, Cockpit, telephone, barre de demande ouverte, credits) : la barre part de 100 px et monte
    au-dessus de ce qu'elle couvrirait, avec le systeme de l'application (bpoCreditsLeve) ; la cote de la vue, elle, evite la barre */
-var BAS = ['northRose', 'floorBar', 'annotBar', 'bpoCredits', 'bpoWalkBtn', 'recenter', '.sig', 'ckDit'];
+var BAS = ['northRose', 'floorBar', 'annotBar', 'bpoCredits', 'bpoWalkBtn', 'recenter', '.sig', 'ckDit', 'telJoy', 'telCote'];
 function cale() { try { if (BPO_DIMS_OBST.indexOf('bpo-hanim') < 0) BPO_DIMS_OBST.push('bpo-hanim'); var a = function (r) { return [r.left, r.top, r.right, r.bottom].map(Math.round).join(); }, V = document.getElementById('vp').getBoundingClientRect(), O = bpoCreditsObstacles(BAS), k = [a(V), barre.offsetWidth, barre.offsetHeight].concat(O.map(a)).join('|');
-  if (tel()) k += '|t'; if (k === cale.k) return; cale.k = k; if (tel()) return caleTel(V); barre.style.maxWidth = ''; barre.style.bottom = '100px'; bpoCreditsLeve(barre, V, O, 8); } catch (e) {} }
+  if (tel()) { var mt = document.getElementById('telMont'), mc = document.getElementById('telCote'); k += '|t' + (document.documentElement.classList.contains('marche') && mt && mc ? mt.style.visibility + a(mc.getBoundingClientRect()) : ''); } if (k === cale.k) return; cale.k = k; if (tel()) return caleTel(V); barre.style.maxWidth = ''; barre.style.bottom = '100px'; bpoCreditsLeve(barre, V, O, 8); } catch (e) {} }
 /* telephone : meme ligne que « Recentrer », sans toucher aux boutons ronds de gauche */
-function caleTel(V) { var R = ['recenter', 'bpoWalkBtn'].map(function (i) { var e = document.getElementById(i); return e && e.offsetWidth ? e.getBoundingClientRect() : null; }), bas = R[0] ? V.bottom - R[0].bottom : 34, g = 0; if (dessin) bas -= 5; barre.style.bottom = Math.round(bas) + 'px'; barre.style.maxWidth = '';
+function caleTel(V) { var R = ['recenter', 'bpoWalkBtn'].map(function (i) { var e = document.getElementById(i); return e && e.offsetWidth ? e.getBoundingClientRect() : null; }), bas = R[0] ? V.bottom - R[0].bottom : 34, g = 0; if (dessin || prise) bas -= 5; if (document.documentElement.classList.contains('marche')) return caleMarche(V); barre.style.top = barre.style.right = ''; barre.style.bottom = Math.round(bas) + 'px'; barre.style.maxWidth = '';
   R.forEach(function (r) { if (r && r.bottom > V.bottom - bas - 58 && r.left < V.left + V.width / 2) g = Math.max(g, r.right - V.left); }); barre.style.maxWidth = Math.round(V.width - g - 16) + 'px'; }
+/* marche au doigt : le bas de la vue est au joystick, la barre se met en haut, sous ce qui s'y trouve deja */
+function caleMarche(V) { var r = function (i) { var e = document.getElementById(i), s = e && e.offsetWidth ? getComputedStyle(e) : null; return s && s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > .05 ? e.getBoundingClientRect() : null; }, h = barre.offsetHeight, g = V.right - 16 - barre.offsetWidth, y = 8, x = V.right;
+  ['undoBtn', 'redoBtn', 'viewOverlay', 'bpo-amb', 'telAide'].map(r).forEach(function (q) { if (q && q.top - V.top < 120 && q.right > g) y = Math.max(y, q.bottom - V.top + 8); });
+  /* vue basse (telephone couche) : elle toucherait « À pied / Libre », elle passe a leur gauche */
+  ['telPied', 'telLibre', 'telMont', 'telStop'].map(r).forEach(function (q) { if (q && V.top + y + h > q.top - 4 && q.bottom > V.top + y) x = Math.min(x, q.left - 8); });
+  barre.style.right = x < V.right ? Math.round(V.right - x) + 'px' : ''; barre.style.bottom = 'auto'; barre.style.top = Math.round(y) + 'px'; barre.style.maxWidth = Math.round(V.width - 16) + 'px'; }
 /* carte du personnage choisi, dans la liste de la scene */
 function panneau() {
   var it = choisi(), ls = document.getElementById('scnList'); if (!estHumain(it) || !ls) return; var d = ls.children[SCENE.sel]; if (!d) return; var a = it.anim || {}, g = a.type || 'vie', B = document.createElement('div'); B.id = 'hanimUI'; B.style.cssText = 'margin-top:7px;padding-top:7px;border-top:1px solid var(--ln);display:grid;gap:6px;';
@@ -207,7 +226,7 @@ function panneau() {
       var H = etat(it), v0 = a.v || (H ? H.p.allure() : 1.25), r = document.createElement('label'); r.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:11px;'; r.appendChild(document.createTextNode('Allure')); var q = document.createElement('input'); q.type = 'range'; q.min = .5; q.max = 1.8; q.step = .05; q.value = v0; q.style.flex = '1'; var w = document.createElement('span'); w.style.cssText = 'width:52px;text-align:right;font-variant-numeric:tabular-nums;'; var ecrit = function () { w.textContent = nombre(q.value * 3.6, 1) + ' km/h'; }; ecrit(); q.oninput = function () { it.anim.v = +q.value; ecrit(); note(); }; r.appendChild(q); r.appendChild(w); B.appendChild(r); } }
   d.appendChild(B); }
 
-window.BPO_hanim = { cle: cle, prend: prend, envoie: envoie, avance: avance, joue: function () { return J.on; }, tic: function () { return engage() ? '~' + J.n : ''; }, lecture: lecture, pause: pause, arret: arret, dessine: dessine, finit: finit, etat: function () { return { on: J.on, t: J.t, images: J.n, ms: J.ms, actifs: J.actifs.map(function (H) { return { genre: H.genre, x: H.x, z: H.z, ry: H.ry, temoin: H.temoin, lots: H.lots.length, mort: !!H.mort }; }) }; }, _E: E, _J: J };
+window.BPO_hanim = { cle: cle, prend: prend, envoie: envoie, avance: avance, joue: function () { return J.on; }, tic: function () { return engage() ? '~' + J.n : ''; }, lecture: lecture, pause: pause, arret: arret, dessine: dessine, finit: finit, trace: trace, dessin: function () { return dessin; }, degage: degage, amorce: amorce, ou: ou, nombre: nombre, pret: function () { return !!branche.fait; }, barre: function barrer(o) { barrer.o = o; if (o) { o.id = ++uid; o.dit = function (t9) { return t9 && o.court ? o.court() : o.texte(); }; } prise = o || null; peintBarre(1); }, etat: function () { return { on: J.on, t: J.t, images: J.n, ms: J.ms, actifs: J.actifs.map(function (H) { return { genre: H.genre, x: H.x, z: H.z, ry: H.ry, temoin: H.temoin, lots: H.lots.length, mort: !!H.mort }; }) }; }, _E: E, _J: J };
 ['bpo-lang', 'bpo-i18n-plus'].forEach(function (n) { document.addEventListener(n, function () { setTimeout(function () { if (barre && enScene()) peintBarre(1); }, 0); }); });
 document.addEventListener('DOMContentLoaded', branche); addEventListener('load', branche); if (document.readyState !== 'loading') branche();
 })();
