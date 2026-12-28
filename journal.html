@@ -27,6 +27,8 @@
   .h{color:var(--dm);font-variant-numeric:tabular-nums;} .q{overflow-wrap:anywhere;font-weight:600;} .q.a{font-weight:400;color:var(--dm);}
   .d{color:var(--dm);font-size:13px;grid-column:2;overflow-wrap:anywhere;} .k .d{grid-column:1/-1;}
   .e{font-size:12px;color:var(--dm);align-self:center;} .e.actif{color:var(--am);}
+  .b{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px;} .b button{font-size:14px;} .b button.conf{border-color:var(--am);color:var(--am);} .b span{font-size:13px;color:var(--dm);}
+  [hidden]{display:none!important;}
   #msg{margin:24px 0;} a{color:var(--cy);}
 </style>
 </head>
@@ -35,10 +37,11 @@
 <main>
   <p id="msg" role="status">Chargement…</p>
   <div id="page" hidden>
-    <div class="chiffres"><div><b id="n1"></b><span>visiteurs aujourd’hui</span></div><div><b id="n7"></b><span>sur 7 jours</span></div><div><b id="nc"></b><span>comptes créés</span></div></div>
+    <div class="chiffres"><div><b id="n1"></b><span>visiteurs aujourd’hui</span></div><div><b id="n7"></b><span>sur 7 jours</span></div><div><b id="nc"></b><span id="nct">comptes créés</span></div></div>
     <div class="outils">
       <button type="button" id="vV" aria-pressed="true">Visites</button><button type="button" id="vC" aria-pressed="false">Comptes</button>
       <select id="jours" aria-label="Période"><option value="7">7 jours</option><option value="30" selected>30 jours</option><option value="90">3 mois</option><option value="366">12 mois</option></select>
+      <select id="nfr" aria-label="Filtrer les comptes"><option value="">Tous les comptes</option><option value="oui">NFR</option><option value="non">Sans NFR</option></select>
       <button type="button" id="anon" aria-pressed="true">Essais libres</button>
       <input id="cherche" type="search" placeholder="Nom ou email" aria-label="Chercher un nom ou un email">
       <button type="button" id="maj">Actualiser</button>
@@ -50,25 +53,47 @@
 import { createClient } from "./vendor/supabase-js-2.110.7.js";
 import { SUPABASE_URL, SUPABASE_ANON } from "./bpo-config.js";
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON), $ = i => document.getElementById(i);
-let D = null, vue = "V";
+let D = null, vue = "V", MOI = "";
 const el = (t, c, x) => { const e = document.createElement(t); if(c) e.className = c; if(x != null) e.textContent = x; return e; };
 const jour = d => new Date(d).toLocaleDateString("fr-FR", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
 const court = d => d ? new Date(d).toLocaleString("fr-FR", { day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" }) : "jamais";
-const etat = r => !r.email ? "Essai libre" : r.plan === "active" ? "Abonné" : new Date(r.fin_essai) > new Date() ? "En essai" : "Essai terminé";
+const estNfr = r => r.plan === "active" && r.statut === "nfr";
+const etat = r => !r.email ? "Essai libre" : estNfr(r) ? "NFR" : r.plan === "active" ? "Abonné" : new Date(r.fin_essai) > new Date() ? "En essai" : "Essai terminé";
 function dire(t, lien){ $("page").hidden = true; const m = $("msg"); m.hidden = false; m.textContent = t; if(lien){ m.append(" "); const a = el("a", "", "Me connecter"); a.href = "compte.html"; m.append(a); } }
 function ligne(r, k){
   const l = el("div", k ? "l k" : "l"), e = etat(r);
   if(!k) l.append(el("span", "h", new Date(r.vu_a).toLocaleTimeString("fr-FR", { hour:"2-digit", minute:"2-digit" })));
-  l.append(el("span", r.email ? "q" : "q a", r.nom || r.email || "Visiteur " + r.qui.slice(0, 4)), el("span", e === "Abonné" ? "e actif" : "e", e));
+  l.append(el("span", r.email ? "q" : "q a", r.nom || r.email || "Visiteur " + r.qui.slice(0, 4)), el("span", e === "Abonné" || e === "NFR" ? "e actif" : "e", e));
   l.append(el("span", "d", [r.nom && r.email, k && "vu : " + court(r.vu_a), k && "inscrit : " + court(r.cree_le), r.appareil, r.langue && r.langue.toUpperCase(), r.origine && "via " + r.origine].filter(Boolean).join(" · ")));
+  if(k) l.append(actions(r, l));
   return l;
 }
+/* Donner ou retirer une NFR : tout passe par attribuer_nfr(), qui revérifie le compte propriétaire. */
+function actions(r, l){
+  const z = el("div", "b"); if(r.email.toLowerCase() === MOI && estNfr(r)) return z;
+  if(r.plan === "active" && !estNfr(r)){ z.append(el("span", "", "Abonnement payant, géré par Stripe")); return z; }
+  const don = !estNfr(r), b = el("button", "", don ? "Donner une NFR" : "Retirer la NFR"), info = el("span"); b.type = "button"; info.setAttribute("role", "status");
+  const non = el("button", "", "Annuler"); non.type = "button"; non.hidden = true;
+  const repos = () => { b.className = ""; b.textContent = don ? "Donner une NFR" : "Retirer la NFR"; non.hidden = true; };
+  non.onclick = () => { repos(); b.focus(); };
+  b.onclick = async () => {
+    if(!b.className){ b.className = "conf"; b.textContent = don ? "Confirmer la NFR" : "Confirmer le retrait"; non.hidden = false; info.textContent = ""; return; }
+    b.disabled = non.disabled = true; let rep = null;
+    try{ const { data, error } = await sb.rpc("attribuer_nfr", { p_compte: r.qui, p_nfr: don }); if(!error) rep = data; }catch(e){}
+    b.disabled = non.disabled = false;
+    if(rep !== (don ? "nfr" : "sans")){ repos(); info.textContent = rep === "payant" ? "Ce compte a un abonnement payant : rien n’a été changé." : rep === "inconnu" ? "Compte introuvable. Actualisez la page." : "Le changement n’a pas été enregistré. Réessayez."; return; }
+    for(const t of [D.comptes, D.visites]) for(const x of t) if(x.qui === r.qui){ x.plan = don ? "active" : "trial"; x.statut = don ? "nfr" : null; }
+    totaux(); const n = ligne(r, true); l.replaceWith(n); n.querySelector(".b").append(el("span", "", don ? "NFR attribuée." : "NFR retirée.")); n.querySelector("button")?.focus();
+  };
+  z.append(b, non, info); return z;
+}
+function totaux(){ $("nc").textContent = D.comptes.length; $("nct").textContent = "comptes, dont " + D.comptes.filter(estNfr).length + " NFR"; }
 function peint(){
   const q = $("cherche").value.trim().toLowerCase(), va = r => !q || ((r.nom || "") + " " + (r.email || "")).toLowerCase().includes(q), L = $("liste"); L.replaceChildren();
-  $("vV").setAttribute("aria-pressed", vue === "V"); $("vC").setAttribute("aria-pressed", vue === "C"); $("anon").hidden = $("jours").hidden = vue === "C";
+  $("vV").setAttribute("aria-pressed", vue === "V"); $("vC").setAttribute("aria-pressed", vue === "C"); $("anon").hidden = $("jours").hidden = vue === "C"; $("nfr").hidden = vue !== "C"; const fn = $("nfr").value;
   const avecAnon = $("anon").getAttribute("aria-pressed") === "true";
-  const R = (vue === "V" ? D.visites.filter(r => avecAnon || r.email) : D.comptes).filter(va);
-  if(!R.length){ L.append(el("p", "sous", q ? "Aucun résultat." : "Aucune visite enregistrée sur cette période.")); return; }
+  const R = (vue === "V" ? D.visites.filter(r => avecAnon || r.email) : D.comptes.filter(r => !fn || estNfr(r) === (fn === "oui"))).filter(va);
+  if(!R.length){ L.append(el("p", "sous", q || vue === "C" ? "Aucun résultat." : "Aucune visite enregistrée sur cette période.")); return; }
   let j = ""; for(const r of R){ if(vue === "V" && jour(r.vu_a) !== j){ j = jour(r.vu_a); L.append(el("h2", "", j)); } L.append(ligne(r, vue === "C")); }
 }
 const uniques = t => new Set(D.visites.filter(r => new Date(r.vu_a) >= t).map(r => r.qui)).size;
@@ -77,14 +102,14 @@ async function charge(){
   if(!session || session.user?.is_anonymous) return dire("Connectez-vous avec votre compte propriétaire pour lire le journal, puis revenez sur cette page.", true);
   const { data, error } = await sb.rpc("journal_connexions", { p_jours: +$("jours").value });
   if(error) return dire(error.code === "42501" ? "Cette page est réservée au compte propriétaire." : error.code === "PGRST202" ? "Le journal n’est pas encore installé dans la base Supabase." : "Le journal ne répond pas. Réessayez dans un instant.", error.code === "42501");
-  D = data; const m = new Date(); m.setHours(0,0,0,0);
-  $("n1").textContent = uniques(m); $("n7").textContent = uniques(new Date(Date.now() - 7*864e5)); $("nc").textContent = D.comptes.length;
+  D = data; MOI = (session.user.email || "").toLowerCase(); const m = new Date(); m.setHours(0,0,0,0);
+  $("n1").textContent = uniques(m); $("n7").textContent = uniques(new Date(Date.now() - 7*864e5)); totaux();
   $("msg").hidden = true; $("page").hidden = false; peint();
 }
 const lance = () => charge().catch(() => dire("Le journal ne répond pas. Vérifiez votre connexion et rechargez la page."));
 $("vV").onclick = () => { vue = "V"; peint(); }; $("vC").onclick = () => { vue = "C"; peint(); };
 $("anon").onclick = e => { const b = e.currentTarget; b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); peint(); };
-$("cherche").oninput = peint; $("jours").onchange = lance; $("maj").onclick = lance;
+$("cherche").oninput = peint; $("nfr").onchange = peint; $("jours").onchange = lance; $("maj").onclick = lance;
 lance();
 </script>
 </body>
