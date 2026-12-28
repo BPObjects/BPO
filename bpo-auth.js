@@ -151,6 +151,21 @@ function marquerProprietaire(session){
   }catch(e){}
 }
 
+/* Journal des connexions (journal.html, réservé au propriétaire) : une ligne par
+   visite, sans adresse IP. Muet en cas d'échec : l'atelier n'en dépend pas. */
+async function noterVisite(){
+  try{
+    if(navigator.webdriver) return;
+    const u = navigator.userAgent || "";
+    const ap = /SketchUp/i.test(u) ? "SketchUp" : /iPhone|iPod/.test(u) ? "iPhone"
+      : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? "iPad"
+      : /Android/.test(u) ? (/Mobile/.test(u) ? "Téléphone Android" : "Tablette Android")
+      : /Windows/.test(u) ? "Windows" : /Macintosh/.test(u) ? "Mac" : /Linux/.test(u) ? "Linux" : "Autre";
+    let l = ""; try{ l = localStorage.getItem("bpo_lang") || ""; }catch(e){}
+    await sb.rpc("noter_visite", { p_appareil: ap, p_langue: (l || navigator.language || "").slice(0,2).toLowerCase() });
+  }catch(e){}
+}
+
 /* v9 : demande la session d'essai. { session } ou { desactive } ou {} (refus passager, panne). */
 async function demandeEssai(){
   try{
@@ -204,6 +219,7 @@ function attendEssai(){
     session = r.session || await attendEssai();
   }
   marquerProprietaire(session);
+  noterVisite();
   /* L'ATELIER SUIT LE COMPTE (2026-08-06) : projets/préférences synchronisés
      par bpo-sync.js (fenêtre SketchUp comprise). Import dynamique : si le
      module manque ou casse, l'accès fonctionne exactement comme avant. */
