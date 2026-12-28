@@ -730,7 +730,7 @@ earcut.flatten = function (data) {
     {"id":"arrondie","l":"Arrondie","f":"Fantaisie","w":134,"d":"M25 75L24 75L23 76L22 76L22 77L17 88L16 89L16 89L15 90L14 90L5 90L4 90L3 90L2 89L2 88L2 88L1 87L1 86L2 85L29 22L29 21L30 21L31 20L32 20L42 20L44 20L44 21L45 21L46 22L73 85L73 86L73 87L73 88L73 88L72 89L71 90L71 90L70 90L61 90L60 90L59 89L58 89L57 88L53 77L52 76L52 76L51 75L50 75L25 75ZM31 56L30 57L30 58L30 59L31 60L31 60L32 61L33 61L34 61L41 61L42 61L42 61L43 60L44 60L44 59L44 58L44 57L44 56L40 48L40 47L39 47L39 46L38 46L37 46L36 46L35 47L35 47L34 48L31 56ZM83 46L82 45L82 44L82 43L83 42L83 42L84 41L87 40L89 38L92 37L95 36L99 36L102 35L105 35L107 35L110 36L112 36L114 37L116 37L118 38L120 39L121 40L122 41L124 43L125 45L126 46L126 49L127 51L127 53L127 56L127 86L127 88L127 88L126 89L126 90L125 90L124 90L117 90L116 90L115 90L114 89L113 88L112 87L111 87L110 87L110 87L106 89L105 90L103 90L101 91L99 91L97 91L95 90L93 90L91 90L90 89L88 88L86 87L85 86L83 85L82 83L81 82L80 80L79 78L79 76L79 74L79 73L79 71L79 69L80 67L80 66L81 64L82 62L84 61L85 60L86 59L88 59L89 58L90 58L91 57L91 57L92 57L92 57L96 56L98 56L108 56L109 56L110 56L111 55L111 55L112 54L112 53L112 52L111 51L110 50L110 49L108 48L108 48L105 47L102 47L100 48L98 48L96 48L93 50L91 51L90 51L90 52L88 51L88 51L87 51L86 51L86 50L83 46ZM94 72L94 74L94 75L94 75L95 76L96 77L98 78L100 78L102 78L104 78L106 78L107 77L109 76L110 75L111 74L112 73L112 71L112 70L112 69L112 68L111 68L110 67L110 67L109 67L103 67L100 67L99 67L98 68L96 68L96 68L95 70L94 70L94 72L94 72Z","cyr":0},
     {"id":"pochoir","l":"Pochoir","f":"Fantaisie","w":121,"d":"M18 90L0 90L26 19L30 19L30 51L26 64L30 64L30 77L22 77L18 90ZM42 19L68 90L50 90L46 77L38 77L38 64L42 64L38 51L38 19L42 19ZM102 89L102 87L101 85L100 87L98 88L97 88L97 78L98 77L99 76L100 76L100 75L100 66L97 66L97 58L100 58L100 55L100 53L100 52L99 50L99 50L98 49L97 48L97 36L100 36L102 37L104 37L106 38L108 39L109 40L111 41L112 42L113 44L114 45L115 47L116 49L116 51L117 53L117 55L117 80L117 82L117 84L118 87L119 89L119 90L102 90L102 89ZM88 91L86 91L85 91L83 90L81 90L80 89L78 88L77 88L76 86L74 85L73 84L72 83L72 81L71 80L71 78L70 77L70 75L70 73L71 71L71 69L72 68L73 66L74 65L75 63L77 62L78 61L80 60L82 59L84 59L87 58L90 58L90 68L89 68L88 70L87 71L87 72L87 74L87 76L88 77L89 78L90 79L90 91L88 91ZM90 49L89 50L88 51L88 52L88 53L72 53L72 52L72 50L72 48L73 46L74 45L75 44L77 42L78 41L80 40L82 39L84 38L86 37L88 37L90 36L90 49Z","cyr":0},
     {"id":"pochoir-romain","l":"Pochoir romain","f":"Fantaisie","w":142,"d":"M5 84L28 28L28 45L21 63L28 63L28 69L18 69L12 84L21 84L21 90L-1 90L-1 84L5 84ZM44 17L72 84L79 84L79 90L45 90L45 84L52 84L46 69L36 69L36 63L43 63L36 45L36 17L44 17ZM140 84L140 90L115 90L115 83L114 85L113 86L111 88L111 82L112 81L113 81L114 80L114 78L115 77L115 76L115 74L115 63L111 63L111 58L115 58L115 53L115 52L115 49L114 48L114 47L113 46L112 45L111 44L111 37L115 37L118 38L120 39L122 40L124 41L126 42L128 43L129 45L130 47L131 48L132 51L132 53L133 55L133 58L133 84L140 84ZM103 91L102 91L100 91L96 91L94 91L93 91L91 90L90 90L88 89L87 88L86 87L85 86L84 85L83 83L83 82L82 80L82 79L82 77L82 75L82 73L82 71L83 69L83 67L84 66L85 64L86 63L88 62L90 61L91 60L93 59L96 59L98 58L100 58L103 58L103 64L102 65L102 66L101 67L100 68L99 70L99 71L99 74L99 75L99 77L99 78L100 80L101 81L101 81L102 82L103 83L103 91ZM103 42L101 42L99 43L97 43L95 44L94 46L93 47L92 49L91 51L86 51L86 40L89 39L94 38L99 37L103 37L103 42Z","cyr":0},
-    {"id":"filet","l":"Filet","f":"Fantaisie","w":121,"d":"M18 90L0 90L26 19L42 19L68 90L50 90L46 77L22 77L18 90ZM20 73L48 73L52 87L63 87L40 22L28 22L5 87L16 87L20 73ZM18 71L14 84L8 84L30 24L32 24L19 69L49 69L35 24L38 24L60 84L54 84L50 71L18 71ZM46 67L22 67L34 29L34 29L46 67ZM34 39L26 64L42 64L34 39ZM101 85L100 87L98 88L97 89L96 90L94 90L92 91L90 91L88 91L86 91L85 91L83 90L81 90L80 89L78 88L77 88L76 86L74 85L73 84L72 83L72 81L71 80L71 78L70 77L70 75L70 73L71 71L71 69L72 68L73 66L74 65L75 63L77 62L78 61L80 60L82 59L84 59L87 58L89 58L92 58L100 58L100 55L100 53L100 52L99 50L99 50L98 49L97 48L95 48L94 48L92 48L91 48L90 48L90 49L89 50L88 51L88 52L88 53L72 53L72 52L72 50L72 48L73 46L74 45L75 44L77 42L78 41L80 40L82 39L84 38L86 37L88 37L90 36L92 36L95 36L97 36L100 36L102 37L104 37L106 38L108 39L109 40L111 41L112 42L113 44L114 45L115 47L116 49L116 51L117 53L117 55L117 78L117 82L117 84L118 86L118 88L119 89L119 90L102 90L102 88L101 85ZM75 50L85 50L86 48L87 47L89 46L90 45L92 44L94 44L96 44L98 45L100 46L101 47L102 49L103 51L104 53L104 55L104 61L92 61L90 61L87 62L85 62L83 63L82 63L80 64L79 65L77 66L76 67L76 68L75 69L74 70L74 72L74 73L74 75L74 76L74 78L74 79L75 80L75 81L76 82L77 83L78 84L79 85L80 86L81 86L82 87L84 87L85 87L87 88L88 88L90 88L91 87L93 87L94 86L95 86L96 85L97 84L101 80L101 79L99 81L98 82L96 82L94 83L92 83L90 82L89 82L87 81L86 80L85 79L84 78L84 77L84 76L83 74L84 72L84 70L85 68L87 66L88 65L91 64L93 63L95 63L104 63L104 76L103 78L105 87L114 87L114 84L113 80L113 55L113 53L113 51L112 50L112 48L111 47L110 46L110 45L108 44L107 43L106 42L104 41L103 41L101 40L99 40L97 40L95 40L92 40L90 40L88 40L86 41L85 41L83 42L82 43L80 44L79 45L78 46L77 47L76 48L76 49L75 50ZM94 79L96 79L97 78L98 77L99 76L100 76L100 75L100 66L95 66L93 67L92 67L90 68L89 68L88 70L87 71L87 72L87 75L87 76L87 77L88 78L89 78L90 79L92 79L94 79ZM95 42L95 42L99 42L100 42L102 43L104 43L105 44L106 45L107 45L108 46L109 47L109 48L110 49L110 50L111 52L111 53L111 55L111 78L111 82L112 84L106 84L105 78L106 76L106 55L106 52L105 50L104 48L103 46L101 44L99 43L95 42ZM85 64L83 66L82 69L81 72L81 74L81 76L82 77L82 78L82 79L83 80L84 81L85 83L86 83L88 84L89 84L92 85L88 85L87 85L84 85L82 84L80 83L78 81L77 80L76 78L76 76L76 75L76 74L76 72L76 71L77 70L78 69L78 68L79 68L80 67L81 66L82 65L85 64ZM79 48L80 46L81 46L83 45L84 44L86 43L87 43L91 42L91 42L87 44L86 45L84 47L84 48L79 48Z","cyr":0},
+    {"id":"filet","l":"Filet creux","f":"Fantaisie","w":121,"d":"M18 90L0 90L26 19L42 19L68 90L50 90L46 77L22 77L18 90ZM20 73L48 73L52 87L63 87L40 22L28 22L5 87L16 87L20 73ZM18 71L14 84L8 84L30 24L32 24L19 69L49 69L35 24L38 24L60 84L54 84L50 71L18 71ZM46 67L22 67L34 29L34 29L46 67ZM34 39L26 64L42 64L34 39ZM101 85L100 87L98 88L97 89L96 90L94 90L92 91L90 91L88 91L86 91L85 91L83 90L81 90L80 89L78 88L77 88L76 86L74 85L73 84L72 83L72 81L71 80L71 78L70 77L70 75L70 73L71 71L71 69L72 68L73 66L74 65L75 63L77 62L78 61L80 60L82 59L84 59L87 58L89 58L92 58L100 58L100 55L100 53L100 52L99 50L99 50L98 49L97 48L95 48L94 48L92 48L91 48L90 48L90 49L89 50L88 51L88 52L88 53L72 53L72 52L72 50L72 48L73 46L74 45L75 44L77 42L78 41L80 40L82 39L84 38L86 37L88 37L90 36L92 36L95 36L97 36L100 36L102 37L104 37L106 38L108 39L109 40L111 41L112 42L113 44L114 45L115 47L116 49L116 51L117 53L117 55L117 78L117 82L117 84L118 86L118 88L119 89L119 90L102 90L102 88L101 85ZM75 50L85 50L86 48L87 47L89 46L90 45L92 44L94 44L96 44L98 45L100 46L101 47L102 49L103 51L104 53L104 55L104 61L92 61L90 61L87 62L85 62L83 63L82 63L80 64L79 65L77 66L76 67L76 68L75 69L74 70L74 72L74 73L74 75L74 76L74 78L74 79L75 80L75 81L76 82L77 83L78 84L79 85L80 86L81 86L82 87L84 87L85 87L87 88L88 88L90 88L91 87L93 87L94 86L95 86L96 85L97 84L101 80L101 79L99 81L98 82L96 82L94 83L92 83L90 82L89 82L87 81L86 80L85 79L84 78L84 77L84 76L83 74L84 72L84 70L85 68L87 66L88 65L91 64L93 63L95 63L104 63L104 76L103 78L105 87L114 87L114 84L113 80L113 55L113 53L113 51L112 50L112 48L111 47L110 46L110 45L108 44L107 43L106 42L104 41L103 41L101 40L99 40L97 40L95 40L92 40L90 40L88 40L86 41L85 41L83 42L82 43L80 44L79 45L78 46L77 47L76 48L76 49L75 50ZM94 79L96 79L97 78L98 77L99 76L100 76L100 75L100 66L95 66L93 67L92 67L90 68L89 68L88 70L87 71L87 72L87 75L87 76L87 77L88 78L89 78L90 79L92 79L94 79ZM95 42L95 42L99 42L100 42L102 43L104 43L105 44L106 45L107 45L108 46L109 47L109 48L110 49L110 50L111 52L111 53L111 55L111 78L111 82L112 84L106 84L105 78L106 76L106 55L106 52L105 50L104 48L103 46L101 44L99 43L95 42ZM85 64L83 66L82 69L81 72L81 74L81 76L82 77L82 78L82 79L83 80L84 81L85 83L86 83L88 84L89 84L92 85L88 85L87 85L84 85L82 84L80 83L78 81L77 80L76 78L76 76L76 75L76 74L76 72L76 71L77 70L78 69L78 68L79 68L80 67L81 66L82 65L85 64ZM79 48L80 46L81 46L83 45L84 44L86 43L87 43L91 42L91 42L87 44L86 45L84 47L84 48L79 48Z","cyr":0},
     {"id":"pixel","l":"Pixel","f":"Fantaisie","w":120,"d":"M0 30L10 30L10 20L40 20L40 30L50 30L50 90L40 90L40 60L10 60L10 90L0 90L0 30ZM40 30L10 30L10 50L40 50L40 30ZM60 20L100 20L100 30L110 30L110 50L100 50L100 60L110 60L110 80L100 80L100 90L60 90L60 20ZM100 80L100 60L70 60L70 80L100 80ZM100 50L100 30L70 30L70 50L100 50Z","cyr":0}
   ];
   var POL_BY = {}; POLICES.forEach(function (p) { POL_BY[p.id] = p; });
@@ -766,16 +766,18 @@ earcut.flatten = function (data) {
   glob.PLET = PLET;
 
   var TEINTES = { ltFace: [226, 96, 42], ltChant: [238, 236, 230], ltDos: [120, 122, 126], ltSupport: [64, 67, 72] };
-  var FINISH_ELEMS = [ { id: "ltFace", l: "Face des lettres" }, { id: "ltChant", l: "Chant des lettres" }, { id: "ltDos", l: "Dos des lettres" }, { id: "ltSupport", l: "Support" } ];
-  var RELIEFS = [ { id: "plein", l: "Pleine" }, { id: "boitier", l: "Boîtier" }, { id: "contour", l: "Contour" }, { id: "neon", l: "Tube (néon)" }, { id: "ajoure", l: "Ajourée dans une plaque" } ];
-  var SUPPORTS = [ { id: "aucun", l: "Aucun" }, { id: "plaque", l: "Plaque" }, { id: "rails", l: "Deux rails" }, { id: "socle", l: "Socle" } ];
+  var FINISH_ELEMS = [ { id: "ltFace", l: "Face des lettres" }, { id: "ltChant", l: "Chant des lettres" }, { id: "ltDos", l: "Dos des lettres" }, { id: "ltSupport", l: "Support des lettres" } ];
+  /* l : nom du choix (désignation, IFC) ; p : libellé du panneau, quand le mot seul a déjà un autre sens dans le dictionnaire de l'app
+     (« Pleine » y est un mur plein, « Socle » une plinthe, « Filet » un filet de but…) */
+  var RELIEFS = [ { id: "plein", l: "Pleine", p: "Lettre pleine" }, { id: "boitier", l: "Boîtier" }, { id: "contour", l: "Contour" }, { id: "neon", l: "Tube (néon)" }, { id: "ajoure", l: "Ajourée dans une plaque" } ];
+  var SUPPORTS = [ { id: "aucun", l: "Aucun" }, { id: "plaque", l: "Plaque" }, { id: "rails", l: "Deux rails" }, { id: "socle", l: "Socle", p: "Socle continu" } ];
   var ZERO = { cPlan: 0, cElev: 0, cHaut: 0, torsion: 0, montee: 0, ondP: 0, ondE: 0, ondN: 2, profil: "aucun", profilK: 50 };
   /* m : montée, ondulations en multiples de la hauteur de capitale */
   var CINTRES = [
     { l: "Droit" }, { l: "Arche", s: { cElev: 130 } }, { l: "Sourire", s: { cElev: -100 } }, { l: "Cercle", s: { cElev: 320 } },
     { l: "Autour d'un poteau", s: { cPlan: 200 } }, { l: "Mur concave", s: { cPlan: -110 } }, { l: "Rouleau", s: { cHaut: 140 } }, { l: "Oblique", s: { cPlan: 100, cElev: 80 } },
     { l: "Hélice", s: { cPlan: 460 }, m: { montee: 2.2 } }, { l: "Torsade", s: { torsion: 180 } }, { l: "Vague", s: { ondN: 2 }, m: { ondE: 0.25 } }, { l: "Drapeau", s: { ondN: 2 }, m: { ondP: 0.35 } },
-    { l: "Bombé", s: { profil: "bombe", profilK: 70 } }, { l: "Perspective", s: { profil: "croissant", profilK: 120 } }
+    { l: "Bombé au milieu", s: { profil: "bombe", profilK: 70 } }, { l: "Perspective", s: { profil: "croissant", profilK: 120 } }
   ];
 
   function borne(v, a, b, d) { v = +v; if (!isFinite(v)) v = d; return Math.max(a, Math.min(b, v)); }
@@ -1380,37 +1382,50 @@ earcut.flatten = function (data) {
     return glob.DIMS;
   }
 
-  var f2 = function (v, d) { return (+v || 0).toFixed(d == null ? 2 : d).replace(".", ","); }, f0 = function (v) { return String(Math.round(+v || 0)); };
+  /* Les phrases qui portent des valeurs sont composées ICI, dans la langue affichée : dit(gabarit français, valeurs, langue). Le gabarit entier est
+     une clé de data/i18n-plus ; les valeurs sont posées après, si bien qu'un texte saisi (l'enseigne, sa désignation) ne passe jamais au dictionnaire.
+     L'élément qui les reçoit porte data-nom : translateDOM n'y revient pas. Les libellés fixes, eux, restent en français et c'est translateDOM qui les traduit. */
+  function langue() { try { return typeof LANG === "string" && LANG ? LANG : "fr"; } catch (e) { return "fr"; } }
+  function dit(k, v, lg) {
+    var t = null; lg = lg || langue();
+    if (lg !== "fr") try { t = glob.BPO_TRAD ? glob.BPO_TRAD(k, lg) : null; } catch (e) {}
+    return (t == null ? k : t).replace(/\{(\d)\}/g, function (m, i) { return v && v[i] != null ? v[i] : m; });
+  }
+  /* 1 lettre, 2 lettres : deux gabarits en français, une tournure sans accord dans les langues qui déclinent */
+  function compte(n, un, plus, lg) { return dit(n > 1 ? plus : un, [n], lg); }
+  var f2 = function (v, d, lg) { var t = (+v || 0).toFixed(d == null ? 2 : d); return /^(en|zh|ja|hi|ar)$/.test(lg || langue()) ? t : t.replace(".", ","); }, f0 = function (v) { return String(Math.round(+v || 0)); };
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function court(P) { var t = texteDe(P).replace(/\s+/g, " ").trim(); return t.length > 40 ? t.slice(0, 39) + "…" : t; }
   function nom() { var t = court(PLET).normalize("NFD").replace(/[^A-Za-z0-9 _-]/g, "").trim().slice(0, 24); return "Lettrage " + (t ? t + " " : "") + "BPO"; }
-  function cintreTxt(D) {
+  function cintreTxt(D, lg) {
     var L = [], P = D.P;
-    [["en plan", D.plan], ["en élévation", D.elev], ["de haut en bas", D.haut]].forEach(function (c) { if (c[1] && Math.abs(c[1][0]) > 1e-3) L.push(c[0] + " " + f0(c[1][0] / RAD) + "° (rayon " + f2(1 / Math.abs(c[1][1])) + " m)"); });
-    if (+P.torsion) L.push("torsion " + f0(P.torsion) + "°");
-    if (+P.montee) L.push("montée " + f0(P.montee) + " cm");
-    if (+P.ondP || +P.ondE) L.push(f0(P.ondN) + " ondulation" + (P.ondN > 1 ? "s" : ""));
-    return L;
+    [["en plan {0}° (rayon {1} m)", D.plan], ["en élévation {0}° (rayon {1} m)", D.elev], ["de haut en bas {0}° (rayon {1} m)", D.haut]].forEach(function (c) { if (c[1] && Math.abs(c[1][0]) > 1e-3) L.push(dit(c[0], [f0(c[1][0] / RAD), f2(1 / Math.abs(c[1][1]), 2, lg)], lg)); });
+    if (+P.torsion) L.push(dit("torsion {0}°", [f0(P.torsion)], lg));
+    if (+P.montee) L.push(dit("montée {0} cm", [f0(P.montee)], lg));
+    if (+P.ondP || +P.ondE) L.push(compte(Math.round(+P.ondN || 0), "{0} ondulation", "{0} ondulations", lg));
+    return L.join(", ");
   }
-  function designation(P, auto) {
+  /* en français sauf demande : c'est elle que l'IFC emporte. lg : langue du panneau */
+  function designation(P, auto, lg) {
     P = P || PLET; if (!auto && P.designation && String(P.designation).trim()) return String(P.designation).trim();
-    var D = mesures(P), C; if (D.vide) return "Lettrage en relief"; D.P = P; C = cintreTxt(D);
-    return "Lettrage en relief « " + court(P) + " », " + D.n + " lettre" + (D.n > 1 ? "s" : "") + ", capitales de " + f0(D.cap * 1000) + " mm, " + lib(RELIEFS, P.relief).toLowerCase() + ", " + (P.relief === "neon" ? "tube de " + f0(P.tube) : "épaisseur " + f0(D.ep * 1000)) + " mm"
-      + (C.length ? ", cintré " + C.join(", ") : "") + (D.support !== "aucun" ? ", sur " + lib(SUPPORTS, D.support).toLowerCase() : "");
+    lg = lg || "fr"; var D = mesures(P), C; if (D.vide) return dit("Lettrage en relief", null, lg); D.P = P; C = cintreTxt(D, lg);
+    return [dit("Lettrage en relief « {0} »", [court(P)], lg), compte(D.n, "{0} lettre", "{0} lettres", lg), dit("capitales de {0} mm", [f0(D.cap * 1000)], lg), dit(lib(RELIEFS, P.relief).toLowerCase(), null, lg),
+      P.relief === "neon" ? dit("tube de {0} mm", [f0(P.tube)], lg) : dit("épaisseur {0} mm", [f0(D.ep * 1000)], lg)]
+      .concat(C ? [dit("cintré {0}", [C], lg)] : [], D.support !== "aucun" ? [dit("sur " + lib(SUPPORTS, D.support).toLowerCase(), null, lg)] : []).join(", ");
   }
   function recapHTML() {
-    var P = PLET, D = mesures(P), id = policeDe(P.police), w = "", al = function (t) { w += '<div style="color:#e08a2e;margin-top:3px;">⚠ ' + t + "</div>"; }; D.P = P;
-    if (D.vide) return "Écrivez un texte.";
+    var P = PLET, D = mesures(P), id = policeDe(P.police), w = "", al = function (t) { w += '<div data-nom style="color:#e08a2e;margin-top:3px;">⚠ ' + t + "</div>"; }; D.P = P;
+    if (D.vide) return dit("Écrivez un texte.");
     var C = cintreTxt(D);
-    if (D.gabarit) al(ECHEC[id] ? "Typographie non chargée : gabarit provisoire. Vérifiez la connexion." : "Chargement de la typographie…");
-    if (D.manque.length) al("Absent de cette typographie : " + esc(D.manque.join(" ")));
-    if (D.serre) al("Cintrage retenu au rayon le plus serré possible pour ces lettres.");
-    if (D.reduit) al("Trait, biseau ou graisse réduit sur les lettres trop fines.");
-    if (D.chevauche) al("Des lettres se touchent : écartez l'interlettre pour une découpe nette.");
-    if (D.ilots) al(D.ilots + " îlot" + (D.ilots > 1 ? "s" : "") + " sans attache (le cœur des O, A, R…) : la typographie Pochoir les évite.");
-    if (D.allege) al("Texte long : courbes allégées pour rester fluide.");
-    return "<b>" + D.n + " lettre" + (D.n > 1 ? "s" : "") + "</b> · " + esc(POL_BY[id].l) + " · hors tout " + f2(D.w) + " × " + f2(D.d) + " × " + f2(D.h) + " m<br>"
-      + "Surface des faces " + f2(D.surface) + " m² · longueur de découpe " + f2(D.decoupe, 1) + " m" + (C.length ? "<br>Cintré " + C.join(", ") : "") + w;
+    if (D.gabarit) al(dit(ECHEC[id] ? "Typographie non chargée : gabarit provisoire. Vérifiez la connexion." : "Chargement de la typographie…"));
+    if (D.manque.length) al(dit("Absent de cette typographie : {0}", [esc(D.manque.join(" "))]));
+    if (D.serre) al(dit("Cintrage retenu au rayon le plus serré possible pour ces lettres."));
+    if (D.reduit) al(dit("Trait, biseau ou graisse réduit sur les lettres trop fines."));
+    if (D.chevauche) al(dit("Des lettres se touchent : écartez l'interlettre pour une découpe nette."));
+    if (D.ilots) al(compte(D.ilots, "{0} îlot sans attache (le cœur des O, A, R…) : la typographie Pochoir les évite.", "{0} îlots sans attache (le cœur des O, A, R…) : la typographie Pochoir les évite."));
+    if (D.allege) al(dit("Texte long : courbes allégées pour rester fluide."));
+    return "<b data-nom>" + compte(D.n, "{0} lettre", "{0} lettres") + "</b> · " + dit(POL_BY[id].l) + " · " + dit("hors tout {0} × {1} × {2} m", [f2(D.w), f2(D.d), f2(D.h)]) + "<br>"
+      + dit("Surface des faces {0} m²", [f2(D.surface)]) + " · " + dit("longueur de découpe {0} m", [f2(D.decoupe, 1)]) + (C ? "<br>" + dit("Cintré {0}", [C]) : "") + w;
   }
   function paramsExport() { return glob._PART_ACTIF && glob._PART_PARAMS && typeof glob._PART_PARAMS === "object" ? Object.assign({}, PLET, glob._PART_PARAMS) : PLET; }
   var asc = function (s) { return (typeof glob._plAscii === "function" ? glob._plAscii : String)(s); };
@@ -1439,17 +1454,17 @@ earcut.flatten = function (data) {
   function buildUI() {
     var P = PLET, self = buildUI, S = function (label, unit, key, min, max, step, sfx) { return { type: "slider", label: label, unit: unit, key: key, min: min, max: max, step: step || 1, suffix: sfx }; }, C = function (label, key, o) { return { type: "choice", label: label, key: key, options: o.map(function (x) { return { id: x[0], l: x[1] }; }) }; }, N = function (t) { return { type: "note", text: t }; };
     if (!P.lettres || typeof P.lettres !== "object") P.lettres = {};
-    var sens = function (a, b) { return function (v) { return +v > 0 ? a : +v < 0 ? b : ""; }; }, plaque = P.relief === "ajoure", G = [];
+    var sens = function (a, b) { return function (v) { return +v ? dit(+v > 0 ? a : b) : ""; }; }, plaque = P.relief === "ajoure", G = [];
     G.push({ title: "Typographie", fields: [N('<div id="lt-polices"></div>'), C("Casse", "casse", [["tel", "Comme écrit"], ["maj", "MAJUSCULES"], ["min", "minuscules"]]),
-      C("Sens", "sens", [["h", "Horizontal"], ["v", "Lettres empilées"]])].concat(P.sens === "v" ? [] : [C("Alignement des lignes", "align", [["gauche", "Gauche"], ["centre", "Centré"], ["droite", "Droite"], ["justifie", "Justifié"]])]) });
+      C("Sens du texte", "sens", [["h", "Horizontal"], ["v", "Lettres empilées"]])].concat(P.sens === "v" ? [] : [C("Alignement des lignes", "align", [["gauche", "À gauche"], ["centre", "Centré"], ["droite", "À droite"], ["justifie", "Justifié"]])]) });
     G.push({ title: "Taille et espacement", fields: [S("Hauteur des capitales", "cm", "h", 2, 500), S("Largeur des lettres", "%", "largeur", 40, 250), S("Graisse ajoutée", "mm", "gras", -30, 60), S("Interlettre", "%", "inter", -20, 150), S("Espace entre les mots", "%", "mots", 30, 300, 5), S("Interligne", "%", "ligne", 90, 350, 5), S("Inclinaison", "°", "ital", -35, 35)] });
-    var R = [C("Fabrication", "relief", RELIEFS.map(function (r) { return [r.id, r.l]; }))];
+    var R = [C("Fabrication", "relief", RELIEFS.map(function (r) { return [r.id, r.p || r.l]; }))];
     if (P.relief === "neon") R.push(S("Diamètre du tube", "mm", "tube", 4, 120)); else R.push(S("Épaisseur", "cm", "ep", 0.2, 200, 0.1));
     if (P.relief === "plein") { R.push(C("Arêtes de la face", "arete", [["vive", "Vives"], ["chanfrein", "Chanfrein"], ["arrondi", "Arrondies"]])); if (P.arete !== "vive") R.push(S("Taille de l'arête", "mm", "biseau", 1, 100)); }
     if (P.relief === "contour" || P.relief === "boitier") R.push(S(P.relief === "contour" ? "Largeur du trait" : "Largeur du rebord", "mm", "trait", 1, 100));
     if (P.relief === "boitier") R.push(S("Retrait de la face", "mm", "retrait", 0, 150));
-    R.push(C("Finesse des courbes", "qualite", [["eco", "Légère"], ["normale", "Normale"], ["fine", "Fine"]]));
-    G.push({ title: "Relief", fields: R });
+    R.push(C("Finesse des courbes", "qualite", [["eco", "Légère"], ["normale", "Normale"], ["fine", "Très fine"]]));
+    G.push({ title: "Relief des lettres", fields: R });
     var K = [N('<div id="lt-cintres"></div>'), S("En plan", "°", "cPlan", -720, 720, 1, sens("autour d'un poteau", "au creux d'un mur")), S("En élévation", "°", "cElev", -360, 360, 1, P.sens === "v" ? sens("vers la droite", "vers la gauche") : sens("arche", "sourire")), S("De haut en bas", "°", "cHaut", -330, 330, 1, sens("bombé vers l'avant", "creusé")), S("Torsion", "°", "torsion", -720, 720), S(P.sens === "v" ? "Dévers d'un bout à l'autre" : "Montée d'un bout à l'autre", "cm", "montee", -500, 500),
       S("Ondulation en plan", "cm", "ondP", 0, 200), S("Ondulation en élévation", "cm", "ondE", 0, 200), S("Nombre d'ondes", "", "ondN", 1, 12), C("Hauteur le long du texte", "profil", [["aucun", "Constante"], ["bombe", "Bombée"], ["pince", "Pincée"], ["croissant", "Croissante"], ["decroissant", "Décroissante"]])];
     if (P.profil !== "aucun") K.push(S("Variation de hauteur", "%", "profilK", 5, 300, 5));
@@ -1458,7 +1473,7 @@ earcut.flatten = function (data) {
     G.push({ title: "Cintrage", fields: K });
     var Q = [C("Couleur des faces", "coul", [["une", "Une seule"], ["alterne", "Alternées"], ["degrade", "Dégradé"], ["arc", "Arc-en-ciel"]])];
     if (P.coul === "alterne") { Q.push(C("Nombre de couleurs", "nCoul", [[2, "2"], [3, "3"], [4, "4"]])); for (var i = 1; i <= Math.round(borne(P.nCoul, 2, 4, 3)); i++) Q.push({ type: "color", label: "Couleur " + i, key: "c" + i }); }
-    if (P.coul === "degrade") Q.push({ type: "color", label: "De", key: "c1" }, { type: "color", label: "À", key: "c2" });
+    if (P.coul === "degrade") Q.push({ type: "color", label: "Couleur de départ", key: "c1" }, { type: "color", label: "Couleur d'arrivée", key: "c2" });
     Q.push(C("Chant", "chant", [["propre", "Sa propre couleur"], ["face", "Couleur de la face"]]), N("Une seule couleur, chant, dos et support : teintes RAL et matières dans Finitions."));
     G.push({ title: "Couleurs", fields: Q });
     G.push({ title: "Lettre par lettre", fields: [N('<div id="lt-lettres"></div>'), S("Hauteur de cette lettre", "%", "h", 20, 400, 5), S("Épaisseur de cette lettre", "%", "ep", 10, 600, 5), S("Décalage horizontal", "cm", "dx", -200, 200), S("Décalage vertical", "cm", "dy", -200, 200), S("Rotation", "°", "r", -180, 180), N('<div id="lt-lettre-bas"></div>')] });
@@ -1466,9 +1481,9 @@ earcut.flatten = function (data) {
     Object.keys(DEF).forEach(function (k) { Object.defineProperty(ed, k, { get: function () { var o = lettreDe(P, _sel); return o && o[k] != null ? o[k] : DEF[k]; }, set: function (v) {
       var o = Object.assign({}, lettreDe(P, _sel) || {}); if (v === DEF[k]) delete o[k]; else o[k] = v; var L = Object.assign({}, P.lettres); if (Object.keys(o).length) L[_sel] = o; else delete L[_sel]; P.lettres = L; } }); });
     G[G.length - 1].fields.forEach(function (f) { if (f.type === "slider") f.obj = ed; });
-    var U = plaque ? [S("Marge de la plaque", "cm", "marge", 1, 200), S("Rayon des angles", "cm", "rayon", 0, 100)] : [C("Support", "support", SUPPORTS.map(function (s) { return [s.id, s.l]; }))];
+    var U = plaque ? [S("Marge de la plaque", "cm", "marge", 1, 200), S("Rayon des angles", "cm", "rayon", 0, 100)] : [C("Support des lettres", "support", SUPPORTS.map(function (s) { return [s.id, s.p || s.l]; }))];
     if (!plaque && P.support !== "aucun") { if (P.support !== "rails") U.push(S("Débord du support", "cm", "marge", 0, 200)); U.push(S("Épaisseur du support", "cm", "supEp", 0.2, 60, 0.1)); if (P.support === "plaque") U.push(S("Écart derrière les lettres", "cm", "ecart", 0, 50, 0.5), S("Rayon des angles", "cm", "rayon", 0, 100)); }
-    U.push(C("Pose", "pose", [["debout", "Debout"], ["couche", "À plat"]]), S("Hauteur du bas", "cm", "hBas", 0, 3000));
+    U.push(C("Pose", "pose", [["debout", "Debout"], ["couche", "Posé à plat"]]), S("Hauteur du bas", "cm", "hBas", 0, 3000));
     G.push({ title: "Support et pose", fields: U });
     glob.buildObjUI(P, G, self);
     if (typeof glob.undoOnView === "function") glob.undoOnView();
@@ -1477,12 +1492,12 @@ earcut.flatten = function (data) {
     /* le texte et le récapitulatif, en tête */
     var tz = el("div", "margin:0 0 8px"); tz.className = "fld"; tz.innerHTML = '<div class="fh"><label for="lt-texte">Texte</label></div>';
     var ta = el("textarea", "width:100%;box-sizing:border-box;min-height:58px;resize:vertical;font:500 16px/1.35 system-ui,sans-serif;background:var(--p2);color:var(--tx);border:1px solid var(--ln);border-radius:5px;padding:7px 8px;");
-    ta.id = "lt-texte"; ta.maxLength = MAX_CAR; ta.value = P.texte; ta.spellcheck = false; ta.placeholder = "Votre texte, sur une ou plusieurs lignes"; ta.setAttribute("data-noi18n", "1");
+    ta.id = "lt-texte"; ta.maxLength = MAX_CAR; ta.value = P.texte; ta.spellcheck = false; ta.dir = "auto"; ta.placeholder = "Votre texte, sur une ou plusieurs lignes";
     ta.oninput = function () { P.texte = ta.value; refait(false); };
     ta.onchange = function () { refait(true); };
     ta.onkeydown = function (e) { e.stopPropagation(); };
     tz.appendChild(ta);
-    var rc = el("div", "margin:0 0 8px;line-height:1.45;", recapHTML()); rc.className = "exp-note"; rc.id = "lt-recap"; vivant(function () { rc.innerHTML = recapHTML(); });
+    var rc = el("div", "margin:0 0 8px;line-height:1.45;", recapHTML()); rc.className = "exp-note"; rc.id = "lt-recap"; rc.setAttribute("data-nom", ""); vivant(function () { rc.innerHTML = recapHTML(); });
     host.insertBefore(rc, host.firstChild); host.insertBefore(tz, host.firstChild);
 
     /* les typographies, chacune dans son dessin */
@@ -1502,8 +1517,8 @@ earcut.flatten = function (data) {
     function lettres() { return Array.from(texteDe(P)).filter(function (c) { return !/\s/.test(c); }); }
     function rangee() {
       var L = lettres(), c = L.join("") + "|" + _sel + JSON.stringify(P.lettres); if (c === vu || !hl) return; vu = c; if (_sel >= L.length) _sel = Math.max(0, L.length - 1);
-      hl.innerHTML = ""; var w = el("div", "display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px;max-height:140px;overflow:auto;"); w.setAttribute("data-noi18n", "1"); hl.appendChild(w);
-      L.forEach(function (ch, i) { var o = lettreDe(P, i), b = el("button", "min-width:30px;height:30px;padding:0 6px;border-radius:5px;cursor:pointer;font:600 14px system-ui,sans-serif;background:var(--p2);color:var(--tx);border:1px solid " + (i === _sel ? "var(--am)" : "var(--ln)") + ";" + (o ? "text-decoration:underline;" : "")); b.type = "button"; b.textContent = ch; b.title = "Lettre " + (i + 1); b.setAttribute("aria-pressed", String(i === _sel)); b.onclick = function () { _sel = i; self(); }; w.appendChild(b); });
+      hl.innerHTML = ""; var w = el("div", "display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px;max-height:140px;overflow:auto;"); w.dir = "auto"; hl.appendChild(w);      // les lettres dans le sens du texte, même quand le panneau se lit de droite à gauche
+      L.forEach(function (ch, i) { var o = lettreDe(P, i), b = el("button", "min-width:30px;height:30px;padding:0 6px;border-radius:5px;cursor:pointer;font:600 14px system-ui,sans-serif;background:var(--p2);color:var(--tx);border:1px solid " + (i === _sel ? "var(--am)" : "var(--ln)") + ";" + (o ? "text-decoration:underline;" : "")); b.type = "button"; b.setAttribute("data-nom", ""); b.textContent = ch; b.title = "Lettre " + (i + 1); b.setAttribute("aria-pressed", String(i === _sel)); b.onclick = function () { _sel = i; self(); }; w.appendChild(b); });
     }
     rangee(); vivant(rangee);
     if (hb) {
@@ -1514,11 +1529,13 @@ earcut.flatten = function (data) {
     }
     /* la désignation libre */
     var dz = el("div", "margin-top:8px", '<div class="fh"><label for="lt-designation">Désignation (vide = automatique)</label></div>'); dz.className = "fld";
-    var inp = el("input", "width:100%;box-sizing:border-box;font-size:11px;background:var(--p2);color:var(--tx);border:1px solid var(--ln);border-radius:4px;padding:4px;"); inp.type = "text"; inp.id = "lt-designation"; inp.value = P.designation || ""; inp.placeholder = designation(P, true);
-    inp.onchange = function () { P.designation = inp.value; glob.DIRTY = true; if (typeof glob.undoSchedule === "function") glob.undoSchedule(); }; vivant(function () { inp.__fr_placeholder = inp.placeholder = designation(P, true); });
+    var inp = el("input", "width:100%;box-sizing:border-box;font-size:11px;background:var(--p2);color:var(--tx);border:1px solid var(--ln);border-radius:4px;padding:4px;"); inp.type = "text"; inp.id = "lt-designation"; inp.dir = "auto"; inp.setAttribute("data-nom", ""); inp.value = P.designation || ""; inp.placeholder = designation(P, true, langue());
+    inp.onchange = function () { P.designation = inp.value; glob.DIRTY = true; if (typeof glob.undoSchedule === "function") glob.undoSchedule(); }; vivant(function () { inp.__fr_placeholder = inp.placeholder = designation(P, true, langue()); });
     dz.appendChild(inp); host.appendChild(dz);
   }
   glob.buildLettrageUI = buildUI;
+  /* langue choisie, ou dictionnaire arrivé : ce que le module compose lui-même est redit (récapitulatif, désignation proposée, suffixes) */
+  if (typeof document !== "undefined") ["bpo-lang", "bpo-i18n-plus"].forEach(function (n) { document.addEventListener(n, function () { setTimeout(function () { try { if (document.getElementById("lt-recap")) (glob._sfxUpd || []).forEach(function (u) { u(); }); } catch (e) {} }, 0); }); });
 
   var API = { PLET: PLET, POLICES: POLICES, RELIEFS: RELIEFS, SUPPORTS: SUPPORTS, CINTRES: CINTRES, cintreSet: cintreSet, police: police, FONTS: FONTS, geometrie: geometrie, compose: compose, groupes: groupes, mesures: mesures, build: build, buildUI: buildUI, finishElems: finishElems,
     nom: nom, designation: designation, recapHTML: recapHTML, ifcDesc: ifcDesc, ifcProps: ifcProps, sig: sig, TEINTES: TEINTES, VER: VER };
