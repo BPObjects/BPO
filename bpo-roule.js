@@ -1,10 +1,11 @@
 /* BPO - VEHICULES EN MOUVEMENT DANS LA SCENE (28/12/2026, AL : « animer les vehicules, faire tourner les roues, meme combat que les
    personnages avec parcours, un parcours automatique sur la route, et suivre la pente »).
-   Trois morceaux : TABLE (les roues de chaque paquet data/vehicules, produite par CODE/vehicules-animes/outils), le calcul (trajectoire, vitesse,
-   sol, reseau des routes : sans navigateur), la scene.
+   Quatre morceaux : TABLE (les roues de chaque paquet data/vehicules, produite par CODE/vehicules-animes/outils), le calcul (trajectoire, vitesse,
+   sol, reseau des routes : sans navigateur), la circulation (idem), la scene.
    REGLES
    - meme horloge que les personnages et les rotors (bpo-humains-anim.js) : « Animer », « Pause », « Revenir au depart » et le film les pilotent ;
-     la place d'un vehicule ne depend que de l'heure, un film refait donne les memes images ;
+     les vehicules au sol se voient, gardent leurs distances et se cedent le passage (trafic.js, 28/12/2026) : un pas de calcul tous les dixiemes de seconde
+     depuis le depart, quel que soit le rythme de l'affichage, si bien qu'un film refait donne les memes images ; un bateau ou un appareil en vol suit son horaire ;
    - le mouvement ne passe jamais par les parametres de l'objet : scnModel() rend la place du moment, chaque roue a ses tampons et sa matrice ;
    - inst.anim = { roule: 'trace' | 'route', trace, boucle, fin, plat, gauche, v } est la seule chose enregistree ;
    - un paquet refait n'a plus le meme nombre de faces : ses roues ne tournent plus, il roule quand meme. */
@@ -263,8 +264,10 @@ function trajet(o) {
   T.t0 = T.T[T.i0]; return T; }
 /* instant u du trajet : { x, z, y (origine du modele), cap, pit, rol, bra, R (angles des roues) } */
 function lit(T, u, rend) { var N = T.n, tour = 0; if (u > T.D) { if (T.repete) { var d = T.D - T.t0; tour = Math.floor((u - T.t0) / d); u = T.t0 + (u - T.t0 - tour * d); } else u = T.D; } if (u < 0) u = 0;
-  var a = 0, b = N; while (b - a > 1) { var m = a + b >> 1; T.T[m] <= u ? a = m : b = m; } var dt = T.T[a + 1] - T.T[a] || 1, p = Math.max(0, Math.min(1, (u - T.T[a]) / dt)), s = T.v[a] + T.v[a + 1], f = s > 1e-3 ? (2 * T.v[a] * p + (T.v[a + 1] - T.v[a]) * p * p) / s : p, g = function (t) { return t[a] + (t[a + 1] - t[a]) * f; };
-  var cap = g(T.cap), pit = g(T.pit), e = -T.B; rend = rend || {}; rend.cap = cap; rend.pit = pit; rend.rol = g(T.rol); rend.bra = Math.max(-.66, Math.min(.66, g(T.bra))); rend.x = g(T.rx) + Math.cos(cap) * Math.cos(pit) * e; rend.z = g(T.rz) + Math.sin(cap) * Math.cos(pit) * e; rend.y = g(T.y) + Math.sin(pit) * e; rend.R = T.R.map(function (W) { return g(W) + tour * (W[N] - W[T.i0]); }); rend.s = (a + f) * T.h; rend.v = T.v[a] + (T.v[a + 1] - T.v[a]) * p; return rend; }
+  var a = 0, b = N; while (b - a > 1) { var m = a + b >> 1; T.T[m] <= u ? a = m : b = m; } var dt = T.T[a + 1] - T.T[a] || 1, p = Math.max(0, Math.min(1, (u - T.T[a]) / dt)), s = T.v[a] + T.v[a + 1], f = s > 1e-3 ? (2 * T.v[a] * p + (T.v[a + 1] - T.v[a]) * p * p) / s : p; rend = litS(T, a, f, tour, rend); rend.v = T.v[a] + (T.v[a + 1] - T.v[a]) * p; return rend; }
+/* a l'abscisse (a + f) * h, au tour <tour> */
+function litS(T, a, f, tour, rend) { var N = T.n, g = function (t) { return t[a] + (t[a + 1] - t[a]) * f; };
+  var cap = g(T.cap), pit = g(T.pit), e = -T.B; rend = rend || {}; rend.cap = cap; rend.pit = pit; rend.rol = g(T.rol); rend.bra = Math.max(-.66, Math.min(.66, g(T.bra))); rend.x = g(T.rx) + Math.cos(cap) * Math.cos(pit) * e; rend.z = g(T.rz) + Math.sin(cap) * Math.cos(pit) * e; rend.y = g(T.y) + Math.sin(pit) * e; rend.R = T.R.map(function (W) { return g(W) + tour * (W[N] - W[T.i0]); }); rend.s = (a + f) * T.h; return rend; }
 /* cap, tangage, roulis -> rotX, rotY, rotZ de scnModel() (Y puis X puis Z), en degres */
 function euler(cap, pit, rol, av) { var c = Math.cos(cap), s = Math.sin(cap), a = Math.cos(pit), b = Math.sin(pit), d = Math.cos(rol), e = Math.sin(rol),
   X = [c * a, b, s * a], Z = [c * b * e - s * d, -a * e, s * b * e + c * d], Y = [-c * b * d - s * e, a * d, -s * b * d + c * e]; if (av < 0) { X = X.map(function (v) { return -v; }); Z = Z.map(function (v) { return -v; }); }
@@ -273,32 +276,118 @@ function euler(cap, pit, rol, av) { var c = Math.cos(cap), s = Math.sin(cap), a 
 /* ---- le reseau des routes : axes en metres, altitude comprise ----
    voies : [{ P: [[x, z, y]], demi (demi-chaussee, terre-plein compris), tpc (demi terre-plein), lv (largeur d'une voie), nv (voies par sens) }] ; ronds : [{ x, z, y, r (milieu de l'anneau), re (bord) }]
    Une file = une voie parcourue dans un sens. Au bout d'une file : le rond-point (sortie d'en face), la voie rejointe (sans couper l'autre sens si on hesite), ou la fin */
+/* 4e nombre d'un point : le rang de la file pour ceder le passage (trafic.js). Pendant le calcul : 0 entree d'anneau, 3 sortie, -1 raccord d'une route qui en rejoint une autre. 5e : numero du rond-point */
+function rangs4(P, inverse) { P.forEach(function (p) { var r = p[3]; p[3] = inverse ? r === 0 ? 2 : r === 3 ? 0 : r === -1 ? .6 : r : r === 3 ? 2 : r === -1 ? 0 : r; }); return P; }
 function parcours(R, x, z, cap, o) {
   var voies = R.voies, ronds = R.ronds || [], g = o.gauche ? -1 : 1, tg = function (V, i) { var P = V.P, a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
   var pres = function (x, z, sauf) { var m = { d: 1e9 }; voies.forEach(function (V, r) { V.P.forEach(function (p, i) { if (sauf && sauf(r, i)) return; var d = Math.hypot(p[0] - x, p[1] - z); if (d < m.d) m = { d: d, r: r, i: i }; }); }); return m; }, D = pres(x, z); if (D.r == null) return null;
   var V = voies[D.r], t = tg(V, D.i), sens = Math.cos(cap) * t[0] + Math.sin(cap) * t[1] >= 0 ? 1 : -1, lat = ((x - V.P[D.i][0]) * -t[1] + (z - V.P[D.i][1]) * t[0]) * sens * g;
   /* rang de la voie, compte depuis le bord : celle ou le vehicule est pose */
-  var deb = function (V, j) { if (o.bord) return Math.max(V.tpc + .4, V.demi - .6); return V.demi - V.tpc < V.lv * .75 ? 0 : V.demi - V.lv * (Math.min(j, V.nv - 1) + .5); }, rang = 0, bd = 1e9; for (var j = 0; j < V.nv; j++) if (Math.abs(deb(V, j) - lat) < bd) { bd = Math.abs(deb(V, j) - lat); rang = j; }
-  var file = function (V, i, s) { var t = tg(V, i), d = deb(V, rang) * g * s, p = V.P[i]; return [p[0] - t[1] * d, p[1] + t[0] * d, p[2] || 0]; };
+  var deb = function (V, j) { if (o.bord) return Math.max(V.tpc + .4, V.demi - .4); /* une voiture le double sans quitter sa voie */ return V.demi - V.tpc < V.lv * .75 ? 0 : V.demi - V.lv * (Math.min(j, V.nv - 1) + .5); }, rang = 0, bd = 1e9; for (var j = 0; j < V.nv; j++) if (Math.abs(deb(V, j) - lat) < bd) { bd = Math.abs(deb(V, j) - lat); rang = j; }
+  var file = function (V, i, s) { var t = tg(V, i), d = deb(V, rang) * g * s, p = V.P[i]; return [p[0] - t[1] * d, p[1] + t[0] * d, p[2] || 0, 1, 0]; };
   var bouts = []; voies.forEach(function (V, r) { [0, V.P.length - 1].forEach(function (i) { ronds.forEach(function (c, k) { var d = Math.hypot(V.P[i][0] - c.x, V.P[i][1] - c.z); if (Math.abs(d - c.re) < 1.5) bouts.push({ k: k, r: r, i: i, a: Math.atan2(V.P[i][1] - c.z, V.P[i][0] - c.x) }); }); }); });
   var S = [], long = 0, vus = {}, r = D.r, i = D.i, s = sens, reprise = -1, tour, mets = function (p) { var q = S[S.length - 1]; if (q) { var d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < .04) return; long += d; } S.push(p); };
   var recule = function (d) { while (S.length > 2 && d > 0) { var a = S[S.length - 1], b = S[S.length - 2]; var l = Math.hypot(a[0] - b[0], a[1] - b[1]); d -= l; S.pop(); long -= l; } }, dir = function () { var a = S[S.length - 1], b = S[Math.max(0, S.length - 3)], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return [(a[0] - b[0]) / l, (a[1] - b[1]) / l]; };
   /* raccord : de la derniere position a <p>, qu'on quitte dans la direction <v> */
-  var raccord = function (p, v) { var a = S[S.length - 1], u = dir(), d = Math.hypot(p[0] - a[0], p[1] - a[1]), h = d * .42, n = Math.max(3, Math.ceil(d / .3)); for (var k = 1; k <= n; k++) { var t = k / n, w = 1 - t, A = w * w * w, B = 3 * w * w * t, C = 3 * w * t * t, E = t * t * t; mets([A * a[0] + B * (a[0] + u[0] * h) + C * (p[0] - v[0] * h) + E * p[0], A * a[1] + B * (a[1] + u[1] * h) + C * (p[1] - v[1] * h) + E * p[1], a[2] + (p[2] - a[2]) * (3 * t * t - 2 * t * t * t)]); } };
+  var raccord = function (p, v, rg) { var a = S[S.length - 1], u = dir(), d = Math.hypot(p[0] - a[0], p[1] - a[1]), h = d * .42, n = Math.max(3, Math.ceil(d / .3)); for (var k = 1; k <= n; k++) { var t = k / n, w = 1 - t, A = w * w * w, B = 3 * w * w * t, C = 3 * w * t * t, E = t * t * t; mets([A * a[0] + B * (a[0] + u[0] * h) + C * (p[0] - v[0] * h) + E * p[0], A * a[1] + B * (a[1] + u[1] * h) + C * (p[1] - v[1] * h) + E * p[1], a[2] + (p[2] - a[2]) * (3 * t * t - 2 * t * t * t), rg, rg === 3 ? nr : 0]); } }, sortie = 1, nr = 0;
   for (tour = 0; tour < 60 && long < (o.max || 4000); tour++) { V = voies[r]; var n = V.P.length, cle = r + '|' + s, av = vus[cle], fin = s > 0 ? n - 1 : 0, stop = null;
     if (av) { /* file deja prise : on la suit jusqu'a 30 m apres l'endroit commun, ou les deux passages se confondent */ var c = s > 0 ? Math.max(i, av.i) : Math.min(i, av.i), m = 0; stop = c; while (stop !== fin && m < 30) { m += Math.hypot(V.P[stop + s][0] - V.P[stop][0], V.P[stop + s][1] - V.P[stop][1]); stop += s; } var res = 0, z = stop; while (z !== fin && res < 9) { z += s; res += .5; } while (res < 9 && stop !== c) { stop -= s; res += .5; m -= .5; } if (m < 8 || av.S[stop] == null) stop = null; /* trop pres du carrefour, dont le raccord differe : on fermera sur la file suivante */ }
-    if (!av) vus[cle] = { i: i, S: {} }; var note = vus[cle]; if (S.length && tour) raccord(file(V, i, s), [tg(V, i)[0] * s, tg(V, i)[1] * s]);
+    if (!av) vus[cle] = { i: i, S: {} }; var note = vus[cle]; if (S.length && tour) raccord(file(V, i, s), [tg(V, i)[0] * s, tg(V, i)[1] * s], sortie);
     for (; ; i += s) { mets(file(V, i, s)); if (note.S[i] == null) note.S[i] = long; if (i === fin || i === stop) break; }
     if (stop != null && i === stop) { reprise = av.S[stop]; break; }
     /* au bout de la file */ var p = V.P[fin], rd = bouts.filter(function (b) { return b.r === r && b.i === fin; })[0], suite = null;
     if (rd) { var co = ronds[rd.k], b = null, me = 9; bouts.forEach(function (q) { if (q.k !== rd.k) return; var tr = ((rd.a - q.a) * g % PI2 + PI2) % PI2; if (q === rd) tr = PI2; var e = q === rd ? 5 : Math.abs(tr - Math.PI); if (e < me) { me = e; b = q; b.t = tr; } }); var W = voies[b.r], e1 = Math.min(.6, 4.5 / co.r), sd = b.i === 0 ? 1 : -1, na = Math.max(3, Math.ceil((b.t - 2 * e1) * co.r / .4)); recule(2.5);
-      if (b.t > 2 * e1 + .05) for (var q = 0; q <= na; q++) { var an = rd.a - g * (e1 + (b.t - 2 * e1) * q / na), pt = [co.x + Math.cos(an) * co.r, co.z + Math.sin(an) * co.r, co.y || 0]; if (!q) raccord(pt, [Math.sin(an) * g, -Math.cos(an) * g]); else mets(pt); } r = b.r; s = sd; i = b.i; avance(3); continue; }
+      if (b.t > 2 * e1 + .05) for (var q = 0; q <= na; q++) { var an = rd.a - g * (e1 + (b.t - 2 * e1) * q / na), pt = [co.x + Math.cos(an) * co.r, co.z + Math.sin(an) * co.r, co.y || 0, 2, rd.k + 1]; if (!q) raccord(pt, [Math.sin(an) * g, -Math.cos(an) * g], 0); else mets(pt); } r = b.r; s = sd; i = b.i; sortie = 3; nr = rd.k + 1; avance(3); continue; }
     var J = pres(p[0], p[1], function (r2, i2) { return r2 === r && Math.abs(i2 - fin) * .5 < 12; }); if (J.d < 1.6) { W = voies[J.r]; var u = dir(), tj = tg(W, J.i), nw = W.P.length, pd = tj[0] * u[0] + tj[1] * u[1], libre = function (s2) { return s2 > 0 ? J.i < nw - 8 : J.i > 7; }, dr = (u[0] * tj[1] - u[1] * tj[0]) * g > 0 ? 1 : -1, sj = Math.abs(pd) > .5 ? (pd > 0 ? 1 : -1) : dr; if (!libre(sj)) sj = -sj; if (libre(sj)) suite = { r: J.r, i: J.i, s: sj, c1: W.demi + 2.5, c2: V.demi + 2.5, droit: Math.abs(pd) > .97 }; }
-    if (!suite) break; recule(Math.min(suite.droit ? 3 : suite.c1, long * .4)); r = suite.r; s = suite.s; i = suite.i; avance(suite.droit ? 3 : suite.c2); }
+    if (!suite) break; recule(Math.min(suite.droit ? 3 : suite.c1, long * .4)); r = suite.r; s = suite.s; i = suite.i; sortie = suite.droit ? 1 : -1; avance(suite.droit ? 3 : suite.c2); }
   function avance(d) { var P = voies[r].P; while (d > 0 && i + s > 0 && i + s < P.length - 1) { d -= Math.hypot(P[i + s][0] - P[i][0], P[i + s][1] - P[i][1]); i += s; } }
   return S.length > 3 ? { P: S, reprise: reprise, long: long } : null; }
 /* sans boucle, la file entiere : on repart de son debut, le vehicule la prend la ou il est pose */
-function enfile(R, x, z, cap, o) { var p = parcours(R, x, z, cap, o); if (!p) return null; if (p.reprise >= 0) return p; var q = parcours(R, x, z, cap + Math.PI, Object.assign({}, o, { gauche: !o.gauche })); if (!q || q.reprise >= 0 || q.P.length < 3) return p; var A = q.P.slice(1).reverse(); p.P = A.concat(p.P); p.long += q.long; return p; }
+function enfile(R, x, z, cap, o) { var p = parcours(R, x, z, cap, o); if (!p) return null; rangs4(p.P); if (p.reprise >= 0) return p; var q = parcours(R, x, z, cap + Math.PI, Object.assign({}, o, { gauche: !o.gauche })); if (!q || q.reprise >= 0 || q.P.length < 3) return p; var A = rangs4(q.P.slice(1).reverse(), true); p.P = A.concat(p.P); p.long += q.long; return p; }
+
+/* ==================== la circulation (28/12/2026) : garder ses distances, ceder le passage ====================
+   Un pas tous les dixiemes de seconde depuis le depart, jamais en arriere : la meme scene refait les memes images, quel que soit le rythme de l'affichage.
+   Un mobile : { T (trajet), L, l (longueur, largeur), s (metres parcourus, tours compris), v, acc }. Son chemin est connu d'avance : on regarde
+   - ce qui se trouve dessus (jour) : le vehicule de devant, celui qui traverse, un vehicule gare, un personnage ;
+   - ou il croise ou rejoint celui d'un autre (zone) : qui passe d'abord. Rang d'une file : anneau 2, route 1, trace libre 0,5, entree d'anneau ou de route 0. A rang egal, le premier arrive.
+   Deux vehicules face a face sur la meme file se traversent : personne ne peut reculer. */
+var PAS = .1, FREIN = 2.2, REAC = .9, _l = {};
+function lieu(T, s) { var o = _l, P = T.repete ? T.L - T.i0 * T.h : T.L, k = 0; if (s > T.L) { k = Math.ceil((s - T.L) / P - 1e-9); s -= k * P; } var q = Math.max(0, s) / T.h, i = Math.min(T.n - 1, Math.floor(q)); o.i = i; o.f = Math.min(1, q - i); o.k = k; return o; }
+/* la caisse a l'abscisse s */
+function caisse(m, s, o) { var T = m.T, q = lieu(T, s), i = q.i, f = q.f, a = T.cap[i] + (T.cap[i + 1] - T.cap[i]) * f; o.c = Math.cos(a); o.s = Math.sin(a); o.x = T.rx[i] + (T.rx[i + 1] - T.rx[i]) * f - o.c * T.B; o.z = T.rz[i] + (T.rz[i + 1] - T.rz[i]) * f - o.s * T.B; o.y = T.y[i]; o.L = m.L; o.l = m.l; return o; }
+/* a touche b, a elargi de mg de chaque cote */
+function touchent(a, b, mg) { var x = b.x - a.x, z = b.z - a.z, c = Math.abs(a.c * b.c + a.s * b.s), s = Math.abs(a.c * b.s - a.s * b.c), aL = a.L / 2, al = Math.max(.05, a.l / 2 + mg), bL = b.L / 2, bl = b.l / 2;
+  return Math.abs(x * a.c + z * a.s) <= aL + bL * c + bl * s && Math.abs(z * a.c - x * a.s) <= al + bL * s + bl * c && Math.abs(x * b.c + z * b.s) <= bL + aL * c + al * s && Math.abs(z * b.c - x * b.s) <= bl + aL * s + al * c; }
+/* de combien elles s'enfoncent l'une dans l'autre */
+function enfonce(a, b) { var x = b.x - a.x, z = b.z - a.z, c = Math.abs(a.c * b.c + a.s * b.s), s = Math.abs(a.c * b.s - a.s * b.c); return Math.max(0, Math.min((a.L + b.L * c + b.l * s) / 2 - Math.abs(x * a.c + z * a.s), (a.l + b.L * s + b.l * c) / 2 - Math.abs(z * a.c - x * a.s), (b.L + a.L * c + a.l * s) / 2 - Math.abs(x * b.c + z * b.s), (b.l + a.L * s + a.l * c) / 2 - Math.abs(z * b.c - x * b.s))); }
+/* metres libres devant m avant de toucher o (D au plus, sinon 1e9) */
+var _a = {};
+function jour(m, o, D, mg) { var R = Math.hypot(m.L, m.l) / 2 + Math.hypot(o.L, o.l) / 2 + Math.max(0, mg), a = m.p, d = 0, d0 = 0, e = Math.hypot(o.x - a.x, o.z - a.z), T = m.T, bout = T.repete || T.arret ? 1e9 : (lieu(T, m.s).k + 1) * T.L - m.s; if (e > R + D && bout > D) return 1e9;
+  if (e < R && Math.abs(o.y - a.y) < 2 && touchent(a, o, mg)) { if (o.fixe) return 1e9; var av = (o.x - a.x) * a.c + (o.z - a.z) * a.s; if (o.pers) return av > a.L / 2 - .1 ? 0 : 1e9; /* monte dedans, ou qui passe contre la caisse */ return av > .3 || av > -.3 && o.id < a.id ? 0 : 1e9; }
+  /* au bout d'une route ouverte le chemin reprend au debut : on ne saute pas par-dessus */
+  while (d < D) { d0 = d; d = Math.min(D, d + Math.max(1, e - R)); if (d0 < bout && d > bout) d = bout + .01; a = caisse(m, m.s + d, _a); e = Math.hypot(o.x - a.x, o.z - a.z); if (e < R && Math.abs(o.y - a.y) < 2 && touchent(a, o, mg)) { for (var k = 0; k < 8; k++) { var h = (d0 + d) / 2; if (touchent(caisse(m, m.s + h, _a), o, mg)) d = h; else d0 = h; } return d0; } } return 1e9; }
+/* vitesses permises : derriere un vehicule qui va a w, a g metres ; avant une ligne a d metres */
+function suivre(g, w) { var k = FREIN * REAC; return Math.max(0, Math.sqrt(k * k + w * w + 2 * FREIN * Math.max(0, g - 1.8)) - k); }
+function ligne(d) { return d <= 0 ? 0 : Math.sqrt(2 * 2 * d); }
+/* freinage qu'il faut pour ne pas toucher, a d metres, ce qui avance a w */
+function urgence(m, d, w) { var v = m.v - w; if (v > 0) m.u = Math.max(m.u, v * v / (2 * Math.max(.2, d - .3))); }
+/* secondes pour avancer de d metres : l'horaire du trajet, plus le temps de reprendre sa vitesse */
+function temps(m, d) { if (d <= 0) return 0; var T = m.T, q = lieu(T, m.s), a = T.T[q.i] + (T.T[q.i + 1] - T.T[q.i]) * q.f - q.k * (T.repete ? T.t0 - T.D : -T.D), v = Math.max(.5, T.v[q.i]); q = lieu(T, m.s + d); a = T.T[q.i] + (T.T[q.i + 1] - T.T[q.i]) * q.f - q.k * (T.repete ? T.t0 - T.D : -T.D) - a; if (m.v < v) { var e = (v - m.v) * (v - m.v) / (2 * m.acc); a = d > (v * v - m.v * m.v) / (2 * m.acc) ? a + e / v : Math.max(a, (Math.sqrt(m.v * m.v + 2 * m.acc * d) - m.v) / m.acc); } return a; }
+/* les places a venir de la caisse : 0 = maintenant, puis une par metre (abscisses rondes : une ligne d'arret ne bouge pas quand on s'en approche). r, k : rang et rond-point sous le pare-chocs avant */
+function devant(m) { var H = Math.min(240, m.L / 2 + Math.max(34, m.v * 7 + 8)), p = H > 150 ? 3 : H > 75 ? 2 : 1, S = m.S || (m.S = { b: [] }), T = m.T, C = T.C, n = 0, fin = Math.min(m.s + H, m.bout); S.p = p; S.x0 = S.z0 = 1e9; S.x1 = S.z1 = -1e9; S.d = (Math.hypot(m.L + .6, m.l + .16)) / 2;
+  for (var s = m.s, k = Math.floor(m.s / p + .02) + 1; ; s = k++ * p) { if (n && s > fin) break; var o = caisse(m, s, S.b[n] || (S.b[n] = {})), q = lieu(T, Math.min(s + m.L / 2, m.bout)), P = C[q.i % C.length]; o.a = s; o.L += .6; if (m.l > .9) o.l += .16; o.r = P.length > 3 ? P[3] : .5; o.k = P.length > 4 && P[3] > 1.97 ? Math.round(P[4]) : 0;
+    if (o.x < S.x0) S.x0 = o.x; if (o.x > S.x1) S.x1 = o.x; if (o.z < S.z0) S.z0 = o.z; if (o.z > S.z1) S.z1 = o.z; n++; } S.n = n; return S; }
+/* les places ou A et B se toucheraient, la rencontre la plus proche : { i, j (premieres places en cause), I, J (dernieres), ia (premiere place de A qui touche B la ou il est), jb, suit (meme sens), face } */
+function zone(A, B) { var P = A.S, Q = B.S, R = P.d + Q.d, U = P.b, V = Q.b, i, j, m = 1e9, a, b; if (P.x0 > Q.x1 + R || Q.x0 > P.x1 + R || P.z0 > Q.z1 + R || Q.z0 > P.z1 + R) return null;
+  var co = function (i, j) { if (i < 0 || j < 0 || i >= P.n || j >= Q.n) return false; var u = U[i], v = V[j], x = u.x - v.x, z = u.z - v.z; return x < R && x > -R && z < R && z > -R && x * x + z * z < R * R && Math.abs(u.y - v.y) < 2 && touchent(u, v, 0); };
+  for (i = 0; i < P.n && i * P.p < m; i++) { var u = U[i]; if (u.x < Q.x0 - R || u.x > Q.x1 + R || u.z < Q.z0 - R || u.z > Q.z1 + R) continue; for (j = 0; j < Q.n && i * P.p + j * Q.p < m; j++) if (co(i, j)) { m = i * P.p + j * Q.p; a = i; b = j; } } if (m === 1e9) return null;
+  var A1 = a, B1 = b, mi = Math.ceil((A.L + 14) / P.p), mj = Math.ceil((B.L + 14) / Q.p), bouge = true, lig = function (i) { for (var j = b - 1; j <= B1 + 1; j++) if (co(i, j)) return true; return false; }, col = function (j) { for (var i = a - 1; i <= A1 + 1; i++) if (co(i, j)) return true; return false; };
+  while (bouge) { bouge = false; if (lig(a - 1)) { a--; bouge = true; } if (col(b - 1)) { b--; bouge = true; } if (A1 - a < mi && lig(A1 + 1)) { A1++; bouge = true; } if (B1 - b < mj && col(B1 + 1)) { B1++; bouge = true; } }
+  var Z = { i: a, j: b, I: A1, J: B1, ia: -1, jb: -1, suit: false, face: false, ra: 9, rb: 9, x: U[a].x, z: U[a].z };
+  /* jusqu'a une longueur apres la rencontre : on ne s'y engage pas si l'on ne peut pas en ressortir */ mi = Math.min(P.n - 1, A1 + Math.ceil((A.L + 2) / P.p)); mj = Math.min(Q.n - 1, B1 + Math.ceil((B.L + 2) / Q.p)); for (i = a; i <= mi && Z.ia < 0; i++) if (co(i, 0)) Z.ia = i; for (j = b; j <= mj && Z.jb < 0; j++) if (co(0, j)) Z.jb = j;
+  /* suit : meme sens quelque part. face : nez a nez dans la meme file sur plus de 4 m */ var nf = 0;
+  for (i = a; i <= A1; i++) { var fi = false; for (j = b; j <= B1; j++) { var c = U[i].c * V[j].c + U[i].s * V[j].s; if (c > -.9 && (c < .8 || Z.suit) || c < 0 && fi) continue; if (!co(i, j)) continue; if (c > 0) Z.suit = true; else if (c < -.985 || Math.abs((U[i].x - V[j].x) * V[j].s - (U[i].z - V[j].z) * V[j].c) < (A.l + B.l) / 2 - .7) fi = true; } if (fi) nf += P.p; } Z.face = nf > 4;
+  for (i = 0; i <= a; i++) Z.ra = Math.min(Z.ra, U[i].r); for (j = 0; j <= b; j++) Z.rb = Math.min(Z.rb, V[j].r); return Z; }
+/* qui passe d'abord ; l'autre recoit sa vitesse permise. ordre[id] = -1 : rien a voir (face a face, ou arrete avant) */
+function priorite(C, A, B) { var cle = A.id + '|' + B.id, Z = zone(A, B), M = C.mem; if (!Z) { delete M[cle]; return; } if (Z.face || M[cle] && M[cle].face) { /* jusqu'a ce qu'ils se soient croises */ A.ordre[B.id] = B.ordre[A.id] = -1; if (C.face) C.face[cle] = C.n; M[cle] = { x: 1e9, z: 0, face: true }; return; }
+  var ma = Z.ia >= 0, mb = Z.jb >= 0; if (ma && mb) { delete M[cle]; return; }
+  var U = A.S.b, V = B.S.b, mm = M[cle] || (M[cle] = { x: Z.x, z: Z.z }), pr = Math.hypot(mm.x - Z.x, mm.z - Z.z) < 6 ? mm.pr : 0; mm.x = Z.x; mm.z = Z.z;
+  /* metres jusqu'a la derniere place sans risque */ var da = Z.i ? U[Z.i - 1].a - A.s : 0, db = Z.j ? V[Z.j - 1].a - B.s : 0, pres = function (X, d) { return d < X.v * X.v / 4 + 4; },
+    passe = function (X, Y, dx, fx, dy) { return Z.suit ? temps(X, dx + X.L + 2) + 1.4 + Math.max(0, Y.v - X.v) * .25 < temps(Y, dy) : temps(X, fx) + 1 < temps(Y, dy); }, fa = U[Z.I].a + A.S.p - A.s, fb = V[Z.J].a + B.S.p - B.s;
+  if (mb) pr = A.id; else if (ma) pr = B.id; else { if (A.ret !== B.ret) pr = A.ret ? B.id : A.id;
+    else if (Z.ra < Z.rb - .25) { if (pr !== A.id || !pres(A, da) && A.imm < 9) pr = passe(A, B, da, fa, db) ? A.id : B.id; } else if (Z.rb < Z.ra - .25) { if (pr !== B.id || !pres(B, db) && B.imm < 9) pr = passe(B, A, db, fb, da) ? B.id : A.id; }
+    /* a rang egal, le premier arrive ; on ne se decide pour de bon qu'a l'approche */ else if (pr !== A.id && pr !== B.id || !pres(A, da) && !pres(B, db)) { var ta = temps(A, da) - (pr === A.id ? .5 : 0), tb = temps(B, db) - (pr === B.id ? .5 : 0); pr = ta <= tb ? A.id : B.id; }
+    /* le prioritaire est lui-meme arrete par un troisieme : on passe */ if (pr === A.id && A.imm > .7 && A.wq < .5 && A.blq !== B.id && !B.ret) pr = B.id; else if (pr === B.id && B.imm > .7 && B.wq < .5 && B.blq !== A.id && !A.ret) pr = A.id;
+    /* courtoisie : il attend depuis dix secondes, celui qui peut s'arreter sans peine le laisse entrer */ else if (pr === A.id && B.imm > 10 && !B.ret && da > A.v * A.v / 4 + 1) pr = B.id; else if (pr === B.id && A.imm > 10 && !A.ret && db > B.v * B.v / 4 + 1) pr = A.id;
+    /* trop tard pour freiner : l'autre attend, s'il peut */ var A2 = A.v > 1.5 && da + .3 < A.v * A.v / 9, B2 = B.v > 1.5 && db + .3 < B.v * B.v / 9; if (pr === B.id && A2 && !B2) pr = A.id; else if (pr === A.id && B2 && !A2) pr = B.id; }
+  mm.pr = pr; var X = pr === A.id ? B : A, Y = pr === A.id ? A : B, d = pr === A.id ? db : da, k = pr === A.id ? Z.jb : Z.ia, n = pr === A.id ? Z.j : Z.i; if (pr === A.id ? mb : ma) { /* deja devant : le radar le suit, sauf s'il va encore revenir vers nous */ if (n >= k - 1) return; }
+  else X.ordre[Y.id] = -1; if (X.libre && X.avec[Y.id]) return; urgence(X, d + .6, 0); var w = ligne(d - .8); if (w < X.w) { X.w = w; X.bloq = Y; X.pq = (pr === A.id ? mb : ma) ? 1 : 0; } }
+/* un rond-point ne se remplit pas au point de se bloquer : au-dela de 60 % de l'anneau, on attend a l'entree */
+function anneaux(C) { var occ = {}, veut = []; if (!C.ronds) return; C.M.forEach(function (m) { var S = m.S, i, k = 0, R, d, f; for (i = 0; i < S.n && !(k = S.b[i].k); i++); if (!k) { /* l'arriere y est encore */ var q = lieu(m.T, Math.max(0, m.s - m.L / 2)), P = m.T.C[Math.min(m.T.C.length - 1, q.i)]; if (P.length > 4 && P[3] > 1.97) { k = Math.round(P[4]); occ[k] = (occ[k] || 0) + m.L + 2; } return; } R = C.ronds[k - 1]; if (!R) return;
+    /* la ligne : le nez au bord exterieur de l'anneau */ f = function (b) { return Math.hypot(b.x + b.c * m.L / 2 - R.x, b.z + b.s * m.L / 2 - R.z) < R.re + 1; }; while (i > 0 && f(S.b[i])) i--; if (!i && f(S.b[0])) occ[k] = (occ[k] || 0) + m.L + 2; else veut.push([S.b[i].a - m.s, m, k, R]); });
+  veut.sort(function (a, b) { return a[0] - b[0] || a[1].id - b[1].id; }).forEach(function (e) { var m = e[1], k = e[2], o = occ[k] || 0; if (!o || o + m.L + 2 < e[3].r * PI2 * .6) { if (e[0] < m.v * m.v / 4 + 4) occ[k] = o + m.L + 2; } else if (e[0] > m.v * m.v / 9 - .5) { m.ret = 1; var w = ligne(e[0]); if (w < m.w) { m.w = w; m.bloq = null; } } else occ[k] = o + m.L + 2; }); }
+/* un pas. fixes : vehicules gares [{ x, z, y, c, s, L, l, fixe: 1 }] ; pietons(t) : [{ x, z, y }] ou null */
+var _p = {};
+function pasTrafic(C, fixes, pietons) { var M = C.M, n = M.length, i, j, m, o, t = C.n * PAS;
+  M.forEach(function (m) { m.p = caisse(m, m.s, m.p || { id: m.id }); m.s0 = m.s; m.v0 = m.v; m.wq = m.w; m.w = 1e9; m.blq = m.bloq ? m.bloq.id : 0; m.bloq = null; m.ordre = {}; m.ret = 0; m.u = 0; m.D = m.v * m.v / 3 + m.v * 1.2 + 5; });
+  if (n > 1) { M.forEach(devant); anneaux(C); for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) priorite(C, M[i], M[j]); }
+  var G = [0, .6, 1.2, 1.8, 2.4, 3].map(function (q) { return pietons ? pietons(t + q) || [] : []; });
+  for (i = 0; i < n; i++) { m = M[i]; if (m.attend > 0) continue; for (j = 0; j < n; j++) if (j !== i) { o = M[j]; if (m.ordre[o.id] < 0 || m.libre > 1 && m.avec[o.id]) continue; var g = jour(m, o.p, m.D, o.l > .9 ? .12 : .03); if (g < 1e9) { /* sa vitesse compte s'il va dans mon sens a l'endroit ou je le toucherais */ var q0 = caisse(m, m.s + g, _a), k = o.p.c * q0.c + o.p.s * q0.s; if (k < -.985) continue; if (!m.T.repete && !m.T.arret && Math.abs(g - (lieu(m.T, m.s).k + 1) * m.T.L + m.s) < .3) k = 0; /* il est la ou mon chemin recommence */ var gl = g, vo = k > .4 ? o.v * k : 0; urgence(m, g, vo); /* il traverse ou s'insere : on s'arrete juste avant ; il est dans la file : on le suit a distance */ g = Math.max(suivre(g, vo), k < .9 ? ligne(g - .6) : 0); if (k < .9 && gl < 1.5) g = ligne(gl - .6); else if (gl < 1) g = Math.min(g, ligne(gl)); if (g < m.w) { m.w = g; m.bloq = o; m.pq = 1; } } }
+    for (j = 0; j < fixes.length; j++) { g = jour(m, fixes[j], m.D, -.12); if (g < 1e9) { urgence(m, g, 0); g = suivre(g, 0); if (g < m.w) { m.w = g; m.bloq = null; } } }
+    /* un personnage : la ou il sera quand le vehicule y passerait */ G.forEach(function (L, e) { L.forEach(function (q) { _p.x = q.x; _p.z = q.z; _p.y = q.y; _p.c = 1; _p.s = 0; _p.L = _p.l = .5; _p.pers = 1; var g = jour(m, _p, m.D, .35), d = e * .6; if (g < 1e9 && (!e || g < m.v * (d + 1.2) + 1 && (g + m.L) > m.v * (d - .6))) { urgence(m, g, 0); g = suivre(g, 0); if (g < m.w) { m.w = g; m.bloq = null; } } }); }); }
+  for (i = 0; i < n; i++) { m = M[i]; var T = m.T;
+    if (m.attend > 0) { m.attend -= PAS; if (m.attend <= 0 && m.auBout) { if (m.fin) { m.attend = 1e9; continue; } /* repart du debut, si la place est libre */ var a = caisse(m, .02, {}); a.L += 3; if (M.some(function (o) { return o !== m && touchent(a, o.p, .2); }) || fixes.some(function (o) { return touchent(a, o, 0); })) { m.attend = .5; continue; } m.auBout = false; m.s = m.s0 = m.bout + .02; m.bout += T.L; m.attend = .5; m.tele = true; } continue; }
+    var q = lieu(T, Math.min(m.bout, m.s + .05 + m.v * PAS)), V = T.v[q.i] + (T.v[q.i + 1] - T.v[q.i]) * q.f; V = Math.max(.25, V); var w = Math.min(m.w, V), v = Math.max(m.v - Math.min(7, Math.max(3, m.u * 1.15)) * PAS, Math.min(m.v + m.acc * PAS, w)); if (v < .02 && w < .02) v = 0;
+    m.v = v; m.s += (m.v0 + v) / 2 * PAS; if (m.s > m.bout - .04) { m.s = m.bout; m.v = 0; m.attend = 2; m.auBout = true; }
+    m.imm = v < .05 && w < .1 ? (m.imm || 0) + PAS : v > .3 ? 0 : m.imm || 0; if (m.libre && m.s > m.sl + m.L + 6) m.libre = 0; }
+  /* personne n'avance parce que chacun attend l'autre : l'un d'eux passe */
+  for (i = 0; i < n; i++) { m = M[i]; if (!(m.imm > 1.6)) continue; var ch = [], x = m; while (x && x.imm > 1.5 && ch.indexOf(x) < 0) { ch.push(x); x = x.bloq; } j = ch.indexOf(x); var e = ch[ch.length - 1], e2 = ch[ch.length - 2]; if (!x && e2 && e.ret && e2.pq && e.p.c * e2.p.c + e.p.s * e2.p.s < .7) ch = [e2, e]; /* un long vehicule qui sort de l'anneau frole celui qui attend d'entrer */ else if (!x || j < 0) continue; else ch = ch.slice(j); if (ch.some(function (c) { return c.libre && c.imm < 1.6; })) continue; /* celui qui froissera le moins les autres */ ch.forEach(function (c) { c.gene = 0; for (var d = .5; d < c.L + 6; d += .5) { var a = caisse(c, Math.min(c.bout, c.s + d), _a); ch.forEach(function (o) { if (o !== c) c.gene = Math.max(c.gene, enfonce(a, o.p) - (d < 1 ? .3 : 0)); }); } if (c.ret) c.gene += .2; c.gene += (c.libre || 0) * .5; });
+    x = ch.reduce(function (a, b) { var p = a.gene - b.gene; return p > .05 || p > -.05 && b.id < a.id ? b : a; }); x.libre = x.pq ? 2 : Math.min(2, (x.libre || 0) + 1); x.sl = x.s; x.imm = .1; x.avec = {}; ch.forEach(function (c) { x.avec[c.id] = 1; }); C.nl = (C.nl || 0) + 1; }
+  C.n++; }
+/* un mobile de plus : a l'abscisse s, a la vitesse v */
+function mobile(id, T, L, l, acc, s, v) { return { id: id, T: T, L: L, l: l, acc: acc, s: s, v: v, s0: s, v0: v, attend: v ? 0 : T.arret ? .5 : .01, bout: T.arret ? T.L : 1e12, imm: 0, libre: 0 }; }
+/* abscisse et vitesse a l'instant t, entre les deux derniers pas */
+function entre(C, m, t, o) { var u = Math.max(0, Math.min(1, t / PAS - C.n + 1)); if (m.tele) { if (u >= 1) m.tele = false; o.s = m.s; o.v = 0; return o; } var a = m.v0 * PAS, b = m.v * PAS, d = m.s - m.s0, u2 = u * u, u3 = u2 * u; o.s = m.s0 + (u3 - 2 * u2 + u) * a + (3 * u2 - 2 * u3) * d + (u3 - u2) * b; o.v = m.v0 + (m.v - m.v0) * u; return o; }
 /* les modeles sans roues dans la TABLE dont l'avant est vers -x */
 var ENVERS = { 'vhavi-07': 1, 'vhavi-09': 1, 'vhhel-05': 1, 'vhhel-06': 1 };
 
@@ -345,13 +434,30 @@ function prepare(it, H) {
   else { C = lisse(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), !!a.boucle, LIBRE[t][0]); if (vole(it)) { C = altitudes(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), a.trace.map(function (q) { return Y + (q[2] || 0) / 100; }), !!a.boucle, LIBRE[t][0]); o.vole = t === 'avion' ? .35 : 0; } o.arret = !(C && C.ferme); o.haut = o.vole != null || a.plat || horsSol(it) ? null : pied; }
   if (!C) return null; o.C = C; var T = trajet(o); C = T.C; T.G = G; T.haut = o.haut; T.suit = !!o.haut; T.vole = o.vole != null; T.arret = o.arret;
   /* depart la ou le vehicule est pose */
-  H.u0 = 0; if (!o.arret) { var m = 1e9, i0 = 0; for (var i = 0; i < T.n; i++) { var d = Math.hypot(C[i][0] - X, C[i][1] - Z); if (d < m) { m = d; i0 = i; } } H.u0 = T.T[i0]; } H.T = T; return T; }
+  H.u0 = 0; H.i0 = 0; if (!o.arret) { var m = 1e9, i0 = 0; for (var i = 0; i < T.n; i++) { var d = Math.hypot(C[i][0] - X, C[i][1] - Z); if (d < m) { m = d; i0 = i; } } H.u0 = T.T[i0]; H.i0 = i0; } H.T = T; return T; }
 function etat(it) { if (brut || !engage() || !genre(it) || !enScene() || SCENE.instances.indexOf(it) < 0) return null; var H = fiche(it); if (H.fige) return H; if (H.mort) return null;
   if (H.vu !== J.n || !H.T) { H.vu = J.n; try { prepare(it, H); } catch (e) { H.mort = true; console.warn('[vehicules]', e); return null; } } return H.T ? H : null; }
+/* ---- la circulation (trafic.js) : tous les vehicules au sol avancent ensemble, par dixiemes de seconde comptes depuis le depart. Un bateau ou un appareil en vol suit son horaire, seul ---- */
+var CIR = null;
+function auSol(it) { return !/^(bateau|avion|helico)$/.test(type(it)); }
+function elan(t, L) { return t === 'velo' ? 1.1 : t === 'moto' ? 2.2 : t === 'bus' ? 1.1 : t === 'camion' ? L > 13 ? .9 : 1.2 : 1.7; }
+/* le mobile de ce vehicule. Trajet refait sans nouveau depart (curseur de vitesse, sol qui change, paquet arrive) : il continue de la ou il est */
+function mobil(it, H) { var m = H.m, T = H.T, s = H.i0 * T.h, v = 0; if (m && m.T === T) return m;
+  if (!m) { m = CIR.par[H.k]; if (m) { H.m = m; m.T = T; H.t0 = -9; return m; } } /* annuler / refaire a recopie les objets : meme trajet, meme mobile */
+  if (m) { var a = caisse(m, m.s, {}), b = { }, n = mobile(0, T, m.L, m.l, 1, 0, 0), e = 9; for (var i = 0; i < T.n; i += 2) { caisse(n, i * T.h, b); var d = (b.x - a.x) * (b.x - a.x) + (b.z - a.z) * (b.z - a.z) + 4 * (1 - b.c * a.c - b.s * a.s); if (d < e) { e = d; s = i * T.h; v = m.v; } } if (e >= 9) H.t0 = J.t; } else if (CIR.n && !H.t0) H.t0 = J.t;
+  var c = VH_CACHE[modele(it)], D = c && c.dims || [4.5, 1.5, 1.8], id = m ? m.id : ++CIR.id; /* largeur sans les retroviseurs */ m = mobile(id, T, D[0], Math.min(D[2], T.G.v ? 2 * T.G.v + .35 : .7), elan(type(it), D[0]), s, v); m.fin = !!it.anim.fin; return H.m = m; }
+/* les personnages a l'instant t : un marcheur est la ou sa marche le mene, les autres ou ils sont poses */
+function pietons(t) { return CIR.gens.map(function (it) { var H = A._E && A._E.get(it), c = H && H.genre === 'marche' && H.p && H.p.ch; if (!c) return { x: (it.x || 0) / 100, z: (it.z || 0) / 100, y: (it.y || 0) / 100 }; var u = (H.dec + t - H.t0) % c.duree, a = 0, b = c.n; if (u < 0) u += c.duree; while (b - a > 1) { var m = a + b >> 1; if (c.T[m] <= u) a = m; else b = m; } var f = (u - c.T[a]) / (c.T[a + 1] - c.T[a] || 1), P = c.C[a], Q = c.C[a + 1] || P; return { x: P[0] + (Q[0] - P[0]) * f, z: P[1] + (Q[1] - P[1]) * f, y: (H.y || 0) / 100 }; }); }
+function circule() { if (!CIR) CIR = { n: 0, id: 0, M: [], mem: {}, par: {}, vu: -1 }; if (CIR.vu === J.n) return; CIR.vu = J.n; var M = [], F = [], par = {}, routier = false; CIR.gens = [];
+  SCENE.instances.forEach(function (it) { if (!it || it.group) return; if (it.mode === 'humain') { CIR.gens.push(it); return; } if (!estVehicule(it) || !auSol(it)) return; var H = genre(it) ? etat(it) : null, m;
+    if (H) { m = mobil(it, H); if (M.indexOf(m) < 0) M.push(m); par[H.k] = m; if (genre(it) === 'route') routier = true; return; }
+    /* gare */ var c = VH_CACHE[modele(it)], D = c && c.dims, W = scnModel(it); if (D) F.push({ x: W[12], z: W[14], y: W[13], c: W[0], s: W[2], L: D[0], l: D[2], fixe: 1 }); });
+  CIR.M = M; CIR.par = par; CIR.ronds = routier ? reseau().ronds : null; if (J.t / PAS - CIR.n > 9000) CIR.n = Math.floor(J.t / PAS) - 9000; while (CIR.n * PAS < J.t) pasTrafic(CIR, F, CIR.gens.length ? pietons : null); }
 /* la place du moment, en metres et en degres */
-function pose(it) { var H = etat(it); if (!H) return null; if (H.fige || H.der === J.t && H.p) return H.p; H.der = J.t; var T = H.T, t = Math.max(0, J.t - H.t0), u;
-  if (T.arret) { u = it.anim.fin ? t - .5 : t % (T.D + 2.5) - .5; u = Math.max(0, Math.min(T.D, u)); } else { u = H.u0 + (t < 2.5 ? t * t / 5 : t - 1.25); if (!T.repete) u %= T.D; }
-  var q = lit(T, u), e = euler(q.cap, q.pit, q.rol, T.G.av), f = Math.min(1, t / .8); q.rx = e[0]; q.ry = e[1]; q.rz = e[2];
+function pose(it) { var H = etat(it); if (!H) return null; if (H.fige || H.der === J.t && H.p) return H.p; H.der = J.t; var T = H.T, t = Math.max(0, J.t - H.t0), u, q;
+  if (auSol(it)) { if (!CIR || CIR.vu !== J.n || !H.m) { if (CIR) CIR.vu = -1; circule(); t = Math.max(0, J.t - H.t0); } u = entre(CIR, H.m, J.t, {}); var l = lieu(T, u.s), pv = T.v[l.i]; q = litS(T, l.i, l.f, l.k, {}); q.v = u.v; if (!T.G.v && pv > .1) q.rol *= Math.min(1, u.v * u.v / pv / pv); /* un deux-roues ne penche qu'a proportion de sa vitesse */ }
+  else { if (T.arret) { u = it.anim.fin ? t - .5 : t % (T.D + 2.5) - .5; u = Math.max(0, Math.min(T.D, u)); } else { u = H.u0 + (t < 2.5 ? t * t / 5 : t - 1.25); if (!T.repete) u %= T.D; } q = lit(T, u); }
+  var e = euler(q.cap, q.pit, q.rol, T.G.av), f = Math.min(1, t / .8); q.rx = e[0]; q.ry = e[1]; q.rz = e[2];
   if (f < 1) { f = f * f * (3 - 2 * f); var X = (it.x || 0) / 100, Y = (it.y || 0) / 100, Z = (it.z || 0) / 100, r = it.rotY || 0; q.x = X + (q.x - X) * f; q.y = Y + (q.y - Y) * f; q.z = Z + (q.z - Z) * f; q.ry = r + (((q.ry - r) % 360 + 540) % 360 - 180) * f; q.rx = (it.rotX || 0) + (q.rx - (it.rotX || 0)) * f; q.rz = (it.rotZ || 0) + (q.rz - (it.rotZ || 0)) * f; q.bra *= f; }
   return H.p = q; }
 function posee(q) { return { x: q.x * 100, y: q.y * 100, z: q.z * 100, rotX: q.rx, rotY: q.ry, rotZ: q.rz }; }
@@ -423,7 +529,7 @@ function touche(e) { var v = wglVP(), d = A.rayon(v, A.pointe(e)), b = 1e9, r = 
 function note() { try { undoSchedule(); } catch (e) {} try { bpoAutoSaveSoon(); } catch (e) {} }
 /* a l'arret aussi, le vehicule est deja sur son trajet : premiere place, dans le bon sens */
 function gare(it) { var H = fiche(it), T; H.k = null; H.mort = false; T = prepare(it, H); if (!T) return false; var q = lit(T, H.u0); it.x = Math.round(q.x * 100); it.z = Math.round(q.z * 100); if (T.suit) it.y = Math.round(q.y * 100); it.rotY = Math.round(((euler(q.cap, 0, 0, T.G.av)[1] % 360) + 360) % 360 * 10) % 3600 / 10; return true; }
-function change(it, o) { it.anim = Object.assign({}, it.anim, o); if (!it.anim.roule) delete it.anim.roule; var H = fiche(it); H.mort = false; H.k = null; H.t0 = J.t; }
+function change(it, o) { it.anim = Object.assign({}, it.anim, o); if (!it.anim.roule) delete it.anim.roule; var H = fiche(it); H.mort = false; H.k = null; H.m = null; H.t0 = J.t; if (CIR) CIR.vu = -1; }
 function apres(it, joue) { note(); try { BPO_ambiance.relit(); } catch (e) {} buildSceneUI(); if (joue && !A.joue()) A.lecture(); try { DIRTY = true; WGL.render(); drawGizov(); } catch (e) {} A.barreMaj(); }
 function dessine(it) { A.dessine(it, function (d) { var x = it.x || 0, z = it.z || 0; if (d.pts[0][2] != null && !horsSol(it)) it.y = Math.round(d.pts[0][2] * 100); change(it, { roule: 'trace', trace: d.pts.map(function (p) { return [Math.round(p[0] * 100 - x), Math.round(p[1] * 100 - z)]; }), boucle: d.ferme ? 1 : 0 }); gare(it); fiche(it).k = null; apres(it, true); }); }
 function panneau() {
@@ -441,11 +547,11 @@ function panneau() {
   d.appendChild(B); }
 
 window.BPO_roule = { vole: vole, type: type, refait: function (it) { var H = fiche(it); H.k = null; H.mort = false; H.tr = null; }, trajet: function (it) { try { return genre(it) ? prepare(it, fiche(it)) : null; } catch (e) { return null; } }, nombre: function () { return enScene() ? SCENE.instances.filter(genre).length : 0; }, genre: genre, actif: function (it) { return !!etat(it); }, horsSol: horsSol, pose: pose,
-  depart: function () { if (enScene()) SCENE.instances.forEach(function (it) { var H = E.get(it); if (!H) return; H.t0 = 0; H.mort = false; H.der = null; if (H.cl) { H.cl = null; it._sglsig = null; } }); /* la liste des pieces suivies reste : au depart d'un film, le decor garde les pieces deja dessinees ; verse() oublie seul les mortes */ },
+  depart: function () { CIR = null; if (enScene()) SCENE.instances.forEach(function (it) { var H = E.get(it); if (!H) return; H.t0 = 0; H.mort = false; H.der = null; H.m = null; if (H.cl) { H.cl = null; it._sglsig = null; } }); /* la liste des pieces suivies reste : au depart d'un film, le decor garde les pieces deja dessinees ; verse() oublie seul les mortes */ },
   /* point que vise la camera d'un film qui suit un vehicule */
   ou: function (it) { var M = scnModel(it), c = VH_CACHE[modele(it)], h = (c && c.dims ? c.dims[1] : 1.5) * .6; return [M[12], M[13] + h, M[14]]; },
   /* le trace a l'ecran : [x, z, y], ferme ou non */
   trace: function (it) { if (!genre(it)) return null; var H = fiche(it), T = null; try { T = prepare(it, H); } catch (e) {} if (!T) return null; if (H.tr) return H.tr; var C = T.C, n = C.length, k = Math.max(1, Math.round(Math.max(.5, C.L / 700) / C.pas)), L = [], y = (it.y || 0) / 100; for (var i = 0; i < n; i += k) { var p = C[i]; if (T.vole) y = p[2]; else if (T.suit) y = p.length > 2 ? pied(p[0], p[1], p[2] + .05) : pied(p[0], p[1], y); L.push([p[0], p[1], y]); } L.ferme = C.ferme; return H.tr = L; },
-  _T: TABLE, _E: E, _r: rangs, _R: reseau, _k: { altitudes: altitudes, lisse: lisse, trajet: trajet, lit: lit, enfile: enfile, euler: euler } };
+  _T: TABLE, _E: E, _r: rangs, _R: reseau, _C: function () { return CIR; }, _k: { altitudes: altitudes, lisse: lisse, trajet: trajet, lit: lit, enfile: enfile, euler: euler, caisse: caisse, touchent: touchent, enfonce: enfonce } };
 document.addEventListener('DOMContentLoaded', branche); addEventListener('load', branche); if (document.readyState !== 'loading') branche();
 })();
