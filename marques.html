@@ -7,7 +7,8 @@
 <title>BPO — Qui voit quelle marque</title>
 <!-- RÉGLAGES DE MARQUES EN LIGNE (16/12/2026) — page du seul compte propriétaire.
      Écrit dans la table Supabase `marques_reglages` (écriture vérifiée par la BASE, pas par cette page) ;
-     app.html lit la table et l'applique par-dessus data/fabricants.js. Sources : CODE/marques-reglages/. -->
+     app.html lit la table et l'applique par-dessus data/fabricants.js. Sources : CODE/marques-reglages/.
+     Catégories (28/12/2026) : table `marques_groupes`, règle partagée avec app.html dans data/fabricants-groupes.js. -->
 <style>
 :root{--fond:#12151c;--carte:#1a1f29;--bord:rgba(255,255,255,.10);--txt:#e8ecf4;--doux:#8a93a8;--orange:#ff8a3d;--vert:#3ecf8e;--rouge:#ff6b6b}
 *{box-sizing:border-box}
@@ -43,6 +44,11 @@ main{max-width:1100px;margin:0 auto;padding:16px 18px 60px}
 .bascule button.on.b-pub{background:rgba(62,207,142,.18);color:var(--vert)}
 .bascule button:disabled{cursor:default}
 .lien{display:flex;flex-direction:column;gap:6px}
+.cat{display:flex;gap:8px;align-items:center}
+.cat span{font-size:12px;color:var(--doux)}
+.cat select,.neuve input{flex:1;min-width:0;padding:8px 9px;border-radius:8px;border:1px solid var(--bord);background:#141922;color:var(--txt);font:inherit;font-size:13px}
+.cat select:focus-visible,.neuve input:focus-visible{outline:2px solid var(--orange);outline-offset:1px}
+.neuve{display:flex;flex-direction:column;gap:6px}
 .lien .url{width:100%;padding:7px 9px;border-radius:7px;border:1px solid var(--bord);background:rgba(0,0,0,.25);color:var(--txt);font:12px ui-monospace,Consolas,monospace}
 .lien .rang{display:flex;gap:6px;flex-wrap:wrap}
 .btn{padding:7px 11px;border-radius:8px;border:1px solid var(--bord);background:rgba(255,255,255,.05);color:var(--txt);font:inherit;font-size:13px;cursor:pointer;text-decoration:none;display:inline-block}
@@ -64,7 +70,7 @@ pre{white-space:pre-wrap;background:rgba(0,0,0,.3);padding:10px;border-radius:8p
 </head>
 <body>
 <header><div class="barre">
-  <h1>Qui voit quelle marque<small>BPO — catalogue des fabricants</small></h1>
+  <h1>Qui voit quelle marque, et où<small>BPO — catalogue des fabricants</small></h1>
   <div class="esp"></div>
   <div class="qui" id="qui">…</div>
   <a class="btn" href="app.html">Ouvrir l'app</a>
@@ -74,7 +80,7 @@ pre{white-space:pre-wrap;background:rgba(0,0,0,.3);padding:10px;border-radius:8p
   <div id="corps" hidden>
     <div class="bilan" id="bilan"></div>
     <div class="outils">
-      <input id="cherche" type="search" placeholder="Chercher une marque…" autocomplete="off">
+      <input id="cherche" type="search" placeholder="Chercher une marque ou une catégorie…" autocomplete="off">
       <button class="puce on" data-filtre="toutes">Toutes</button>
       <button class="puce" data-filtre="pub">Visibles de tous</button>
       <button class="puce" data-filtre="priv">Privées</button>
@@ -83,6 +89,7 @@ pre{white-space:pre-wrap;background:rgba(0,0,0,.3);padding:10px;border-radius:8p
     <div class="grille" id="grille"></div>
     <p class="note" style="margin-top:22px">Un changement vaut pour toute page ouverte <b>après</b> lui (un visiteur déjà sur le site le voit à son prochain chargement).
     Un lien d'aperçu montre la marque à qui l'ouvre, sans compte, même privée ; « Nouveau lien » ou « Révoquer » rend l'ancien inopérant.
+    Une nouvelle catégorie s'affiche telle que tu l'écris, dans toutes les langues ; elle disparaît quand plus aucune marque n'y est rangée.
     C'est de la discrétion, pas un coffre-fort : les fichiers des produits restent publics pour qui connaît leur adresse.</p>
   </div>
 </main>
@@ -92,10 +99,11 @@ import { createClient } from "./vendor/supabase-js-2.110.7.js";
 import { SUPABASE_URL, SUPABASE_ANON, OWNER_EMAILS } from "./bpo-config.js";
 
 const sb = window.__BANC_SB || createClient(SUPABASE_URL, SUPABASE_ANON);
-const TABLE = 'marques_reglages';
+const TABLE = 'marques_reglages', TABLE_CAT = 'marques_groupes';
 const CLE_OK = /^[0-9a-f]{12}$/;
 const $ = id => document.getElementById(id);
 let MARQUES = [], REG = {}, PROPRIO = false, FILTRE = 'toutes';
+let CAT = {}, CAT_OK = false, NEUVE = null;   // marque -> catégorie choisie ; table lisible ; marque dont on nomme la nouvelle catégorie
 
 /* MÊME RÈGLE que bpoReglagesMarques() d'app.html (patch-marques-reglages.py) : une ligne de la table
    prime sur le fichier ; une marque `locked` n'est jamais touchée. Bancs communs. */
@@ -115,14 +123,15 @@ function toast(msg, err) {
   const t = $('toast'); t.textContent = msg; t.className = 'on' + (err ? ' err' : '');
   clearTimeout(toast._t); toast._t = setTimeout(() => { t.className = ''; }, err ? 6000 : 2600);
 }
+const tableAbsente = e => /PGRST205|42P01|does not exist|schema cache|Could not find/i.test((e.code || '') + ' ' + (e.message || ''));
 function bandeau(html, cls) { $('bandeau').innerHTML = html ? '<div class="bandeau ' + (cls || '') + '">' + html + '</div>' : ''; }
 
-function chargeFabricants() {
+function charge(src, pret) {
   return new Promise((ok, ko) => {
     const s = document.createElement('script');
-    s.src = 'data/fabricants.js?t=' + Date.now();
-    s.onload = () => (typeof FABRICANTS_DB !== 'undefined' ? ok(FABRICANTS_DB) : ko(new Error('FABRICANTS_DB absent')));
-    s.onerror = () => ko(new Error('data/fabricants.js introuvable'));
+    s.src = src + '?t=' + Date.now();
+    s.onload = () => (pret() ? ok() : ko(new Error(src + ' : contenu inattendu')));
+    s.onerror = () => ko(new Error(src + ' introuvable'));
     document.head.appendChild(s);
   });
 }
@@ -149,6 +158,24 @@ async function revientFichier(c) {
   const { error } = await sb.from(TABLE).delete().eq('id', c.id);
   if (error) { toast('Refusé : ' + (error.message || error.code || 'erreur'), true); return; }
   delete REG[c.id]; rendu(); toast(c.label + ' : retour à l’état du fichier.');
+}
+/* Range une marque. Sa catégorie d'origine : on retire la ligne, le fichier partagé reprend la main. */
+async function range(c, valeur) {
+  const g = fabGroupeNomme(valeur), nom = g ? (g.neuf ? g.label : g.id) : valeur;
+  if (g && g === fabGroupeDe(c)) { NEUVE = null; rendu(); return; }
+  const carte = document.querySelector('.carte[data-id="' + c.id + '"]'); if (carte) carte.classList.add('occupe');
+  const { error } = g && g === fabGroupeOrigine(c)
+    ? await sb.from(TABLE_CAT).delete().eq('id', c.id)
+    : await sb.from(TABLE_CAT).upsert({ id: c.id, groupe: nom }, { onConflict: 'id' });
+  if (error) { rendu(); toast('Refusé : ' + (error.message || error.code || 'erreur') + ' — rien n’a changé.', true); return; }
+  if (g && g === fabGroupeOrigine(c)) delete CAT[c.id]; else CAT[c.id] = nom;
+  fabGroupesRegles(Object.keys(CAT).map(id => ({ id, groupe: CAT[id] })));
+  NEUVE = null; rendu(); toast(c.label + ' : rangée dans « ' + fabGroupeDe(c).label + ' ».');
+}
+function creeCategorie(c) {
+  const i = document.querySelector('.carte[data-id="' + c.id + '"] .nomcat'), nom = fabNomGroupe(i.value);
+  if (!nom) { toast('Un nom de 2 à 40 caractères, sans < ni >.', true); i.focus(); return; }
+  return range(c, nom);
 }
 async function copie(txt) {
   try { await navigator.clipboard.writeText(txt); return true; }
@@ -177,10 +204,17 @@ function carteHTML(c) {
     lien = '<div class="lien"><div class="rang"><button class="btn" data-act="creer"' + dis + '>Créer un lien d’aperçu</button></div>'
       + '<div class="note">Pour la montrer à quelqu’un sans la rendre publique.</div></div>';
   }
+  const g = fabGroupeDe(c), fige = PROPRIO && CAT_OK ? '' : ' disabled';
+  const cat = '<label class="cat"><span>Catégorie</span><select data-act="cat"' + fige + '>'
+    + FAB_GROUPES.map(x => '<option value="' + esc(x.id) + '"' + (x === g && NEUVE !== c.id ? ' selected' : '') + '>' + esc(x.label) + '</option>').join('')
+    + '<option value="+"' + (NEUVE === c.id ? ' selected' : '') + '>Nouvelle catégorie…</option></select></label>'
+    + (NEUVE === c.id ? '<div class="neuve"><input class="nomcat" maxlength="40" placeholder="Nom de la catégorie" aria-label="Nom de la nouvelle catégorie" autocomplete="off">'
+      + '<div class="lien"><div class="rang"><button class="btn prim" data-act="cat-creer">Créer et y ranger la marque</button><button class="btn" data-act="cat-annuler">Annuler</button></div></div></div>' : '');
   return '<div class="carte' + (e.publique ? ' publique' : '') + '" data-id="' + esc(c.id) + '">'
     + '<div class="tete"><div><div class="nom">' + esc(c.label) + '</div><div class="nb">' + n + ' produit' + (n > 1 ? 's' : '') + '</div></div>' + badge + '</div>'
     + '<div class="bascule"><button class="b-priv' + (e.publique ? '' : ' on') + '" data-act="priv"' + dis + '>Privée</button>'
     + '<button class="b-pub' + (e.publique ? ' on' : '') + '" data-act="pub"' + dis + '>Visible de tous</button></div>'
+    + cat
     + lien
     + (e.reglee ? '<div class="reglee">Réglée ici' + (PROPRIO ? ' · <button data-act="fichier">revenir à l’état du fichier</button>' : '') + '</div>' : '')
     + '</div>';
@@ -192,16 +226,18 @@ function rendu() {
   const nPub = E.filter(x => x[1].publique).length, nLien = E.filter(x => !x[1].publique && x[1].apercu).length;
   $('bilan').innerHTML = '<span><b>' + nPub + '</b> visibles de tous</span><span><b>' + (E.length - nPub) + '</b> privées</span>'
     + '<span><b>' + nLien + '</b> lien' + (nLien > 1 ? 's' : '') + ' d’aperçu actif' + (nLien > 1 ? 's' : '') + '</span>';
-  const vis = E.filter(([c, e]) => (!q || (c.label + ' ' + c.id).toLowerCase().includes(q))
+  const vis = E.filter(([c, e]) => (!q || (c.label + ' ' + c.id + ' ' + fabGroupeDe(c).label).toLowerCase().includes(q))
     && (FILTRE === 'toutes' || (FILTRE === 'pub' && e.publique) || (FILTRE === 'priv' && !e.publique) || (FILTRE === 'lien' && !e.publique && e.apercu)));
   $('grille').innerHTML = vis.map(([c]) => carteHTML(c)).join('') || '<p class="note">Aucune marque ne correspond.</p>';
 }
 
 $('grille').addEventListener('click', async ev => {
-  const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const b = ev.target.closest('button[data-act]'); if (!b || b.disabled) return;
   const id = b.closest('.carte').dataset.id, c = MARQUES.find(m => m.id === id); if (!c) return;
   const e = etat(c), act = b.dataset.act;
-  if (act === 'pub' && !e.publique) await ecrit(c, true, e.apercu, c.label + ' : visible de tous.');
+  if (act === 'cat-creer') await creeCategorie(c);
+  else if (act === 'cat-annuler') { NEUVE = null; rendu(); }
+  else if (act === 'pub' && !e.publique) await ecrit(c, true, e.apercu, c.label + ' : visible de tous.');
   else if (act === 'priv' && e.publique) await ecrit(c, false, e.apercu, c.label + ' : privée.');
   else if (act === 'creer' || act === 'nouveau') {
     const k = nouvelleCle();
@@ -211,28 +247,45 @@ $('grille').addEventListener('click', async ev => {
   else if (act === 'copier') { toast((await copie(lienDe(c, e.apercu))) ? 'Lien copié.' : 'Copie impossible : sélectionne le lien à la main.', false); }
   else if (act === 'fichier') { if (confirm('Rendre ' + c.label + ' à l’état écrit dans fabricants.js ?')) await revientFichier(c); }
 });
-$('cherche').addEventListener('input', rendu);
+$('grille').addEventListener('change', async ev => {
+  if (!ev.target.matches('select[data-act="cat"]')) return;
+  const c = MARQUES.find(m => m.id === ev.target.closest('.carte').dataset.id), v = ev.target.value; if (!c) return;
+  if (v !== '+') return range(c, v);
+  NEUVE = c.id; rendu(); const i = document.querySelector('.nomcat'); if (i) i.focus();
+});
+$('grille').addEventListener('keydown', ev => {
+  if (!ev.target.matches('.nomcat')) return;
+  if (ev.key === 'Enter') { ev.preventDefault(); creeCategorie(MARQUES.find(m => m.id === NEUVE)); }
+  else if (ev.key === 'Escape') { NEUVE = null; rendu(); }
+});
+$('cherche').addEventListener('input', () => { NEUVE = null; rendu(); });
 document.querySelectorAll('.puce').forEach(p => p.addEventListener('click', () => {
   document.querySelectorAll('.puce').forEach(x => x.classList.toggle('on', x === p)); FILTRE = p.dataset.filtre; rendu();
 }));
 
 (async () => {
   try {
-    const db = await chargeFabricants();
-    MARQUES = db.filter(c => !c.locked);
+    await Promise.all([charge('data/fabricants.js', () => typeof FABRICANTS_DB !== 'undefined'), charge('data/fabricants-groupes.js', () => typeof fabGroupeDe === 'function')]);
+    MARQUES = FABRICANTS_DB.filter(c => !c.locked);
     const { data: { session } } = await sb.auth.getSession();
     const u = session && session.user, mail = ((u && u.email) || '').trim().toLowerCase();
     PROPRIO = !!(u && !u.is_anonymous && (OWNER_EMAILS || []).some(m => String(m).trim().toLowerCase() === mail));
     $('qui').innerHTML = PROPRIO ? 'Connecté : <b>' + esc(mail) + '</b>' : (mail ? esc(mail) : 'Non connecté');
-    const { data, error } = await sb.from(TABLE).select('id,publique,apercu');
+    const [{ data, error }, cats] = await Promise.all([sb.from(TABLE).select('id,publique,apercu'), sb.from(TABLE_CAT).select('id,groupe')]);
+    CAT_OK = !cats.error;
+    (cats.data || []).forEach(l => { if (l && typeof l.id === 'string') CAT[l.id] = l.groupe; });
+    fabGroupesRegles(cats.data);
     if (error) {
-      const absente = /PGRST205|42P01|does not exist|schema cache|Could not find/i.test((error.code || '') + ' ' + (error.message || ''));
+      const absente = tableAbsente(error);
       bandeau(absente
         ? '<b>La table des réglages n’existe pas encore.</b> Joue une fois le script <code>CODE/marques-reglages/001-marques-reglages.sql</code> dans Supabase → SQL Editor, puis recharge cette page. En attendant, l’app suit data/fabricants.js.'
         : '<b>Lecture des réglages impossible</b> : ' + esc(error.message || error.code || 'erreur') + '. L’app suit data/fabricants.js.', 'alerte');
       if (absente) { PROPRIO = false; }
     }
     (data || []).forEach(r => { if (r && typeof r.id === 'string') REG[r.id] = r; });
+    if (PROPRIO && cats.error) bandeau(tableAbsente(cats.error)
+      ? '<b>Les catégories ne se règlent pas encore ici.</b> Joue une fois le script <code>CODE/marques-reglages/002-marques-groupes.sql</code> dans Supabase → SQL Editor, puis recharge cette page. Le reste fonctionne.'
+      : '<b>Lecture des catégories impossible</b> : ' + esc(cats.error.message || cats.error.code || 'erreur') + '. Le reste fonctionne.', 'alerte');
     if (!PROPRIO && !error) bandeau('Lecture seule : cette page sert au <b>compte propriétaire</b>. <a href="compte.html">Se connecter</a>, puis revenir ici.', 'alerte');
     $('corps').hidden = false; rendu();
     window.__MARQUES_PRETE = true;
