@@ -104,6 +104,17 @@ const RETRY_MAX   = 10;
 const LIGNEE      = 256;                   /* versions du compte retenues dans la lignée `a` d'une grosse clé */
 const QUOTA_LOCAL = 5242880;               /* car. (clés + valeurs) : localStorage de Chromium, Firefox, Safari */
 const MARGE_LOCALE = 1000000;              /* car. laissés libres à l'app quand la synchro dépose une grosse valeur */
+/* (28/12/2026) UN ATELIER PLUS LOURD QUE LA PLACE — Safari (et tout navigateur d'iPhone, même moteur) borne
+   localStorage à 5 Mio en OCTETS, 2 par caractère dès qu'un texte sort de Latin-1 (« — », « ’ ») : moitié moins que
+   Chrome. Le compte rend ses clés par longueur de nom : les planches entraient d'abord et prenaient la place des
+   scènes et des configurations, qui restaient « au compte, pas ici » sans que rien ne le dise à l'écran. */
+const NAV      = (typeof navigator === "object" && navigator) || {};
+const APPLE    = NAV.vendor === "Apple Computer, Inc.";
+const TEL      = /iPhone|iPad|iPod|Android|Mobile/.test(NAV.userAgent || "") || (APPLE && NAV.maxTouchPoints > 1);
+const D_ABORD  = ["BPO_TEMPLATES_v1", "BPO_SCENES_v1", "BPO_CONFIGS_v1"];   /* servies les premières, dans cet ordre */
+const PLANCHES = "BPO_PLOT_v1";            /* servies les dernières ; sur téléphone, elles cèdent leur place */
+const MARGE_MIN = 200000;                  /* place laissée à l'app par une clé de D_ABORD */
+const MARGE     = APPLE ? 500000 : MARGE_LOCALE;   /* par une autre grosse valeur */
 
 const RAW = {
   get:    localStorage.getItem.bind(localStorage),
@@ -271,16 +282,18 @@ function rescue(key, value, quoi){
 /* (26/09) la valeur v tiendrait-elle sous la clé k en laissant MARGE_LOCALE car. à
    l'app ? Sans ce garde, une planche reçue ou une copie de sauvetage prenait la
    place du prochain enregistrement (« Sauvegarde impossible », fenêtre SketchUp). */
-function placePour(k, v){
-  let n = k.length + String(v).length;
+function placePour(k, v, marge, sans){          /* (28/12) marge : MARGE par défaut ; sans : clé comptée comme retirée */
+  let n = cout(k) + cout(String(v));
   try{
     for(let i = 0; i < localStorage.length; i++){
       const c = localStorage.key(i);
-      if(c !== null && c !== k) n += c.length + (RAW.get(c) || "").length;
+      if(c !== null && c !== k && c !== sans) n += cout(c) + cout(RAW.get(c) || "");
     }
   }catch(e){ return true; }
-  return n + MARGE_LOCALE <= QUOTA_LOCAL;
+  return n + (marge === undefined ? MARGE : marge) <= QUOTA_LOCAL;
 }
+/* (28/12) ce que pèse un texte dans localStorage, dans l'unité du quota : octets pour WebKit, caractères ailleurs */
+function cout(s){ return (APPLE && /[^\u0000-\u00ff]/.test(s)) ? 2 * s.length : s.length; }
 
 /* ---- GROSSES CLÉS (26/09, AL : « Corriger la synchro ») ---- */
 /* Empreinte d'une valeur (longueur + deux hachages 32 bits) : intégrité d'une
@@ -367,6 +380,7 @@ export function startSync(sb){
     dataDouteuse: false,      /* (26/09) notre dernière écriture est partie sans `data` : un client ancien a pu l'écrire juste avant */
     lecture: null,            /* (26/09) lecture de démarrage en cours (uid) : pas de seconde lecture complète en parallèle */
     dits: {},                 /* (26/09) avertissements déjà donnés (une fois par session) */
+    pasIci: {},               /* (28/12) clés du compte que ce navigateur n'a pas pu ranger { clé: 1 } (voir avisPlace) */
     ecartees: [],
     mesures: {}
   };
@@ -408,7 +422,8 @@ export function startSync(sb){
     let b = null;
     try{ b = JSON.parse(RAW.get(BASE_KEY)); }catch(e){}
     const ok = !!(b && typeof b === "object"), moi = ok && b.u === S.uid;
-    return { u: S.uid, k: (moi && b.k) || {}, e: (moi && b.e) || {}, l: (ok && b.l) || 0, i: (moi && b.i) || {}, j: (moi && b.j) || {} };
+    return { u: S.uid, k: (moi && b.k) || {}, e: (moi && b.e) || {}, l: (ok && b.l) || 0, i: (moi && b.i) || {}, j: (moi && b.j) || {},
+             p: (moi && b.p) || {} };              /* (28/12) clés absentes d'ici faute de place { clé: 1, ou 2 une fois dit à l'écran } */
   }
   function ecrireBase(B){ try{ RAW.set(BASE_KEY, JSON.stringify(B)); }catch(e){} }
   /* ce que vaut une clé au compte, tel que cette session le connaît */
@@ -628,6 +643,13 @@ export function startSync(sb){
       if(!R){ if(L){ merged[k] = { v: L.v, t: L.t || now() }; dirty.push(k); } continue; }
       if(!L){ merged[k] = R; applied.push(k); continue; }
       if(L.v === R.v){ merged[k] = { v: R.v, t: R.t }; continue; }
+      /* (28/12) la version du compte n'a jamais tenu ici : ce que l'app a écrit sous ce nom (planche vierge) n'en
+         descend pas. Il reste ici, sans partir ; s'il y a enfin la place, le compte revient et lui part en copie. */
+      if(KEYS[k] === "lww" && B.p[k]){
+        if(L.v === null || (placePour(k, R.v) && rescue(k, L.v))){ merged[k] = R; applied.push(k); }
+        else { merged[k] = srv[k] || R; trop[k] = 1; }
+        continue;
+      }
       const lt = L.t ? Date.parse(L.t) : 0;
       const rt = R.t ? Date.parse(R.t) : 0;
       /* listes à id : UNION ; à id égal, fusion à trois voies élément par élément (28/09, fusionIds) —
@@ -757,19 +779,45 @@ export function startSync(sb){
              grosChange: !!S.avecGros && !memeDoc(srvG, gros) };
   }
 
-  function applyLocally(merged, applied){
+  /* (28/12) Téléphone et tablette, au démarrage (l'app recharge ensuite) : les planches d'ici laissent leur place à la
+     clé k, si le compte les a — mêmes octets, ou version du compte déjà retenue par la fusion — et si cela suffit. */
+  function cede(k, v, merged, applied, meta){
+    const ici = RAW.get(PLANCHES), p = merged[PLANCHES], cpt = valeurCompte(PLANCHES);
+    if(!TEL || ici === null || cpt === null) return false;
+    if(ici !== cpt && !(applied.indexOf(PLANCHES) >= 0 && p && p.v === cpt)) return false;
+    if(!placePour(k, v, MARGE_MIN, PLANCHES)) return false;
+    RAW.remove(PLANCHES); delete meta[PLANCHES];
+    absente(PLANCHES);
+    warn("planches retirées de cet appareil pour laisser la place à « " + k + " » — elles restent au compte.");
+    return true;
+  }
+  /* (28/12) la version du compte n'est pas ici : on oublie la base, sinon une planche vierge passerait pour une retouche */
+  function absente(k){
+    S.pasIci[k] = 1;
+    if(RAW.get(k) !== null) return;                /* une version plus ancienne est ici : la base la suit, comme avant */
+    const B = lireBase();
+    delete B.k[k]; delete B.e[k];
+    B.p[k] = B.p[k] || 1;
+    ecrireBase(B);
+  }
+  function applyLocally(merged, applied, enPoussee){
     const meta = readMeta(), ok = [];
-    for(const k of applied){
-      const e = merged[k];
+    /* (28/12) gabarits, scènes, configurations d'abord ; les planches en dernier */
+    const rang = k => { const i = D_ABORD.indexOf(k); return i >= 0 ? i : (k === PLANCHES ? 99 : 50); };
+    for(const k of applied.slice().sort((a, b) => rang(a) - rang(b))){
+      const e = merged[k], dabord = D_ABORD.indexOf(k) >= 0;
       /* (26/09) place refusée par ce navigateur (quota) : la clé reste au compte,
          pas ici — sans ce garde l'exception arrêtait TOUTE la synchro de l'appareil.
          Une grosse valeur n'entre que si l'app garde ensuite MARGE_LOCALE de place. */
-      if(estGros(e.v) && !placePour(k, e.v)){
-        uneFois("place " + k, "clé « " + k + " » : place insuffisante dans ce navigateur (" + kcar(e.v.length) + ", il faut laisser " + kcar(MARGE_LOCALE) + " à l'app) — gardée au compte, pas ici.");
+      if(dabord){ if(e.v !== null && !enPoussee && !placePour(k, e.v, MARGE_MIN)) cede(k, e.v, merged, applied, meta); }
+      else if(e.v !== null && (estGros(e.v) || k === PLANCHES) && !placePour(k, e.v)){
+        uneFois("place " + k, "clé « " + k + " » : place insuffisante dans ce navigateur (" + kcar(e.v.length) + ", il faut laisser " + kcar(MARGE) + " à l'app) — gardée au compte, pas ici.");
+        absente(k);
         continue;
       }
       try{ if(e.v === null) RAW.remove(k); else RAW.set(k, e.v); }
-      catch(err){ warn("clé « " + k + " » : place insuffisante dans ce navigateur (" + String(e.v).length + " car.) — gardée au compte, pas ici."); continue; }
+      catch(err){ warn("clé « " + k + " » : place insuffisante dans ce navigateur (" + String(e.v).length + " car.) — gardée au compte, pas ici."); absente(k); continue; }
+      if(S.pasIci[k] || lireBase().p[k]){ delete S.pasIci[k]; const B = lireBase(); delete B.p[k]; ecrireBase(B); }
       meta[k] = e.t || now();
       ok.push(k);
     }
@@ -784,7 +832,7 @@ export function startSync(sb){
     const loc = localMap();
     const m = merge(loc, S.server, S.gros);
     const r = range(m.merged, m.trop);
-    m.appliedOk = m.applied.length ? applyLocally(m.merged, m.applied) : [];
+    m.appliedOk = m.applied.length ? applyLocally(m.merged, m.applied, enPoussee) : [];
     m.data = r.data; m.gros = r.gros; m.pd = r.pd; m.pg = r.pg;
     m.dataChange = r.dataChange; m.grosChange = r.grosChange;
     /* versions communes à cet appareil et au compte À CET INSTANT (voir noteBase) */
@@ -851,6 +899,42 @@ export function startSync(sb){
           (document.body || document.documentElement).appendChild(el);
         }
         for(const s of lignes){ const d = document.createElement("div"); d.style.cssText = "margin:3px 0;"; d.textContent = s; l.appendChild(d); }
+      }catch(e){}
+    };
+    try{ if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", montre); else montre(); }catch(e){}
+  }
+  /* (28/12) CE QUI N'A PAS TENU ICI, DIT À L'ÉCRAN — jamais juste avant un rechargement. Scènes, configurations,
+     gabarits : à chaque ouverture tant que cela dure ; le reste : une fois par appareil. */
+  function avisPlace(){
+    const B = lireBase(), lignes = [];
+    let n = 0;
+    for(const k in S.pasIci){
+      if(S.dits["avis " + k]) continue;
+      S.dits["avis " + k] = 1;
+      if(k === PLANCHES){
+        if(B.p[k] === 2) continue;
+        if(B.p[k]){ B.p[k] = 2; n++; }
+        lignes.push("Les planches sont trop lourdes pour cet appareil : elles restent sur le compte, à ouvrir sur l'ordinateur. Une planche créée ici ne quittera pas cet appareil.");
+      } else if(D_ABORD.indexOf(k) >= 0){
+        lignes.push(({ BPO_SCENES_v1: "Les scènes", BPO_CONFIGS_v1: "Les configurations" }[k] || "Les gabarits") +
+                    " du compte ne tiennent pas dans ce navigateur : cet appareil n'en montre pas la dernière version. Rien n'est perdu, elles restent sur le compte.");
+      }
+    }
+    if(n) ecrireBase(B);
+    if(!lignes.length) return;
+    const montre = () => {
+      try{
+        const autre = document.getElementById("bpo-sync-avis"), el = document.createElement("div"), x = document.createElement("button"), t = document.createElement("div");
+        el.id = "bpo-sync-place"; el.setAttribute("role", "status");
+        el.style.cssText = "position:fixed;right:12px;bottom:" + (12 + (autre ? (autre.offsetHeight || 0) + 8 : 0)) + "px;z-index:2147483000;max-width:min(440px,calc(100vw - 24px));box-sizing:border-box;" +
+          "font:13px/1.45 system-ui,sans-serif;color:#f4e7d0;background:rgba(30,23,14,.97);border:1px solid #d08a2c;border-radius:10px;padding:10px 46px 10px 12px;box-shadow:0 6px 22px rgba(0,0,0,.5);";
+        x.textContent = "×"; x.title = "Fermer"; x.setAttribute("aria-label", "Fermer");
+        x.style.cssText = "position:absolute;top:0;right:0;width:44px;height:44px;border:0;background:none;color:#f4e7d0;font:22px/1 system-ui,sans-serif;cursor:pointer;";
+        x.onclick = () => { if(el.parentNode) el.parentNode.removeChild(el); };
+        t.textContent = "Place insuffisante sur cet appareil"; t.style.cssText = "font-weight:700;margin-bottom:4px;color:#ffb44d;";
+        el.appendChild(x); el.appendChild(t);
+        for(const s of lignes){ const d = document.createElement("div"); d.style.cssText = "margin:3px 0;"; d.textContent = s; el.appendChild(d); }
+        (document.body || document.documentElement).appendChild(el);
       }catch(e){}
     };
     try{ if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", montre); else montre(); }catch(e){}
@@ -971,6 +1055,7 @@ export function startSync(sb){
     } else {
       try{ sessionStorage.removeItem(BOOT_FLAG); }catch(e){}
     }
+    avisPlace();
     log("prêt (" + Object.keys(S.server).length + " clé(s) au compte" + grossesAuCompte() + " ; lu " + Math.round(S.mesures.lecture.octets / 1024) + " Ko en " + S.mesures.lecture.ms + " ms).");
   }
 
@@ -1022,6 +1107,7 @@ export function startSync(sb){
         }
         m = fusion(true);
         signale(m.appliedOk);
+        avisPlace();
       }
       const envoiData = m.dataChange && m.pd < DATA_MAX, envoiGros = m.grosChange;
       if(m.dataChange && !envoiData) uneFois("data lourd", "`data` trop lourd pour le compte (" + m.pd + " octets, CHECK 4 194 304) — petites clés non poussées ; alléger l'atelier (vignettes, planches).");
@@ -1110,7 +1196,7 @@ export function startSync(sb){
   window.BPO_SYNC = {
     pull: () => pull(),
     flush: () => push(),
-    status: () => ({ uid: S.uid, disabled: S.disabled, dirty: [...S.dirty], serveur: Object.keys(S.server), ecartees: S.ecartees || [],
+    status: () => ({ uid: S.uid, disabled: S.disabled, dirty: [...S.dirty], serveur: Object.keys(S.server), ecartees: S.ecartees || [], pasIci: Object.keys(Object.assign({}, lireBase().p, S.pasIci)),
                      gros: (S.avecGros === null) ? "?" : (S.avecGros ? Object.keys(S.gros).map(k => k + " " + ((S.gros[k] && S.gros[k].n) || "?")) : ("colonne `gros` : " + (S.pourquoi || "absente au compte"))),
                      aRecharger: Object.keys(S.nonVus).concat(Object.keys(S.nonVusIds).filter(k => Object.keys(S.nonVusIds[k]).length)),
                      conflits: S.conflits.map(c => c.cle + " #" + c.id + " « " + c.nom + " » (" + c.quoi + ", " + c.t + ")"),

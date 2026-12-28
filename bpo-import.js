@@ -602,14 +602,8 @@
     if (typeof glob.fabFacesInvalidate === 'function') { try { glob.fabFacesInvalidate(pid); } catch (e) {} } else if (glob.FAB_CACHE) delete glob.FAB_CACHE[pid];
     try { if (glob.WGL && glob.WGL.prodTexInvalidate) glob.WGL.prodTexInvalidate(pid); } catch (e) {}
     try { var D = glob.TEX_OBJECTS && glob.TEX_OBJECTS[pid]; if (D && D.meta && D.meta.tgrid) { glob.BPO_TERRAIN_GRIDS = glob.BPO_TERRAIN_GRIDS || {}; glob.BPO_TERRAIN_GRIDS[pid] = D.meta.tgrid; } } catch (e) {}
-  }
-
-  /* « Décrire un objet » (06/11/2026, P1) : enPlace = rien ne reconstruit #params ni ne change de vue. refreshView, lui, remet la catégorie courante :
-     la colonne qui vient de régler l'objet disparaissait, et avec elle l'objet affiché seul. En scène, comme scnLive, caméra gardée ; objet affiché seul
-     (MODE 'quadripod', showImportedAlone) : son modèle est rechargé, caméra gardée elle aussi (WGL.camGardee, lu par WGL.loadTextured à la fin du décodage ;
-     n compte les décodages en cours, le dernier efface la note). */
-  function refreshImported(pid, enPlace) {
-    geoInvalidate(pid);
+    /* (28/12/2026) ... et le dessin gardé par chaque objet posé : une scène ouverte AVANT que le maillage descende du compte
+       gardait « aucune face » pour lui, et l'objet restait invisible jusqu'à ce qu'on la rouvre. */
     /* instances de pid, GROUPES compris (enfants, scènes insérées) : leurs clés de cache ne portent pas
        de version de géométrie — on les rend fausses, les constructions libèrent leurs anciens tampons */
     function walk(i) { if (!i) return false; var hit = (i.prod === pid);
@@ -617,6 +611,14 @@
       if (hit) { i._xf = null; i._xk = null; i._fpk = null; i._glsig = null; i._sglsig = null; }
       return hit; }
     if (glob.SCENE && glob.SCENE.instances) glob.SCENE.instances.forEach(walk);
+  }
+
+  /* « Décrire un objet » (06/11/2026, P1) : enPlace = rien ne reconstruit #params ni ne change de vue. refreshView, lui, remet la catégorie courante :
+     la colonne qui vient de régler l'objet disparaissait, et avec elle l'objet affiché seul. En scène, comme scnLive, caméra gardée ; objet affiché seul
+     (MODE 'quadripod', showImportedAlone) : son modèle est rechargé, caméra gardée elle aussi (WGL.camGardee, lu par WGL.loadTextured à la fin du décodage ;
+     n compte les décodages en cours, le dernier efface la note). */
+  function refreshImported(pid, enPlace) {
+    geoInvalidate(pid);   /* tampons, faces et caches des instances */
     if (enPlace) {
       try {
         if (typeof glob.build === 'function' && glob.MODE === 'scene') {
