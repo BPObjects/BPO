@@ -25,7 +25,7 @@
 (function(){
   'use strict';
   var R=document.documentElement, D=document, ST={on:1, theme:'nuit', pin:0}, pret=false, bar=null, libPliee=false, V='';   /* V : volet ouvert, '' ou une entrée de FAM */
-  var FAM=[['batiment','Bâtiment','<path d="M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3"/>'],['construction','Construction','<path d="M3 6h18v12H3zM3 10h18M3 14h18M9 6v4M15 10v4M9 14v4"/>'],['mobilier','Mobilier','<path d="M7 3v10h10M7 13v8M17 13v8M7 8h8v5"/>'],['marques','Marques','<path d="M12 3 21 12l-9 9-9-9zM12 8v8M8 12h8"/>'],['biblio','Ma bibliothèque','<path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l4-1 1 15-4 1z"/>']];
+  var FAM=[['batiment','Bâtiment','<path d="M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3"/>'],['construction','Construction','<path d="M3 6h18v12H3zM3 10h18M3 14h18M9 6v4M15 10v4M9 14v4"/>'],['mobilier','Mobilier','<path d="M7 3v10h10M7 13v8M17 13v8M7 8h8v5"/>'],['divers','Divers','<path d="M4 20 10 4h2l6 16M6.6 13h8.8M12 4h3l6 16h-3"/>'],['marques','Marques','<path d="M12 3 21 12l-9 9-9-9zM12 8v8M8 12h8"/>'],['biblio','Ma bibliothèque','<path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l4-1 1 15-4 1z"/>']];
   try{ var s0=JSON.parse(localStorage.getItem('BPO_UI')||'null'); if(s0){ ST.on=s0.on?1:0; ST.theme=(s0.theme==='studio')?'studio':'nuit'; ST.pin=s0.pin?1:0; }
     else if(/^(light|kraft|metal|boisclair)$/.test((JSON.parse(localStorage.getItem('BPO_PREFS_v1')||'{}')||{}).theme)) ST.theme='studio';   /* thème clair choisi dans le classique : on n'impose pas la nuit */
   }catch(e){}
@@ -71,7 +71,7 @@
   'html.cockpit #cat-list button button{min-height:0}',
   'html.cockpit #cat-list button.on{color:var(--tx);background:var(--p2);border-color:var(--am)}',
   'html.cockpit #cat-list>.grp-hd,html.cockpit #cat-list>.grp-bd{display:none!important}',
-  'html.cockpit[data-ckv="batiment"] #cat-list>[data-grp="batiment"]+.grp-bd,html.cockpit[data-ckv="construction"] #cat-list>[data-grp="construction"]+.grp-bd,html.cockpit[data-ckv="mobilier"] #cat-list>[data-grp="mobilier"]+.grp-bd{display:flex!important;flex-direction:column;gap:3px}',
+  'html.cockpit[data-ckv="batiment"] #cat-list>[data-grp="batiment"]+.grp-bd,html.cockpit[data-ckv="construction"] #cat-list>[data-grp="construction"]+.grp-bd,html.cockpit[data-ckv="mobilier"] #cat-list>[data-grp="mobilier"]+.grp-bd,html.cockpit[data-ckv="divers"] #cat-list>[data-grp="divers"]+.grp-bd{display:flex!important;flex-direction:column;gap:3px}',
   /* réglages */
   '#ckPT{display:none}',
   'html.cockpit #ckPT{display:flex;align-items:center;gap:8px;position:sticky;top:calc(-1*var(--tbT,0px));z-index:6;background:var(--pn);margin:0 0 6px;padding:6px 0;min-height:32px}',
