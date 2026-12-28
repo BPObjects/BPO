@@ -13,8 +13,8 @@
    Aucun réglage n'est déplacé ni recréé : les en-têtes de l'application sont cliqués à notre place, et les étiquettes des
    panneaux à plat (clôture, mur, dalle, chiffrage...) sont marquées avec ce qui les suit. Le résumé ne fait que lire.
    BAS (étape 4) : le tableau de bord, une rangée sous la vue. Ses valeurs sont LUES sur le modèle construit (DIMS, planchers,
-   métrés), jamais recalculées à partir des réglages ; un instrument ouvre sa section à droite. L'œil montre la barre « Demandez à
-   BPO » de l'application ; « Rendu photo » clique le bouton d'origine. Les exports sont au pied de la colonne de droite, sur la même rangée, toujours
+   métrés), jamais recalculées à partir des réglages ; un instrument ouvre sa section à droite. L'œil ouvre une
+   palette de fonctions (AL, 28/12/2026), dont la barre « Demandez à BPO » de l'application ; « Rendu photo » clique le bouton d'origine. Les exports sont au pied de la colonne de droite, sur la même rangée, toujours
    visibles (AL, 28/12/2026) ; réglages repliés, un bouton « Export » les montre. Ils cliquent aussi les boutons d'origine, alors masqués.
    LANGUES (étape 5) : les textes sont écrits en français et traduits par l'application (translateDOM). Un mot qu'elle emploie déjà
    dans un autre sens passe par mot() : la langue donne le sens du Cockpit sous « mot [cockpit] ».
@@ -147,6 +147,44 @@
   '#ckOeil:hover::before,#ckOeil[aria-expanded="true"]::before{filter:brightness(1.4)}',
   '#ckBord #ckOeil:focus-visible{outline-offset:8px}',
   'html.cockpit #bpo-pt-btn,html.cockpit #bpo-pt-beta,html.cockpit:not(.ck-court) #vp>.dims{display:none!important}',
+  /* la palette de l'œil : un éventail un peu transparent autour de l'œil, par-dessus toute la page (un clic à côté la ferme) */
+  '#ckPal{position:fixed;inset:0;z-index:10000;visibility:hidden;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;font:500 13px/1.22 system-ui,sans-serif;color:var(--tx)}',
+  'html.ck-pal #ckPal{visibility:visible;pointer-events:auto}',
+  '#ckPal.ck-sur{cursor:pointer}',
+  '#ckPal>svg{position:absolute;left:0;top:0;width:100%;height:100%;fill:none}',
+  '#ckPal .ck-q{fill:var(--pn);fill-opacity:.84;stroke:color-mix(in srgb,var(--tx) 42%,transparent);stroke-width:1;opacity:0;transform:rotate(var(--de)) scale(.72)}',
+  'html.ck-pal #ckPal .ck-q{opacity:1;transform:none;transition:transform .22s cubic-bezier(.2,.85,.25,1),opacity .1s}',
+  '#ckPal .ck-q.ck-v{fill:var(--am);fill-opacity:1;stroke:var(--am)}',
+  '#ckPal .ck-q.ck-v.ck-non{fill:var(--p2);stroke:var(--tx)}',
+  '#ckFl{stroke:var(--am);stroke-width:4;stroke-linecap:round;opacity:0}',
+  'html.ck-pal #ckFl.ck-v{opacity:1;transition:transform .12s ease-out}',
+  '#ckPal .ck-ch{position:absolute;box-sizing:border-box;transform:translate(-50%,-50%);display:grid;grid-template-columns:100%;justify-items:center;gap:6px;margin:0;padding:0;border:0;background:none;font:inherit;text-align:center;text-wrap:balance;color:var(--tx);pointer-events:none;outline:0;opacity:0}',
+  'html.ck-pal #ckPal .ck-ch{opacity:1;transition:opacity .12s .07s}',
+  '#ckPal .ck-ch[hidden]{display:none}',
+  '#ckPal .ck-ch svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}',
+  '#ckPal .ck-ch span{max-width:100%;word-break:auto-phrase}',   /* japonais : couper entre deux groupes de mots */
+  '#ckPal .ck-ch.ck-v{color:var(--ckSur)}',
+  '#ckPal .ck-ch.ck-non,#ckPal .ck-ch.ck-non.ck-v{color:var(--dm)}',
+  '#ckPal .ck-ch.ck-non svg{opacity:.6}',
+  '#ckLeg{position:absolute;transform:translate(-50%,-100%);width:max-content;box-sizing:border-box;padding:8px 16px 9px;border-radius:10px;background:color-mix(in srgb,var(--pn) 90%,transparent);border:1px solid var(--ln);text-align:center;font-weight:400;line-height:1.4;color:var(--dm);pointer-events:none;opacity:0}',
+  'html.ck-pal #ckLeg{opacity:1}',
+  '#ckLeg b{display:block;font:500 17px/1.3 Jost,Futura,"Century Gothic",system-ui,sans-serif;color:var(--tx)}',
+  /* au choix : le quartier choisi reste un instant, les autres s'effacent */
+  '#ckPal.ck-part{visibility:visible}',
+  '#ckPal.ck-part .ck-q,#ckPal.ck-part .ck-ch{opacity:0;transition:opacity .08s}',
+  '#ckPal.ck-part .ck-q{transform:none}',
+  '#ckPal.ck-part .ck-v{transition:opacity .16s .13s}',
+  /* les boutons et mentions que l'éventail couvre ne transparaissent pas sous ses libellés ; le modèle, si */
+  'html.ck-pal #ckBord .ck-a,html.ck-pal .ck-sous,html.ck-pal #vp#vp .ck-sous{opacity:0!important}',
+  'html.ck-pal #ckDit{visibility:hidden!important}',
+  /* l'œil regarde le choix visé ; il est rouge pendant qu'un mouvement de caméra s'enregistre */
+  '#ckBord #ckOeil.ck-nu:focus-visible{outline:0}',   /* l'anneau de clavier n'apparaît pas après un appui */
+  '#ckOeil{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}',
+  '#ckOeil::before{transform:translate(var(--ckpx,0px),var(--ckpy,0px)) scale(var(--ckpg,1));transition:transform .14s ease-out,filter .2s}',
+  'html.ck-pal #ckOeil{--ckpg:1.14}',
+  'html.ck-filme #ckOeil::before{background:radial-gradient(circle,#ffe7d6 0 4%,#ff7350 8%,#d81a10 24%,#6d0604 50%,#1b0202 73%,#050506 100%);animation:ckSouffle 1.8s ease-in-out infinite}',
+  '@keyframes ckSouffle{50%{filter:brightness(1.55)}}',
+  '@media(prefers-reduced-motion:reduce){#ckPal *,#ckOeil::before{transition:none!important;animation:none!important}}',
   'html.ck-fige #app,html.ck-fige #panel,html.ck-fige #sidebar,html.ck-fige #libPanel{transition:none!important}',
   /* l'orange pour l'actif, pas pour les titres */
   'html.cockpit .slbl,html.cockpit .catgrp-hd,html.cockpit .grp-hd:not(.sec-hd){color:var(--dm)}',
@@ -433,7 +471,7 @@
     b.id='ckBord'; b.setAttribute('aria-label','Tableau de bord');
     for(i=0;i<4;i++) (function(i){ var x=bouton('ckI'+i,'<span></span><b></b>','',function(){ if(INST[i] && INST[i].re) va(INST[i].re); }); x.className='ck-i'+(i===0||i===3?' ck-moins':''); x.hidden=true; INST.push({b:x}); })(i);
     photo=bouton('ckPhoto','Rendu photo','Rendu photoréaliste (path tracing)',function(){ clique('bpo-pt-btn'); }); photo.className='ck-act';
-    o=bouton('ckOeil','','Demander à BPO',function(){ oeil(!R.classList.contains('ck-oeil')); }); o.setAttribute('aria-label','Demander à BPO'); o.setAttribute('aria-expanded','false'); o.setAttribute('aria-controls','bpoPromptBar');
+    o=bouton('ckOeil','','',null); nomme(o,'Ouvrir la palette'); o.setAttribute('aria-haspopup','menu'); o.setAttribute('aria-expanded','false'); o.setAttribute('aria-controls','ckPal'); construitPalette(o);
     g=zone('ck-a', INST[0].b, INST[1].b); d=zone('ck-a', INST[2].b, INST[3].b, construitExports(), photo);
     b.appendChild(g); b.appendChild(o); b.appendChild(d); el('app').appendChild(b);
     D.addEventListener('keydown', function(e){
@@ -463,7 +501,150 @@
     s=p.nextElementSibling; if(s && !s.id && s.style.position==='fixed'){ s.id='ckDit'; s.setAttribute('role','status'); }
     return p;
   }
-  function oeil(on){ var p=habilleBarre(), i; if(!p) on=false; classe(R,'ck-oeil',on); el('ckOeil').setAttribute('aria-expanded', String(!!on)); if(on){ i=p.querySelector('input'); if(i) i.focus(); } }
+  function oeil(on){ var p=habilleBarre(), i; if(!p) on=false; classe(R,'ck-oeil',on); if(on){ i=p.querySelector('input'); if(i) i.focus(); } }
+
+  /* ---- LA PALETTE DE L'ŒIL --------------------------------------------------------------------------
+     Un appui ouvre un éventail autour de l'œil. On clique un choix, ou l'on garde l'appui, on glisse et on relâche ; au clavier,
+     flèches et Entrée. Chaque choix clique un bouton d'origine : fin d'essai, noms demandés, tout reste à l'application. Un choix
+     impossible reste visible et dit pourquoi. « Filmer » se montre quand bpo-film.js est là (mêmes mots que sa section). */
+  var ICO=['<circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="6" r="2.6"/><circle cx="17.5" cy="18" r="2.6"/><path d="m8.4 10.8 6.8-3.6M8.4 13.2l6.8 3.6"/>','<path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/>','<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" stroke-width="2.2"/>','<path d="M4 8h3.5L9 5h6l1.5 3H20v11H4z"/><circle cx="12" cy="13" r="3.4"/>','<path d="M3 7h12v10H3zM15 11l6-3.5v9L15 13"/>'];
+  var PAL=null, QUA=[], ITE=[], LEG=[], VUS=[], FLE=null, visee=-1, geste=null, finGeste=-1e9, tPart=0, tTenu=0, tourne=null, G={x:0, y:0, ri:62, re:224, pas:36}, RAD=Math.PI/180, DEM=2;   /* DEM : le rang de « Demander à BPO » */
+  function palette(){   /* ce que l'œil propose ici : n nom, d ce que ça fait, non la raison d'un choix impossible, vite sans attendre la fin de l'effet */
+    var sc=MODE==='scene', vide=(SCENE.instances||[]).length ? '' : 'La scène est vide : ajoutez d\u2019abord un objet.', L=[
+      {n:'Partager la scène', d:'Un lien à envoyer', non:vide, f:function(){ enScene(function(){ clique('scnShare'); }); }},
+      sc ? {n:'Enregistrer la scène', d:'Garder la scène sous un nom', non:vide, f:function(){ clique('scnSave'); }}
+         : {n:'Enregistrer l\u2019objet', d:'Garder l\u2019objet dans Ma bibliothèque', non:enregistreur() ? '' : 'Cet objet n\u2019a pas de réglages à enregistrer.', f:function(){ var b=enregistreur(); if(b) b.click(); }},
+      {n:'Demander à BPO', d:'Écrire ce que vous voulez changer', vite:1, f:function(){ oeil(true); }},
+      {n:'Rendu photo', d:'Une image photoréaliste de la vue', f:function(){ clique('bpo-pt-btn'); }}];
+    if(window.BPO_film) L.push({n:'Filmer', d:'Enregistrer un mouvement de caméra', non:vide, f:function(){ enScene(filme); }});
+    return L;
+  }
+  function enregistreur(){ return D.querySelector('#paramTopBar>button:first-child'); }
+  function enScene(f){ if(MODE==='scene') f(); else { clique('pt-scene'); setTimeout(f,400); } }   /* depuis un objet, on montre d'abord la scène dont il s'agit */
+  /* Filmer : on se déplace dans la vue, tout est relevé ; un appui sur l'œil termine, et la section « Parcours caméra » s'ouvre */
+  function filmeEn(){ try{ return !!window.BPO_film && BPO_film.etat().promenade!=null; }catch(e){ return false; } }
+  function filme(){
+    if(MODE!=='scene') return; if(!WGL.gActive) rendu('webgl'); if(BPO_film.etat().apercu!=null) BPO_film.apercu();   /* l'aperçu en cours s'arrête */
+    tourne={f:SCENE.film}; BPO_film.promenade(); if(!filmeEn()){ tourne=null; va([/^Parcours caméra/]); } suisFilm();
+  }
+  function suisFilm(){
+    var on=filmeEn(), o=el('ckOeil'), t; if(on===R.classList.contains('ck-filme')) return;
+    classe(R,'ck-filme',on); nomme(o, on?'Terminer le film':'Ouvrir la palette'); if(on) o.removeAttribute('aria-haspopup'); else o.setAttribute('aria-haspopup','menu');
+    if(!on && tourne){ t=tourne; tourne=null; if(MODE==='scene' && SCENE.film && SCENE.film!==t.f) va([/^Parcours caméra/]); }
+  }
+
+  function construitPalette(o){
+    var NS='http://www.w3.org/2000/svg', s=D.createElementNS(NS,'svg'), leg=D.createElement('div'), bas=0, vuX=-1, vuY=-1;
+    PAL=D.createElement('div'); PAL.id='ckPal'; PAL.setAttribute('role','menu'); nomme(PAL,'Fonctions de BPO',['aria-label']); s.setAttribute('aria-hidden','true'); leg.id='ckLeg'; leg.setAttribute('aria-hidden','true');
+    FLE=D.createElementNS(NS,'path'); FLE.id='ckFl'; s.appendChild(FLE); PAL.appendChild(s);
+    ICO.forEach(function(ico, i){
+      var q=D.createElementNS(NS,'path'), b=D.createElement('button'), x=D.createElement('div'); q.setAttribute('class','ck-q'); s.appendChild(q); QUA.push(q);
+      b.type='button'; b.className='ck-ch'; b.setAttribute('role','menuitem'); b.setAttribute('aria-describedby','ckLeg'+i); b.tabIndex=-1; b.innerHTML=svg(ico)+'<span></span>'; b.onclick=function(){ if(ouvertePal()) choisit(i); }; PAL.appendChild(b); ITE.push(b);
+      x.innerHTML='<b></b><span id="ckLeg'+i+'"></span>'; LEG.push(x);
+    });
+    ['Choisissez une fonction, ou fermez en cliquant à côté.','Glissez vers un choix, puis relâchez.'].forEach(function(t){ var x=D.createElement('div'); mot(x,t); LEG.push(x); });
+    LEG.forEach(function(x){ x.hidden=true; leg.appendChild(x); }); PAL.appendChild(leg); D.body.appendChild(PAL);
+
+    /* l'œil sous la main */
+    o.addEventListener('pointerdown', function(e){
+      if(e.button || !e.isPrimary) return; e.preventDefault(); classe(o,'ck-nu',true); o.focus({preventScroll:true}); try{ o.setPointerCapture(e.pointerId); }catch(x){}
+      geste={id:e.pointerId, x:e.clientX, y:e.clientY, loin:false, stop:filmeEn(), doigt:e.pointerType==='touch'}; if(!geste.stop) ouvrePal();
+    });
+    o.addEventListener('pointermove', function(e){
+      if(!geste || e.pointerId!==geste.id || geste.stop || geste.annule) return;
+      if(!geste.loin){ if(Math.hypot(e.clientX-geste.x, e.clientY-geste.y)<14 || Math.hypot(e.clientX-G.x, e.clientY-G.y)<54) return; geste.loin=true; }
+      var i=secteur(e.clientX-G.x, G.y-e.clientY, true); if(i!==visee) vise(i);
+    });
+    function lache(e){
+      if(!geste || e.pointerId!==geste.id) return; var g=geste; geste=null; finGeste=e.timeStamp||performance.now(); clearTimeout(tTenu); o._ckd=g.doigt;
+      if(g.annule) return;   /* fermée au clavier pendant l'appui */
+      if(e.type!=='pointerup'){ fermePal(); return; }   /* geste interrompu : rien n'est choisi */
+      if(g.stop){ if(filmeEn()) BPO_film.finPromenade(true); suisFilm(); }
+      else if(g.loin){ if(visee>=0) choisit(visee); else fermePal(); }
+      else if(ouvertePal()) vise(-1);   /* simple appui : la palette reste ouverte */
+    }
+    ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){ o.addEventListener(n, lache); });
+    window.addEventListener('blur', function(){ if(geste) lache({type:'blur', pointerId:geste.id}); });
+    /* le clic qui suit un geste est déjà traité : arrêté ici, il ne fait pas redessiner toute la vue (une demi-seconde sur un objet) pendant que l'éventail s'ouvre */
+    window.addEventListener('click', function(e){ if(e.detail && (o.contains(e.target) ? e.timeStamp-finGeste<700 : PAL.contains(e.target))) e.stopImmediatePropagation(); }, true);
+    o.onclick=function(){   /* clavier et lecteurs d'écran */
+      if(filmeEn()){ BPO_film.finPromenade(true); suisFilm(); } else ouvrePal(true); };
+    o.addEventListener('keydown', function(e){ if(!ouvertePal() && !filmeEn() && (e.key==='ArrowUp' || e.key==='ArrowDown')){ e.preventDefault(); e.stopPropagation(); ouvrePal(true); } });
+    o.addEventListener('contextmenu', function(e){ e.preventDefault(); if(!geste && !filmeEn() && !(o._ckd && e.timeStamp-finGeste<700)) ouvrePal(); });   /* Windows envoie ce clic droit après un appui long au doigt */
+    /* pas de clic fabriqué par le navigateur après un toucher : il tomberait sur ce qui a pris la place */
+    [o,PAL].forEach(function(z){ z.addEventListener('touchend', function(e){ if(e.cancelable) e.preventDefault(); }, {passive:false}); });
+
+    /* palette ouverte : survol, clic ou toucher, au quartier près */
+    function sous(e){ return secteur(e.clientX-G.x, G.y-e.clientY, false); }
+    PAL.addEventListener('pointermove', function(e){ if(!ouvertePal() || geste || (e.clientX===vuX && e.clientY===vuY)) return; vuX=e.clientX; vuY=e.clientY; var i=sous(e); if(i!==visee) vise(i); });
+    PAL.addEventListener('pointerdown', function(e){ if(!ouvertePal() || e.button || !e.isPrimary) return; e.preventDefault(); classe(o,'ck-nu',true); vise(sous(e));
+      bas=e.timeStamp-finGeste<500 && Math.hypot(e.clientX-G.x, e.clientY-G.y)<G.ri ? 2 : 1; });   /* 2 : la seconde moitié d'un double-clic sur l'œil */
+    PAL.addEventListener('pointerup', function(e){ if(!ouvertePal() || !bas) return; var i=sous(e), d=bas===2; bas=0; if(i>=0) choisit(i); else if(!d) fermePal(); });   /* un double-clic sur l'œil ouvre la palette, il ne la referme pas aussitôt */
+    PAL.addEventListener('pointercancel', function(){ bas=0; if(ouvertePal()) vise(-1); });
+    PAL.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+    if(window.ResizeObserver) new ResizeObserver(function(){ if(ouvertePal()) place(); }).observe(el('vp'));   /* la vue change de taille : l'éventail suit l'œil */
+  }
+  function ouvertePal(){ return R.classList.contains('ck-pal'); }
+  function angle(i){ return 180-G.pas*(i+.5); }   /* de gauche à droite */
+  /* un quartier aux coins arrondis, séparé de ses voisins par un jour constant */
+  function quartier(a0, a1){
+    var ri=G.ri, re=G.re, j=2.5, c=11, k=6, P=function(d,a){ return (G.x+d*Math.cos(a)).toFixed(2)+' '+(G.y-d*Math.sin(a)).toFixed(2); }; a0*=RAD; a1*=RAD;
+    var oe=Math.asin((j+c)/(re-c)), de=Math.sqrt((re-c)*(re-c)-(j+c)*(j+c)), te=Math.atan2(j,de), he=Math.hypot(j,de), oi=Math.asin((j+k)/(ri+k)), di=Math.sqrt((ri+k)*(ri+k)-(j+k)*(j+k)), ti=Math.atan2(j,di), hi=Math.hypot(j,di);
+    return 'M'+P(hi,a0+ti)+'L'+P(he,a0+te)+'A'+c+' '+c+' 0 0 0 '+P(re,a0+oe)+'A'+re+' '+re+' 0 0 0 '+P(re,a1-oe)+'A'+c+' '+c+' 0 0 0 '+P(he,a1-te)+'L'+P(hi,a1-ti)+'A'+k+' '+k+' 0 0 0 '+P(ri,a1-oi)+'A'+ri+' '+ri+' 0 0 1 '+P(ri,a0+oi)+'A'+k+' '+k+' 0 0 0 '+P(hi,a0+ti)+'Z';
+  }
+  function place(){
+    var v=el('vp').getBoundingClientRect(), b=el('ckOeil').getBoundingClientRect(), n=VUS.length, rm, e, r=56, leg=PAL.lastChild;
+    G.x=b.left+b.width/2; G.y=b.top+b.height/2; G.re=Math.max(150, Math.min(224, v.width/2-12, G.y-v.top-76)); G.pas=180/n;
+    VUS.forEach(function(c, i){ var a=angle(i), q=QUA[i], x=ITE[i], bout=i===0 || i===n-1; rm=G.ri+(G.re-G.ri)*(bout || n<5 ? .56 : i===DEM ? .62 : .68);
+      q.setAttribute('d', quartier(a-G.pas/2, a+G.pas/2)); q.style.transformOrigin=G.x+'px '+G.y+'px'; q.style.setProperty('--de', (a-90)+'deg');
+      x.style.width=(bout?92:n<5?76:66)+'px'; x.style.left=G.x+rm*Math.cos(a*RAD)+'px'; x.style.top=G.y-rm*Math.sin(a*RAD)+'px'; });   /* aux deux bouts, le quartier est couché : plus de largeur pour le nom ; penché, il faut s'éloigner de l'œil (mesuré dans les 19 langues) */
+    e=(G.pas/2-7)*RAD; FLE.setAttribute('d', 'M'+(G.x-r*Math.sin(e))+' '+(G.y-r*Math.cos(e))+'A'+r+' '+r+' 0 0 1 '+(G.x+r*Math.sin(e))+' '+(G.y-r*Math.cos(e))); FLE.style.transformOrigin=G.x+'px '+G.y+'px';
+    [].forEach.call(D.querySelectorAll('#vp>.vp-btn,#vp>.sig,#vp>.dims,#northRose,#bpoCredits,#bpo-hanim'), function(x){ var r=x.getBoundingClientRect(); classe(x,'ck-sous', r.width>0 && Math.hypot(Math.max(r.left-G.x, 0, G.x-r.right), Math.max(r.top-G.y, 0, G.y-r.bottom))<G.re+4); });
+    leg.style.left=G.x+'px'; leg.style.top=G.y-G.re-10+'px'; leg.style.maxWidth=Math.min(420, v.width-24)+'px';
+  }
+  /* le choix visé depuis le centre de l'œil (dy vers le haut). Appui gardé : seule la direction compte, aussi loin qu'on aille */
+  function secteur(dx, dy, tenu){
+    var d=Math.hypot(dx,dy), e=90-Math.atan2(dy,dx)/RAD, n=VUS.length; if(e>180) e-=360;
+    if(d<G.ri-8 || (!tenu && d>G.re+6) || Math.abs(e)>(tenu?120:91)) return -1;
+    return Math.max(0, Math.min(n-1, Math.floor(e/G.pas+n/2)));
+  }
+  function legende(k){ LEG.forEach(function(x, i){ x.hidden=i!==k; }); }
+  function vise(i){
+    var c=VUS[i], a=angle(i)*RAD, o=el('ckOeil'), n=VUS.length; visee=i;
+    ITE.forEach(function(b, k){ classe(b,'ck-v',k===i); classe(QUA[k],'ck-v',k===i); b.tabIndex=k===(i<0?DEM:i)?0:-1; });
+    o.style.setProperty('--ckpx', c?7*Math.cos(a)+'px':'0px'); o.style.setProperty('--ckpy', c?-7*Math.sin(a)+'px':'0px');
+    classe(FLE,'ck-v',!!c && !c.non); if(c) FLE.style.transform='rotate('+(90-angle(i))+'deg)';
+    classe(PAL,'ck-sur',!!c && !c.non); legende(c ? i : geste && geste.tenu ? 6 : 5);
+  }
+  function ouvrePal(clavier){
+    if(ouvertePal() || !el('ckOeil').offsetWidth) return; clearTimeout(tPart); PAL.classList.remove('ck-part'); oeil(false); VUS=palette();
+    clique('gsIntro'); clique('gsTribute'); el('ckOeil').dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));   /* l'accueil rejoué au changement de langue s'efface ; les petits menus ouverts aussi, comme à tout appui ailleurs */
+    ITE.forEach(function(b, i){ var c=VUS[i], x=LEG[i]; b.hidden=!c; QUA[i].style.display=c?'':'none'; if(!c) return;
+      if(b.lastChild._ckw!==c.n){ mot(b.lastChild,c.n); mot(x.firstChild,c.n); } if(x.lastChild._ckw!==(c.non||c.d)) mot(x.lastChild,c.non||c.d);
+      classe(b,'ck-non',!!c.non); classe(QUA[i],'ck-non',!!c.non); b.setAttribute('aria-disabled', String(!!c.non)); });
+    place(); vise(-1); void PAL.offsetWidth; classe(R,'ck-pal',true); el('ckOeil').setAttribute('aria-expanded','true');
+    if(clavier) foyer(DEM); else if(geste) tTenu=setTimeout(function(){ if(geste){ geste.tenu=true; if(visee<0) vise(-1); } }, 350);   /* l'appui dure : on peut glisser */
+  }
+  function fermePal(choisi){
+    if(!ouvertePal()) return; var o=el('ckOeil'); if(geste) geste.annule=true; clearTimeout(tTenu); classe(R,'ck-pal',false); o.setAttribute('aria-expanded','false');
+    o.style.setProperty('--ckpx','0px'); o.style.setProperty('--ckpy','0px'); classe(FLE,'ck-v',false);
+    if(choisi>=0){ PAL.classList.add('ck-part'); tPart=setTimeout(function(){ PAL.classList.remove('ck-part'); }, 340); }
+    o.focus({preventScroll:true});
+  }
+  function choisit(i){ var c=VUS[i]; if(c.non){ vise(i); return; } fermePal(i); if(c.vite) c.f(); else setTimeout(c.f, 300); }   /* une boîte du navigateur ou un rendu fige l'image : la palette s'efface avant */
+  function foyer(i){ vise(i); ITE[i].focus({preventScroll:true}); }
+  function touchePal(e){   /* palette ouverte, le clavier est à elle : ni les outils ni la sélection de la scène ne le reçoivent */
+    if(PAL) classe(el('ckOeil'),'ck-nu',false); if(!ouvertePal() || e.ctrlKey || e.metaKey || e.altKey) return; var k=e.key, n=VUS.length;
+    if(k==='Tab'){ fermePal(); return; }   /* le foyer est rendu à l'œil, la tabulation repart de lui */
+    e.stopImmediatePropagation();
+    if(k==='Escape') fermePal();
+    else if(k==='ArrowRight' || k==='ArrowDown') foyer(visee<0 ? DEM : (visee+1)%n);
+    else if(k==='ArrowLeft' || k==='ArrowUp') foyer(visee<0 ? DEM : (visee+n-1)%n);
+    else if(k==='Home') foyer(0); else if(k==='End') foyer(n-1);
+    else if(k==='Enter' || k===' '){ if(!e.repeat && visee>=0) choisit(visee); }
+    else return;
+    e.preventDefault();
+  }
 
   /* LES VALEURS : ce que le modèle construit publie. [libellé, valeur, section à ouvrir] ; gauche puis droite, null = rien à dire. */
   var S_DIM=[/^Emprise/,/^Dimensions/,/^Baie \(tableau\)/,/^Gabarit/,/^Plan & pente/,/^Tracé/,/^Type & capacité/,/^Section/,/^Appareil/,/^Volume/], S_NIV=[/^Niveaux/];
@@ -501,7 +682,7 @@
     if(!pret || !actif() || !INST.length) return;
     var L, w=el('fab-vitrine'), mur=!!w && w.style.display==='block', r;
     classe(R,'ck-mur',mur); r=mur || MEP_MODE; if(rangee!==null && rangee!==!!r){ rangee=!!r; redessine(); } rangee=!!r;
-    if(r){ oeil(false); return; }
+    suisFilm(); if(r){ oeil(false); fermePal(); return; }
     try{ L=valeurs(); }catch(e){ L=[null,null,null,null]; }
     INST.forEach(function(x, i){ var v=L[i], s=x.b.firstChild, t=x.b.lastChild; x.b.hidden=!v; if(!v){ x.re=null; return; }
       if(x.fr!==v[0]){ x.fr=v[0]; mot(s, v[0]); } if(t.textContent!==v[1]) t.textContent=v[1];
@@ -586,7 +767,7 @@
     var v=!!ST.on && possible(); if(v===actif()) return;
     if(v) construit();
     R.classList.toggle('cockpit', v);
-    if(!v){ ['ck-menu','ck-seule','ck-mep','ck-quad','ck-studio','ck-volet','ck-solo','ck-plie','ck-oeil','ck-mur','ck-court'].forEach(function(c){ classe(R,c,false); }); classe(el('viewOverlay'),'ck-vide',false); appuie('ckSeule',false); rendTheme(); }
+    if(!v){ if(PAL) fermePal(); ['ck-menu','ck-seule','ck-mep','ck-quad','ck-studio','ck-volet','ck-solo','ck-plie','ck-oeil','ck-mur','ck-court','ck-filme'].forEach(function(c){ classe(R,c,false); }); classe(el('viewOverlay'),'ck-vide',false); appuie('ckSeule',false); rendTheme(); }
     else theme();
     if(pret){ biblio(v); entre(v); } else if(v) pose(window.innerWidth<1240?'':'batiment');
     etat(); redessine();
@@ -619,6 +800,7 @@
   window.BPO_COCKPIT={prefs:prefs, bascule:bascule, actif:actif};
   if(ST.on) ajuste();   /* avant le premier affichage : pas d'éclair de l'ancienne disposition */
   /* toujours suivi : une page ouverte étroite, donc en classique, passe au Cockpit quand on l'élargit */
+  window.addEventListener('keydown', touchePal, true);   /* posé avant les écouteurs de l'application : il passe le premier */
   window.addEventListener('resize', ajuste); new MutationObserver(ajuste).observe(R, {attributes:true, attributeFilter:['class']});
   if(D.readyState==='loading') D.addEventListener('DOMContentLoaded', demarre); else demarre();
 })();
