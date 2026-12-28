@@ -129,6 +129,6 @@ function panneau() {
     if (S.value === 'rotor' && !A.joue()) A.lecture(); try { BPO_ambiance.relit(); } catch (e) {} buildSceneUI(); try { drawGizov(); } catch (e) {} };
   L.appendChild(S); d.appendChild(L); }
 
-window.BPO_rotors = { nombre: function () { return enScene() ? SCENE.instances.filter(tourne).length : 0; }, depart: function () { if (enScene()) SCENE.instances.forEach(function (it) { var H = E.get(it); if (H) { H.t0 = 0; H.mort = false; } }); vivants.clear(); }, angle: angle, pose: function (it) { var H = etat(it); return H && pose(it, H); }, _T: TABLE, _E: E, _r: rangs };
+window.BPO_rotors = { nombre: function () { return enScene() ? SCENE.instances.filter(tourne).length : 0; }, depart: function () { if (enScene()) SCENE.instances.forEach(function (it) { var H = E.get(it); if (H) { H.t0 = 0; H.mort = false; } }); /* la liste des pieces suivies reste : au depart d'un film, le decor garde les pieces deja dessinees ; verse() oublie seul les mortes */ }, angle: angle, pose: function (it) { var H = etat(it); return H && pose(it, H); }, _T: TABLE, _E: E, _r: rangs };
 document.addEventListener('DOMContentLoaded', branche); addEventListener('load', branche); if (document.readyState !== 'loading') branche();
 })();

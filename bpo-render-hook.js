@@ -445,6 +445,7 @@
         var _mt = (f.txm && f.met != null) ? +f.met : 0, _re = 0, _pb = null;
         /* matière de la vue (niveaux Belle et Maximale) : relief en mètres, poli, métal */
         if (_mur && DECOR && BPO_ambiance.matiere) { var _ma = BPO_ambiance.matiere(tex); if (_ma && _ma.n) _pb = _ma; else if (_ma) { _re = _ma[0]; _rg = _ma[1]; _mt = _ma[2]; } }
+        var _mx = _mur && !_pb && window.BPO_metaux ? BPO_metaux.a(tex) : null; if (_mx) { _re = 0; _rg = _mx.ro; _mt = _mx.me; }   /* métal calculé, hors décor naturel : poli et métal de sa fiche */
         if (f.txm) { _rg = Math.max(0.02, Math.min(1, _rg)); _mt = Math.max(0, Math.min(1, _mt)); }
         var kV = (f.txm ? ('mat_' + _rg.toFixed(2) + '_' + _mt.toFixed(2) + '_')
                         : (_mur ? 'mur_' : (opaque ? 'stf_' : 'veg_'))) + tex;  /* cles distinctes : meme tuile, materiau different */

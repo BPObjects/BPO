@@ -427,7 +427,7 @@ function panneau() {
   d.appendChild(B); }
 
 window.BPO_roule = { nombre: function () { return enScene() ? SCENE.instances.filter(genre).length : 0; }, genre: genre, actif: function (it) { return !!etat(it); }, horsSol: horsSol, pose: pose,
-  depart: function () { if (enScene()) SCENE.instances.forEach(function (it) { var H = E.get(it); if (!H) return; H.t0 = 0; H.mort = false; H.der = null; if (H.cl) { H.cl = null; it._sglsig = null; } }); vivants.clear(); },
+  depart: function () { if (enScene()) SCENE.instances.forEach(function (it) { var H = E.get(it); if (!H) return; H.t0 = 0; H.mort = false; H.der = null; if (H.cl) { H.cl = null; it._sglsig = null; } }); /* la liste des pieces suivies reste : au depart d'un film, le decor garde les pieces deja dessinees ; verse() oublie seul les mortes */ },
   /* point que vise la camera d'un film qui suit un vehicule */
   ou: function (it) { var M = scnModel(it), c = VH_CACHE[modele(it)], h = (c && c.dims ? c.dims[1] : 1.5) * .6; return [M[12], M[13] + h, M[14]]; },
   /* le trace a l'ecran : [x, z, y], ferme ou non */
