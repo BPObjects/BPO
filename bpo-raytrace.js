@@ -947,6 +947,10 @@ fn main(@builtin(global_invocation_id) gid : vec3u) {
     rdir = normalize(fp - ro);
   }
   let col = radiance(ro, rdir);
+  /* une valeur fausse (pas un nombre, infinie ou demesuree) resterait pour toujours dans la moyenne du point, et la douceur des pellicules
+     en faisait un carre blanc (iPhone, 29/12) : cet echantillon est ecarte. Lue sur ses BITS : une carte qui suppose que tout est un nombre
+     peut supprimer un test ordinaire. */
+  if (any((bitcast<vec3u>(col) & vec3u(0x7fffffffu)) > vec3u(0x49800000u))) { return; }
   let prev = accum[idx];
   accum[idx] = vec4f(prev.rgb + col, prev.w + 1.0);
 }
