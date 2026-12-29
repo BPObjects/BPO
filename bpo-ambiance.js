@@ -226,7 +226,7 @@ void main(){
   vec3 N=normalize(vN),V=normalize(uEye-vW),L=uSun;if(dot(N,V)<0.)N=-N;
   vec4 t=uTexOn>.5?texture(uMap,vU):vec4(vC,1.);float cov=1.;
   if(uCut>.5){cov=uA2C>.5?clamp((t.a-.4)/max(fwidth(t.a),.0001)+.5,0.,1.):step(.4,t.a);if(cov<.05)discard;}
-  vec3 a=pow(t.rgb,vec3(2.2));float me=vM.x,ro=clamp(vM.y,.08,1.);
+  vec3 a=pow(t.rgb,vec3(2.2));float me=vM.x,et=step(1.5,vM.y),ro=clamp(vM.y-et,.08,1.); // et : personnage, tissu ou peau
 #if QUAL>0
   vec3 Ng=N;vec4 ind=indirect(vW);bool devine=uTexOn<.5&&abs(vM.x-.75)<.001&&abs(vM.y-.28)<.001; // « gris clair = métal » : supposition, donc pas de reflet net
   if(uMat.w>.5&&uTexOn>.5){N=bosse(N,vW,vU);if(dot(N,V)<.02)N=normalize(N+V*(.02-dot(N,V)));me=uMat.z;ro=uMat.y;}
@@ -240,7 +240,7 @@ void main(){
 #if QUAL>0
     hp=uPbr>.5?hau:clamp(.5+(lum(vU)-.45)*uMat.w*sign(uMat.x),0.,1.);
 #endif
-    eau=mouille(vW,n0,hp);float po=smoothstep(.12,.6,ro)*(1.-me);a*=mix(1.,mix(.92,.52,po),max(eau.x,eau.y));a=mix(a,a*a/max(max(a.r,max(a.g,a.b)),.001),.18*eau.x*po);ro=mix(ro,max(.08,ro*.6),eau.x);N=normalize(mix(N,n0,eau.y*.92));}
+    eau=mouille(vW,n0,hp);float po=smoothstep(.12,.6,ro)*(1.-me);a*=mix(1.,mix(.92,.52,po),max(eau.x,eau.y));a=mix(a,a*a/max(max(a.r,max(a.g,a.b)),.001),.18*eau.x*po);ro=mix(ro,max(.08,ro*mix(.6,.95,et)),eau.x);N=normalize(mix(N,n0,eau.y*.92*(1.-et)));}
 #endif
   float nl=max(dot(N,L),0.);
   if(uGlass>.5){float fr=.05+.95*pow(1.-max(dot(N,V),0.),5.);vec3 r=reflect(-V,N),r0=r;r.y=max(r.y,.01);vec3 H=normalize(L+V);vec3 ci=sky(r);
@@ -273,7 +273,7 @@ void main(){
     c+=e*fr*(1.-ro*.75)*bas;
 #endif
 #if PLUIE
-    if(uVeg<.5&&max(eau.x,eau.y)>.01){vec3 n0=normalize(vN);if(dot(n0,V)<0.)n0=-n0;c=film(c,vW,n0,V,eau,bas,sh);}
+    if(uVeg<.5&&et<.5&&max(eau.x,eau.y)>.01){vec3 n0=normalize(vN);if(dot(n0,V)<0.)n0=-n0;c=film(c,vW,n0,V,eau,bas,sh);}
 #endif
   }
   o=vec4(fog(c,vW),cov);}`;
@@ -1118,11 +1118,11 @@ const carteNuages = () => { if (Q < 2 || !nua || !nua.n) return null; let d = ne
 
 /* matières lues sur la photo (niveaux Belle et Maximale) : relief en mètres, poli, métal. Le signe du relief vient de la photo : des joints
    clairs et minoritaires sont en creux, des joints foncés aussi. */
-const MATIERES = [[/^verre|miroir/, 0, .06, 0], [/^(inox|chrome|alu|laiton|cuivre|bronze|etain|titane|acier_brosse)/, .0004, .24, .85], [/^(acier|zinc|fer|metal)/, .0012, .45, .55], [/marbre|quartz|granit|beton_cire|resine|tadelakt|gres_|faience|zellige|carrelage|emaill|ceramique|damier/, .0016, .16, 0],
+const MATIERES = [[/^hm_hm-.*-cheveux_/, .0011, .97, 0, 1], [/^hm_hm-(adulte-0[12]|enfant-0[13]|homme-0[69]|conduite-01)-tenue_/, .0035, .97, 0, 1], /* personnages : meches et plis lus dans la tuile, mats */ [/^verre|miroir/, 0, .06, 0], [/^(inox|chrome|alu|laiton|cuivre|bronze|etain|titane|acier_brosse)/, .0004, .24, .85], [/^(acier|zinc|fer|metal)/, .0012, .45, .55], [/marbre|quartz|granit|beton_cire|resine|tadelakt|gres_|faience|zellige|carrelage|emaill|ceramique|damier/, .0016, .16, 0],
   [/^parquet|vinyle|lino|pvc/, .0015, .30, 0], [/^(brique|parpaing)/, .010, .85, 0], [/pierre_seche|galet|silex|ardoise|basalte/, .014, .75, 0], [/pierre|travertin|dallage|tom+ette|terre_cuite|mosaique|carreau|ciment|gres/, .005, .55, 0],
   [/bardage|bois|chene|cedre|meleze|sapin|pin|teck|noyer|hetre|frene|chataignier/, .0045, .6, 0], [/crepi|enduit|beton|mortier|chaux/, .004, .85, 0], [/tissu|laine|jute|lin|tweed|velours|feutre|coton|toile|moquette/, .0025, .95, 0]];
 const neutre = [0, 0, 0, 0], mats = {}, matiere = k => { const o = txs[k]; if (!k || !o || !o.t || metal(k)) return neutre; const c = mats[k]; if (c && c.som === o.som) return c.v; let v = neutre; const pool = typeof TEX_POOL !== 'undefined' && TEX_POOL[k];
-  if (!pool) { const m = MATIERES.find(x => x[0].test(k)); if (m) { let sens = 1; const d = o.src; if (d && d.length) { let n = 0, a = 0, b = 0, c3 = 0; const pas = Math.max(4, (d.length/4/6000|0)*4), L = []; for (let i = 0; i < d.length; i += pas) { const l = (d[i]*.3+d[i+1]*.59+d[i+2]*.11)/255; L.push(l); a += l; n++; } a /= n; for (const l of L) { b += (l-a)**2; c3 += (l-a)**3; } b = Math.sqrt(b/n); c3 = c3/n/Math.max(1e-6, b**3);
+  if (!pool) { const m = MATIERES.find(x => x[0].test(k)); if (m) { let sens = m[4] || 1; const d = m[4] ? null : o.src; if (d && d.length) { let n = 0, a = 0, b = 0, c3 = 0; const pas = Math.max(4, (d.length/4/6000|0)*4), L = []; for (let i = 0; i < d.length; i += pas) { const l = (d[i]*.3+d[i+1]*.59+d[i+2]*.11)/255; L.push(l); a += l; n++; } a /= n; for (const l of L) { b += (l-a)**2; c3 += (l-a)**3; } b = Math.sqrt(b/n); c3 = c3/n/Math.max(1e-6, b**3);
       if (c3 > .25) sens = -1; sens *= Math.min(2.2, .12/Math.max(.02, b)); } v = [m[1]*sens, m[2], m[3], 1]; } }
   mats[k] = { som: o.som, v }; return v; };
 
@@ -1210,11 +1210,13 @@ function charge(it) {
     const eau = verre && n[1] > .9 && bas < .3 && c[2] > c[0] + 8, cut = !!(f.veg || f.opq), k = eau ? 'eau' : verre ? 'verre' : (f.tex || '') + '|' + (cut ? 1 : 0) + (f.veg && !f.opq ? 1 : 0);
     if (bas < .4 && Math.abs(n[1]) > .3 && !cut && o.pied.length < 60000) o.pied.push(V);
     let L = lots.get(k); if (!L) lots.set(k, L = { k, tex: eau || verre ? null : f.tex, cut, veg: !!(f.veg && !f.opq), eau, verre, d: [] });
-    const mt = !f.txm && !verre && window.BPO_metaux ? BPO_metaux.a(f.tex) : null, mx = Math.max(...c), mn = Math.min(...c), metal = mt ? mt.me : f.txm && f.met != null ? +f.met : (!f.tex && Math.abs(n[1]) <= .5 && mx > 150 && (mx-mn)/mx < .14 && mx < 226 && !peinte[clef(c)] ? .75 : 0), hi = f._hi, ro = mt ? mt.ro : f.txm && f.rgh != null ? +f.rgh : metal ? .28 : f.tex ? .7 : .6;
+    const mt = !f.txm && !verre && window.BPO_metaux ? BPO_metaux.a(f.tex) : null, mx = Math.max(...c), mn = Math.min(...c), metal = mt ? mt.me : f.txm && f.met != null ? +f.met : (!f.tex && Math.abs(n[1]) <= .5 && mx > 150 && (mx-mn)/mx < .14 && mx < 226 && !peinte[clef(c)] ? .75 : 0), hi = f._hi, ro = mt ? mt.ro : f.txm && f.rgh != null ? +f.rgh : metal ? .28 : f.tex ? poliHM(f.tex) || .7 : .6;
     const uv = f.uv && f.uv.length === V.length ? f.uv : f.tex && !verre ? V.map(p => texPlanarUV(p, n, f.tex)) : null, vn = f.vn && f.vn.length === V.length ? f.vn : null, w = i => { const p = V[i], q = vn ? vn[i] : n, t = uv ? uv[i] : [0,0]; L.d.push(p[0],p[1],p[2],q[0],q[1],q[2],c[0]/255,c[1]/255,c[2]/255,t[0],t[1],metal,ro); if (hi != null) (L.hi = L.hi || []).push(hi*3+i); };
     if (eau) o.eaux.push(V); for (let i = 1; i < V.length-1; i++) { w(0); w(i); w(i+1); } }
   if (lots.size) o.im = gl.createBuffer(); // matrices des exemplaires
   for (const L of lots.values()) { const dd = new Float32Array(L.d); L.m = maille([3,3,3,2,2], dd); if (L.hi) L.dd = dd; L.d = null; gl.bindVertexArray(L.m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.im); for (let k = 0; k < 4; k++) attr(5+k, 4, 16, k*4, 1); o.lots.push(L); } if (HA() && HA().cle(it)) HA().prend(it, o, gl); return o; }
+// personnages (hm-) : etoffe, cheveux et peau mats ; les chaussures et les yeux gardent leur reflet
+const poliHM = t => /^hm_hm-/.test(t) && !/-(chaussures|yeux)_/.test(t) ? /-peau/.test(t) ? 1.86 : 1.97 : 0; // +1 : etoffe, sans film d'eau sous la pluie
 let S = [], R = 6, dernR = 0, sigT = null, eaux = [], decCle = '';
 /* BORD DE MER : le rivage reste où il est quand on déplace un objet (avant, le décor se recentrait et la mer fuyait devant lui).
    ANC = [centre x, centre z, rayon du replat] ; un objet sur la grève ou dans l'eau le garde avec lui (it.mer), donc avec la scène enregistrée. */

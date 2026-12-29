@@ -175,7 +175,57 @@ Perso.prototype.mesures = function () { var sk = this.sk, p = this.e.posR, s = t
 Perso.prototype.bassin = function (dx, dy, dz, tang, lac, roul) { var G = this.sk.G, R = euler(tang, lac, roul, this.sk.t9), p = this.piv, r; for (r = 0; r < 3; r++) { G[r * 4] = R[r * 3]; G[r * 4 + 1] = R[r * 3 + 1]; G[r * 4 + 2] = R[r * 3 + 2]; G[r * 4 + 3] = p[r] - (R[r * 3] * p[0] + R[r * 3 + 1] * p[1] + R[r * 3 + 2] * p[2]) + [dx, dy, dz][r]; } };
 
 /* main au repos : le paquet porte des doigts ouverts et tendus */
-Perso.prototype.doigts = function (s, k) { var I = this.sk.i; for (var d = 2; d < 6; d++) for (var h = 1; h < 4; h++) { var i = I['finger' + d + '-' + h + s]; if (i != null) this.sk.plie(i, k * DOIGT[0] * (1 + .12 * (d - 2)), 0, k * DOIGT[1]); } };
+/* la main garde le repos du paquet (doigts detendus) ; sans lui, une flexion moyenne */
+Perso.prototype.doigts = function (s, k) { var I = this.sk.i, b = this.base; for (var d = 1; d < 6; d++) for (var h = 1; h < 4; h++) { var n = 'finger' + d + '-' + h + s, i = I[n], q = b[n]; if (i != null) { if (q) this.sk.plie(i, q[0] || 0, q[1] || 0, q[2] || 0); else if (d > 1) this.sk.plie(i, k * DOIGT[0] * (1 + .12 * (d - 2)), 0, k * DOIGT[1]); } } };
+/* ---- jupe droite : le tissu passe autour des deux jambes, tendu entre elles. Les seuls poids de peau le cisaillent :
+   il devient plus etroit que la cuisse, qui le traverse a chaque pas. Calcul dans le repere du bassin. ---- */
+function jupeLit(e) {
+  if (!e.grp || !e.idx || !e.rig) return null; var g = null, i, k, t, os = e.rig.os, I = {}, R = e.posR;
+  for (i = 0; i < e.grp.length; i++) if (e.grp[i].role === 'bas') g = e.grp[i]; if (!g) return null;
+  for (i = 0; i < os.length; i++) I[os[i].n] = i;
+  var J = ['pelvis.L', 'upperleg01.L', 'lowerleg01.L', 'foot.L', 'upperleg01.R', 'lowerleg01.R', 'foot.R'].map(function (n) { return I[n]; }); if (J.some(function (n) { return n == null; })) return null;
+  var A = J.map(function (n) { var m = os[n].m; return [m[3], m[7], m[11]]; }), yh = A[1][1], S = [], vu = {}, bas = 9, milieu = false;
+  for (t = g.start; t < g.start + g.count; t++) { k = e.idx[t]; if (vu[k] == null) { vu[k] = S.length; S.push(k); bas = Math.min(bas, R[k * 3 + 1]); if (Math.abs(R[k * 3]) < .02 && R[k * 3 + 1] < yh - .2) milieu = true; } }
+  if (!milieu || bas < A[2][1]) return null;                       /* du tissu entre les jambes, au-dessus du genou : une jupe */
+  var T = new Uint16Array(g.count), n = S.length, C = new Uint16Array(n), cle = {}, F = new Float32Array(n * 5), c = [0, 0, 0, 0], sens = 0;
+  for (t = 0; t < g.count; t++) T[t] = vu[e.idx[g.start + t]];
+  for (i = 0; i < n; i++) { k = S[i] * 3; var q = Math.round(R[k] * 5e3) + ',' + Math.round(R[k + 1] * 5e3) + ',' + Math.round(R[k + 2] * 5e3); if (cle[q] == null) cle[q] = i; C[i] = cle[q]; }
+  for (i = 0; i < n; i++) { k = S[i] * 3; var y = R[k + 1], l = 0, z0 = 9, z1 = -9; for (t = 0; t < n; t++) { var o = S[t] * 3; if (Math.abs(R[o + 1] - y) > .035) continue; l = Math.max(l, Math.abs(R[o])); z0 = Math.min(z0, R[o + 2]); z1 = Math.max(z1, R[o + 2]); }
+    axes(A, y, c); F[i * 5] = Math.max(.05, l - c[0]); F[i * 5 + 1] = R[k + 2] > (z0 + z1) / 2 ? 1 : -1; F[i * 5 + 2] = doux((yh + .06 - y) / .10);
+    F[i * 5 + 3] = enveloppe(R[k], c, F[i * 5], F[i * 5 + 1]); F[i * 5 + 4] = borne((R[k] - c[2]) / (c[0] - c[2] || 1), 0, 1); }
+  for (t = 0; t < T.length; t += 3) { var a = S[T[t]] * 3, b = S[T[t + 1]] * 3, d = S[T[t + 2]] * 3, nn = croix(R, a, b, d); sens += nn[0] * e.nrmR[a] + nn[1] * e.nrmR[a + 1] + nn[2] * e.nrmR[a + 2]; }
+  return { J: J, A: A, S: S, T: T, C: C, F: F, n: n, s: sens < 0 ? -1 : 1, N: new Float32Array(n * 3) };
+}
+function croix(P, a, b, d) { var x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], u = P[d] - P[a], v = P[d + 1] - P[a + 1], w = P[d + 2] - P[a + 2]; return [y * w - z * v, z * u - x * w, x * v - y * u]; }
+/* centre des deux jambes a la hauteur y : [x gauche, z gauche, x droite, z droite] */
+function axes(A, y, c) { for (var j = 0; j < 2; j++) { var h = A[1 + j * 3], g = A[2 + j * 3], p = A[3 + j * 3], u = borne((h[1] - y) / Math.max(.05, h[1] - g[1]), 0, 1), w = u < 1 ? 0 : borne((g[1] - y) / Math.max(.05, g[1] - p[1]), 0, 1);
+  c[j * 2] = h[0] + (g[0] - h[0]) * u + (p[0] - g[0]) * w; c[j * 2 + 1] = h[2] + (g[2] - h[2]) * u + (p[2] - g[2]) * w; } }
+/* bord avant (s = 1) ou arriere (s = -1) du ruban tendu autour des deux cercles, a l'abscisse x */
+function enveloppe(x, c, r, s) { var a = c[2], b = c[3] * s, e = c[0], d = c[1] * s, dx = Math.max(.02, e - a), dz = d - b, l = Math.sqrt(dx * dx + dz * dz), nx = -dz / l * r, u;
+  if (x <= a + nx) { u = x - a; return s * (b + Math.sqrt(Math.max(0, r * r - u * u))); }
+  if (x >= e + nx) { u = x - e; return s * (d + Math.sqrt(Math.max(0, r * r - u * u))); }
+  return s * (b + dx / l * r + (x - a - nx) * dz / dx); }
+function epais(h, g) { var z = g[2] - h[2], y = Math.max(.05, h[1] - g[1]); return Math.sqrt(1 + z * z / (y * y)) - 1; }
+/* lit(i) rend [tableau, decalage] de la matrice de peau de l'os i (lignes de 4) ; ecrit dans pos et nrm */
+function jupe(e, lit, pos, nrm) {
+  if (e._jupe === undefined) e._jupe = jupeLit(e); var K = e._jupe; if (!K) return;
+  var R = e.posR, m = lit(K.J[0]), M = m[0], o = m[1], B = K.A.map(function (p, i) { if (i < 1) return p; var q = lit(K.J[i]), Q = q[0], f = q[1], x = Q[f] * p[0] + Q[f + 1] * p[1] + Q[f + 2] * p[2] + Q[f + 3] - M[o + 3], y = Q[f + 4] * p[0] + Q[f + 5] * p[1] + Q[f + 6] * p[2] + Q[f + 7] - M[o + 7], z = Q[f + 8] * p[0] + Q[f + 9] * p[1] + Q[f + 10] * p[2] + Q[f + 11] - M[o + 11];
+    return [M[o] * x + M[o + 4] * y + M[o + 8] * z, M[o + 1] * x + M[o + 5] * y + M[o + 9] * z, M[o + 2] * x + M[o + 6] * y + M[o + 10] * z]; });
+  /* assis : les deux cuisses partent ensemble vers l'avant, la jupe tourne avec elles autour des hanches (la marche n'est pas touchee) */
+  var q0 = [B[1][1], (B[1][2] + B[4][2]) / 2], tm = (Math.atan2(B[2][2] - B[1][2], B[1][1] - B[2][1]) + Math.atan2(B[5][2] - B[4][2], B[4][1] - B[5][1])) / 2, tv = tm * doux((Math.abs(tm) - .35) / .4), co = Math.cos(tv), si = Math.sin(tv);
+  if (tv) B = B.map(function (p, i) { if (i < 1) return p; var y = p[1] - q0[0], z = p[2] - q0[1]; return [p[0], q0[0] + y * co - z * si, q0[1] + y * si + z * co]; });
+  var pli = 0, j; for (j = 1; j < 5; j += 3) pli = Math.max(pli, Math.atan2(Math.abs(B[j + 1][2] - B[j][2]), B[j][1] - B[j + 1][1])); var g = 1 - doux((pli - .75) / .4); if (g <= 0) return;   /* une seule jambe levee : la peau suffit */
+  /* cuisse inclinee : sa coupe a l'horizontale s'allonge */
+  var al = epais(B[1], B[2]), ar = epais(B[4], B[5]);
+  var c = [0, 0, 0, 0], c0 = [0, 0, 0, 0], F = K.F, N = K.N, i, k, t;
+  for (i = 0; i < K.n; i++) { var u = F[i * 5 + 2] * g; if (u <= 0) continue; k = K.S[i] * 3; var x = R[k], y = R[k + 1], z = R[k + 2], w = F[i * 5 + 4], s = F[i * 5 + 1]; axes(K.A, y, c0); axes(B, y, c);
+    x += (c[0] - c0[0]) * w + (c[2] - c0[2]) * (1 - w); var d = enveloppe(x, c, F[i * 5], s) - F[i * 5 + 3]; z += d + s * (.007 + .14 * (al * w + ar * (1 - w)));
+    if (tv) { var yy = y - q0[0], zz = z - q0[1]; y = q0[0] + yy * co + zz * si; z = q0[1] - yy * si + zz * co; }
+    pos[k] += u * (M[o] * x + M[o + 1] * y + M[o + 2] * z + M[o + 3] - pos[k]); pos[k + 1] += u * (M[o + 4] * x + M[o + 5] * y + M[o + 6] * z + M[o + 7] - pos[k + 1]); pos[k + 2] += u * (M[o + 8] * x + M[o + 9] * y + M[o + 10] * z + M[o + 11] - pos[k + 2]); }
+  N.fill(0); for (t = 0; t < K.T.length; t += 3) { var a = K.T[t], b = K.T[t + 1], e1 = K.T[t + 2], nn = croix(pos, K.S[a] * 3, K.S[b] * 3, K.S[e1] * 3); [K.C[a], K.C[b], K.C[e1]].forEach(function (v) { N[v * 3] += nn[0]; N[v * 3 + 1] += nn[1]; N[v * 3 + 2] += nn[2]; }); }
+  for (i = 0; i < K.n; i++) { if (F[i * 5 + 2] <= 0) continue; k = K.S[i] * 3; t = K.C[i] * 3; var q = K.s / (Math.sqrt(N[t] * N[t] + N[t + 1] * N[t + 1] + N[t + 2] * N[t + 2]) || 1); nrm[k] = N[t] * q; nrm[k + 1] = N[t + 1] * q; nrm[k + 2] = N[t + 2] * q; }
+}
+
 /* ---- peau : positions et normales, dans le repere du paquet ---- */
 Perso.prototype.peau = function () {
   this.sk.peau(); var M = this.sk.M, p = this.e.posR, q = this.e.nrmR, P = this.pos, N = this.nrm, deb = this.deb, O = this.iO, W = this.iW, nv = this.nv;
@@ -184,7 +234,8 @@ Perso.prototype.peau = function () {
     m0 = M[o] * w; m1 = M[o + 1] * w; m2 = M[o + 2] * w; m3 = M[o + 3] * w; m4 = M[o + 4] * w; m5 = M[o + 5] * w; m6 = M[o + 6] * w; m7 = M[o + 7] * w; m8 = M[o + 8] * w; m9 = M[o + 9] * w; m10 = M[o + 10] * w; m11 = M[o + 11] * w;
     for (a++; a < f; a++) { o = O[a]; w = W[a]; m0 += M[o] * w; m1 += M[o + 1] * w; m2 += M[o + 2] * w; m3 += M[o + 3] * w; m4 += M[o + 4] * w; m5 += M[o + 5] * w; m6 += M[o + 6] * w; m7 += M[o + 7] * w; m8 += M[o + 8] * w; m9 += M[o + 9] * w; m10 += M[o + 10] * w; m11 += M[o + 11] * w; }
     var x = p[i], y = p[i + 1], z = p[i + 2]; P[i] = m0 * x + m1 * y + m2 * z + m3; P[i + 1] = m4 * x + m5 * y + m6 * z + m7; P[i + 2] = m8 * x + m9 * y + m10 * z + m11;
-    x = q[i]; y = q[i + 1]; z = q[i + 2]; var a1 = m0 * x + m1 * y + m2 * z, b1 = m4 * x + m5 * y + m6 * z, c1 = m8 * x + m9 * y + m10 * z, l = 1 / (Math.sqrt(a1 * a1 + b1 * b1 + c1 * c1) || 1); N[i] = a1 * l; N[i + 1] = b1 * l; N[i + 2] = c1 * l; } };
+    x = q[i]; y = q[i + 1]; z = q[i + 2]; var a1 = m0 * x + m1 * y + m2 * z, b1 = m4 * x + m5 * y + m6 * z, c1 = m8 * x + m9 * y + m10 * z, l = 1 / (Math.sqrt(a1 * a1 + b1 * b1 + c1 * c1) || 1); N[i] = a1 * l; N[i + 1] = b1 * l; N[i + 2] = c1 * l; }
+  jupe(this.e, function (i) { return [M, i * 12]; }, P, N); };
 /* pose du paquet, sans animation : temoin et point de depart */
 Perso.prototype.fixe = function () { var sk = this.sk; sk.vide(); sk.pose(this.base); sk.tout(); var t = this;
   [this.G, this.D].forEach(function (J) { var c = J.pied * 12, P = sk.P; J.c0 = [P[c + 3], P[c + 7], P[c + 11]]; J.r0 = [P[c], P[c + 1], P[c + 2], P[c + 4], P[c + 5], P[c + 6], P[c + 8], P[c + 9], P[c + 10]]; });
@@ -312,7 +363,7 @@ Perso.prototype.marche = function (t, sansPeau) {
   for (var n in art) if (!/leg|foot|toe|arm|wrist/.test(n) && art[n]) sk.plie(I[n], (art[n][0] || 0) * RAD, (art[n][1] || 0) * RAD, (art[n][2] || 0) * RAD);
   for (var j = 0; j < 2; j++) { var s = j ? '.R' : '.L', ba = b['upperarm01' + s] || z, bc = b['lowerarm01' + s] || z, aa = art['upperarm01' + s] || z, ac = art['lowerarm01' + s] || z, w = Math.cos(a - (j ? 0 : Math.PI) - .22), oc = this.o.telephone && bc[0] > .8, bz = borne(Math.abs(ba[2]), .60, .72) * (j ? 1 : -1);
     if (oc) { sk.plie(I['upperarm01' + s], ba[0] + .03 * w, ba[1], ba[2]); sk.plie(I['lowerarm01' + s], bc[0], bc[1], bc[2]); if (b['wrist' + s]) sk.plie(I['wrist' + s], b['wrist' + s][0], b['wrist' + s][1], b['wrist' + s][2]); }
-    else { sk.plie(I['upperarm01' + s], -.05 + .33 * r * w + aa[0] * RAD, aa[1] * RAD, (aa[2] ? ba[2] : bz)); sk.plie(I['lowerarm01' + s], -.36 + .20 * r * Math.cos(a - (j ? 0 : Math.PI) - .42) + ac[0] * RAD, 0, 0); sk.plie(I['wrist' + s], .06 * r * Math.sin(a - (j ? 0 : Math.PI) - .3), 0, 0); this.doigts(s, 1); } }
+    else { sk.plie(I['upperarm01' + s], -.05 + .33 * r * w + aa[0] * RAD, aa[1] * RAD, (aa[2] ? ba[2] : bz)); sk.plie(I['lowerarm01' + s], -.36 + .20 * r * Math.cos(a - (j ? 0 : Math.PI) - .42) + ac[0] * RAD, 0, 0); sk.plie(I['wrist' + s], .06 * r * Math.sin(a - (j ? 0 : Math.PI) - .3), b['wrist' + s] ? b['wrist' + s][1] || 0 : 0, 0); this.doigts(s, 1); } }
   this.posee(R); this.etat = [];
   [this.G, this.D].forEach(function (J, j) { var q = p - j * .5, n = Math.floor(q), pj = q - n, k = 2 * n + j, F = self.pose1(k), o;
     if (pj < APPUI) { o = self.appui(J, F, pj, R, neuf()); o.sol = 1; }
@@ -327,6 +378,6 @@ Perso.prototype.garde = function (J, o, v, R) { var P = this.sk.P, i = J.pied * 
 /* abscisse (secondes) du point de la boucle le plus proche de (x,z), depart d'un pas */
 Perso.prototype.depart = function (x, z) { var c = this.ch, m = 1e9, k = 0; for (var i = 0; i < c.n; i++) { var d = (c.C[i][0] - x) * (c.C[i][0] - x) + (c.C[i][1] - z) * (c.C[i][1] - z); if (d < m) { m = d; k = i; } } return c.T[k]; };
 
-var M = { Squelette: Squelette, Jambe: Jambe, Perso: Perso, chemin: chemin, APPUI: APPUI, TANG: TANG, DOIGT: DOIGT };
+var M = { Squelette: Squelette, Jambe: Jambe, Perso: Perso, chemin: chemin, APPUI: APPUI, TANG: TANG, DOIGT: DOIGT, jupe: jupe };
 if (typeof module !== 'undefined' && module.exports) module.exports = M; else racine.BPO_hmarche = M;
 })(typeof window !== 'undefined' ? window : this);
