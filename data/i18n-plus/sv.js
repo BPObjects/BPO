@@ -5288,5 +5288,6 @@ BPO_I18N_PLUS("sv",{
 "Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Området är inte slutet. Förläng linjerna tills de möts.",
 "Aucun mur à deux traits à pocher.":"Ingen vägg med två linjer att fylla.",
 "Murs pochés":"Fyllda väggar",
-"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"”Fyll” fyller ett slutet område. En fylld vägg omvandlas till en vägg med samma tjocklek."
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"”Fyll” fyller ett slutet område. En fylld vägg omvandlas till en vägg med samma tjocklek.",
+"Créer un décor":"Skapa ett landskap"
 });

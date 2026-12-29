@@ -5213,5 +5213,6 @@ BPO_I18N_PLUS("hu",{
 "Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Ez a terület nem zárt. Hosszabbítsa meg a vonalakat, amíg összeérnek.",
 "Aucun mur à deux traits à pocher.":"Nincs kitölthető, két vonallal rajzolt fal.",
 "Murs pochés":"Kitöltött falak",
-"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"A „Kitöltés” egy zárt területet tölt ki. A kitöltött falból azonos vastagságú fal lesz."
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"A „Kitöltés” egy zárt területet tölt ki. A kitöltött falból azonos vastagságú fal lesz.",
+"Créer un décor":"Táj létrehozása"
 });

@@ -365,7 +365,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = BPO_decorR
    BPO — ÉDITEUR DE DÉCOR : « Mes décors », lien avec la scène, panneau et gestes
    ----------------------------------------------------------------------------
    Une seule carte en mémoire : elle montre le décor de la scène, ou celui qu'on
-   sculpte dans Terrain. La scène garde sa propre copie de la recette
+   sculpte dans son entrée du catalogue (CAT 'decor'). La scène garde sa propre copie de la recette
    (SCENE.paysage = { r: recette compacte, a: [x, z] }) : supprimer un décor de
    « Mes décors » ne change aucune scène.
    bpo-ambiance.js lit edite, carte, ancre, cle, options, valeur, choisit.
@@ -381,7 +381,7 @@ const ED = { o: 'montagne', t: 140, f: .5, ouvert: false, lac: -1 };
 let C0 = null, vuB = null, encours = 0, fait = null, lue = null, vuP = null, recus = new Map(), pan = null;
 
 /* ---- quel décor, et pour qui ---- */
-const edite = () => { try { return MODE === 'terrain' && BPO_terrain.PTERR.src === 'decor'; } catch (e) { return false; } };
+const edite = () => { try { return CAT === 'decor' && MODE === 'terrain'; } catch (e) { return false; } };
 const paysage = () => { try { return MODE === 'scene' && SCENE.paysage || null; } catch (e) { return null; } };
 /* ce qui change la carte : tout sauf le nom */
 const cleSol = r => JSON.stringify([r.dep.t, r.dep.g, r.pad, r.ops, (r.lacs || []).map(l => [l.x, l.z, l.n]), r.mer]), cleDe = r => cleSol(r)+JSON.stringify(r.routes);
@@ -432,9 +432,9 @@ function choisit(v) { if (v === '+') { ouvre(paysage() && lue ? lue : null); ret
 
 /* ---- entrer et sortir ---- */
 let camS = null; const cam = () => { const c = WGL.cam; return { th: c.th, ph: c.ph, r: c.r, tx: c.tx || 0, ty: c.ty || 0, tz: c.tz || 0 }; };
-function webgl() { try { if (RENDER === 'hidden' || RENDER === 'wire') { RENDER = 'smooth'; } if (!WGL.gActive && WGL.initGL && WGL.initGL()) ENGINE = 'webgl'; if (typeof buildRenderRow === 'function') buildRenderRow(); if (typeof buildRenderBanner === 'function') buildRenderBanner(); } catch (e) { console.warn('[décor] WebGL', e); } }
+function webgl() { try { if (RENDER === 'hidden' || RENDER === 'wire') { RENDER = 'smooth'; } if (!WGL.gActive && WGL.initGL && WGL.initGL()) ENGINE = 'webgl'; if (typeof buildRenderRow === 'function') buildRenderRow(); if (typeof buildRenderBanner === 'function') buildRenderBanner(); if (!WGL.gActive && typeof genericPostBuild === 'function') genericPostBuild(); /* venu du rendu logiciel, le moteur est prêt mais rien ne l'affiche : la vue restait vide */ } catch (e) { console.warn('[décor] WebGL', e); } }
 /* ouvre l'éditeur sur une recette, ou sur un décor neuf */
-function ouvre(r) { if (MODE === 'scene') camS = cam(); try { BRANCH = 'generiques'; document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.getAttribute('data-branch') === 'generiques')); if (typeof selectCat === 'function') selectCat('terrain'); } catch (e) { console.warn('[décor]', e); } ED.demande = r || null; ED.neuf = !r; BPO_terrain.PTERR.src = 'decor'; if (typeof buildCatList === 'function') buildCatList(); if (typeof refreshView === 'function') refreshView(); const h = $('params'); if (h) BPO_terrain.buildUI(h); }
+function ouvre(r) { if (MODE === 'scene') camS = cam(); try { BRANCH = 'generiques'; document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.getAttribute('data-branch') === 'generiques')); if (typeof selectCat === 'function') selectCat('decor'); } catch (e) { console.warn('[décor]', e); } ED.demande = r || null; ED.neuf = !r; if (typeof buildCatList === 'function') buildCatList(); if (typeof refreshView === 'function') refreshView(); const h = $('params'); if (h) BPO_terrain.buildUI(h); }
 /* un décor entre dans l'éditeur ; deja : sa carte est celle qui est montrée. avant, apres : les départs et rayons quittés, pour annuler et rétablir */
 let avant = [], apres = []; function prend(r, deja) { avant = []; apres = []; ED.lac = -1; ED.touche = false; ED.sue = cleSol(K.serre(r)); return deja ? Promise.resolve(true) : charge(r); }
 /* autre départ, autre tirage, autre rayon : tout se recalcule ; en cas d'échec on garde le relief d'avant */
@@ -443,7 +443,7 @@ async function remonte(de, vers) { const x = de.pop(); if (!x) return; vers.push
 /* appelé par le panneau : la carte à montrer quand l'éditeur s'ouvre */
 function entre() { if (ED.ouvert) return; ED.ouvert = true; webgl(); ED.a = null; let r = ED.demande; if (!r && !ED.neuf) { const p = SCENE.paysage, m = p && p.r && trouve(p.r.id), l = liste()[0]; r = m && K.ouvre(m) || p && K.ouvre(p.r) || C0 && C0.pret && C0.rec || l && K.ouvre(l) || null; } ED.demande = null; ED.neuf = false; r = r || neuf('collines'); prend(r, !(!C0 || !C0.pret || cleCarte() !== cleDe(K.serre(r)) || C0.rec.id !== r.id)); vueEnsemble(); calque(true); requestAnimationFrame(tic); }
 function sort() { if (!ED.ouvert) return; ED.ouvert = false; if (C0 && C0.geste) fin(); quitte(); calque(false); vuP = null; fleches(); }
-function utilise() { if (!C0 || !C0.pret) return; quitte(); const a = ancre().slice(); SCENE.paysage = { r: K.serre(C0.recette()), a }; ED.ouvert = false; calque(false); vuP = null; BPO_terrain.PTERR.src = 'dxf'; enterSceneMode(); const c = camS; camS = null; Object.assign(WGL.cam, c || { th: .7, ph: 1.42, r: 60, tx: a[0], ty: 6, tz: a[1] }); suite(); fleches(); }
+function utilise() { if (!C0 || !C0.pret) return; quitte(); const a = ancre().slice(); SCENE.paysage = { r: K.serre(C0.recette()), a }; ED.ouvert = false; calque(false); vuP = null; enterSceneMode(); const c = camS; camS = null; Object.assign(WGL.cam, c || { th: .7, ph: 1.42, r: 60, tx: a[0], ty: 6, tz: a[1] }); suite(); fleches(); }
 const vueEnsemble = () => { const a = ancre(); Object.assign(WGL.cam, { th: .62, ph: 1.06, r: 900, tx: a[0], ty: 30, tz: a[1] }); }, vueProjet = () => { const a = ancre(); Object.assign(WGL.cam, { th: .62, ph: 1.47, r: 46, tx: a[0], ty: 4, tz: a[1] }); }, vueDessus = () => { const a = ancre(); Object.assign(WGL.cam, { th: 0, ph: .04, r: 2300, tx: a[0], ty: 0, tz: a[1] }); };
 
 /* ---- routes posées sur le sol ----

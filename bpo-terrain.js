@@ -714,7 +714,7 @@
   /* ---- construit le maillage et le pousse dans FC ; renvoie DIMS ---- */
   function buildFC() {
     var shapeMode=(PTERR.src==='shape');
-    if (PTERR.src === 'decor' || !shapeMode && !hasData()) { glob.DIMS = { w:1, h:0.1, d:1 }; return glob.DIMS; }
+    if (glob.CAT === 'decor' || !shapeMode && !hasData()) { glob.DIMS = { w:1, h:0.1, d:1 }; return glob.DIMS; }
     if (!MESH || MESH.sig !== sig()) { var m = shapeMode ? buildShapeMesh() : buildMesh(); if (m) m.sig = sig(); MESH = m; }
     if (!MESH || MESH.tooBig) { glob.DIMS = { w:1, h:0.1, d:1 }; return glob.DIMS; }
     var M = vue(), FC = glob.FC, V = M.V, VZ = M.VZ, mapped = mapOn(), uni = !mapped && !(+PTERR.colorByAlt);
@@ -1376,12 +1376,12 @@
   }
   function buildUI(host) {
     host.innerHTML = '';
+    if (glob.CAT === 'decor' && glob.BPO_decor) { glob.BPO_decor.panneau(host); return; }   /* DÉCOR DE SCÈNE SCULPTÉ (29/12/2026, bpo-decor.js) : son entrée du catalogue ; ni maillage ni objet */
     /* SOURCE : DXF (points cotés) ou forme paramétrique créée */
     var srcTg = doc.createElement('div'); srcTg.className = 'finish-tabs'; srcTg.style.marginBottom = '6px';
-    [['dxf', 'Depuis DXF'], ['shape', 'Créer une forme']].concat(glob.BPO_decor ? [['decor', 'Sculpter un décor']] : []).forEach(function (o) { var b = doc.createElement('button'); b.textContent = o[1]; if (PTERR.src === o[0]) b.className = 'on';
+    [['dxf', 'Depuis DXF'], ['shape', 'Créer une forme']].forEach(function (o) { var b = doc.createElement('button'); b.textContent = o[1]; if (PTERR.src === o[0]) b.className = 'on';
       b.onclick = function () { PTERR.src = o[0]; MESH = null; if (typeof glob.build === 'function') { try { glob.build(); } catch (e) {} } if (typeof glob.fitCamera === 'function') { try { glob.fitCamera(glob.DIMS); } catch (e) {} } glob.DIRTY = true; buildUI(host); }; srcTg.appendChild(b); });
     host.appendChild(srcTg);
-    if (PTERR.src === 'decor' && glob.BPO_decor) { glob.BPO_decor.panneau(host); return; }   /* DÉCOR DE SCÈNE SCULPTÉ (29/12/2026, bpo-decor.js) : ni maillage ni objet */
     var bcad = doc.createElement('button'); bcad.className = 'save-add'; bcad.textContent = '⭳ Importer cadastre (fond de plan)'; bcad.style.margin = '2px 0 8px';
     bcad.onclick = function () { if (glob.BPO_cadastre) glob.BPO_cadastre.open(); else glob.alert(tr('Module cadastre non chargé (recharge la page).')); };
     host.appendChild(bcad);

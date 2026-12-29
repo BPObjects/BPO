@@ -5042,5 +5042,6 @@ BPO_I18N_PLUS("it",{
 "Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Questa zona non è chiusa. Prolunghi i tratti finché si toccano.",
 "Aucun mur à deux traits à pocher.":"Nessun muro a due tratti da campire.",
 "Murs pochés":"Muri campiti",
-"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«Campire» riempie una zona chiusa. Un muro campito si converte in un muro dello stesso spessore."
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«Campire» riempie una zona chiusa. Un muro campito si converte in un muro dello stesso spessore.",
+"Créer un décor":"Crea un paesaggio"
 });

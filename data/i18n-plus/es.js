@@ -5098,5 +5098,6 @@ BPO_I18N_PLUS("es",{
 "Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Esta zona no está cerrada. Prolongue los trazos hasta que se toquen.",
 "Aucun mur à deux traits à pocher.":"Ningún muro de dos trazos que rellenar.",
 "Murs pochés":"Muros rellenos",
-"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«Rellenar» rellena una zona cerrada. Un muro relleno se convierte en un muro del mismo espesor."
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«Rellenar» rellena una zona cerrada. Un muro relleno se convierte en un muro del mismo espesor.",
+"Créer un décor":"Crear un paisaje"
 });

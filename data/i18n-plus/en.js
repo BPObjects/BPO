@@ -5011,5 +5011,6 @@ BPO_I18N_PLUS("en",{
 "Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"This area is not closed. Extend the lines until they meet.",
 "Aucun mur à deux traits à pocher.":"No double-line wall to fill.",
 "Murs pochés":"Filled walls",
-"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"“Fill” fills a closed area. A filled wall converts to a wall of the same thickness."
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"“Fill” fills a closed area. A filled wall converts to a wall of the same thickness.",
+"Créer un décor":"Create a landscape"
 });

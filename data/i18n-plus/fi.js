@@ -5346,5 +5346,6 @@ BPO_I18N_PLUS("fi",{
 "Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Tämä alue ei ole suljettu. Jatka viivoja, kunnes ne kohtaavat.",
 "Aucun mur à deux traits à pocher.":"Ei täytettävää kahden viivan seinää.",
 "Murs pochés":"Täytetyt seinät",
-"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"”Täytä” täyttää suljetun alueen. Täytetystä seinästä tulee saman paksuinen seinä."
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"”Täytä” täyttää suljetun alueen. Täytetystä seinästä tulee saman paksuinen seinä.",
+"Créer un décor":"Luo maisema"
 });

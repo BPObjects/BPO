@@ -5170,5 +5170,6 @@ BPO_I18N_PLUS("ru",{
 "Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Эта область не замкнута. Продлите линии, чтобы они соединились.",
 "Aucun mur à deux traits à pocher.":"Нет стен из двух линий для заливки.",
 "Murs pochés":"Залитые стены",
-"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«Залить» заполняет замкнутую область. Залитая стена преобразуется в стену той же толщины."
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«Залить» заполняет замкнутую область. Залитая стена преобразуется в стену той же толщины.",
+"Créer un décor":"Создать ландшафт"
 });

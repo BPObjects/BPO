@@ -5204,5 +5204,6 @@ BPO_I18N_PLUS("hi",{
 "Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"यह क्षेत्र बंद नहीं है। रेखाओं को तब तक बढ़ाएँ जब तक वे मिल न जाएँ।",
 "Aucun mur à deux traits à pocher.":"भरने के लिए दो रेखाओं वाली कोई दीवार नहीं।",
 "Murs pochés":"भरी हुई दीवारें",
-"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"“भरें” बंद क्षेत्र को भरता है। भरी हुई दीवार उसी मोटाई की दीवार में बदलती है।"
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"“भरें” बंद क्षेत्र को भरता है। भरी हुई दीवार उसी मोटाई की दीवार में बदलती है।",
+"Créer un décor":"भूदृश्य बनाएँ"
 });

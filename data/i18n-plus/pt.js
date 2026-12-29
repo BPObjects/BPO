@@ -5164,5 +5164,6 @@ BPO_I18N_PLUS("pt",{
 "Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Esta zona não está fechada. Prolongue os traços até se tocarem.",
 "Aucun mur à deux traits à pocher.":"Nenhuma parede de dois traços para preencher.",
 "Murs pochés":"Paredes preenchidas",
-"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«Preencher» enche uma zona fechada. Uma parede preenchida converte-se numa parede com a mesma espessura."
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«Preencher» enche uma zona fechada. Uma parede preenchida converte-se numa parede com a mesma espessura.",
+"Créer un décor":"Criar uma paisagem"
 });

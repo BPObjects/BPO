@@ -5035,5 +5035,6 @@ BPO_I18N_PLUS("de",{
 "Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Diese Fläche ist nicht geschlossen. Verlängern Sie die Linien, bis sie sich berühren.",
 "Aucun mur à deux traits à pocher.":"Keine Wand mit zwei Linien zum Füllen.",
 "Murs pochés":"Gefüllte Wände",
-"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"„Füllen“ füllt eine geschlossene Fläche. Eine gefüllte Wand wird in eine Wand gleicher Dicke umgewandelt."
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"„Füllen“ füllt eine geschlossene Fläche. Eine gefüllte Wand wird in eine Wand gleicher Dicke umgewandelt.",
+"Créer un décor":"Landschaft erstellen"
 });

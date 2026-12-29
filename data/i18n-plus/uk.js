@@ -5223,5 +5223,6 @@ BPO_I18N_PLUS("uk",{
 "Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Ця область не замкнена. Продовжте лінії, доки вони не з’єднаються.",
 "Aucun mur à deux traits à pocher.":"Немає стін із двох ліній для заливки.",
 "Murs pochés":"Залиті стіни",
-"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«Залити» заповнює замкнену область. Залита стіна перетворюється на стіну такої самої товщини."
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«Залити» заповнює замкнену область. Залита стіна перетворюється на стіну такої самої товщини.",
+"Créer un décor":"Створити ландшафт"
 });

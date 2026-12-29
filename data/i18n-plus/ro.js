@@ -5292,5 +5292,6 @@ BPO_I18N_PLUS("ro",{
 "Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Această zonă nu este închisă. Prelungiți liniile până se ating.",
 "Aucun mur à deux traits à pocher.":"Niciun perete cu două linii de umplut.",
 "Murs pochés":"Pereți umpluți",
-"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"„Umpleți” umple o zonă închisă. Un perete umplut se transformă într-un perete de aceeași grosime."
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"„Umpleți” umple o zonă închisă. Un perete umplut se transformă într-un perete de aceeași grosime.",
+"Créer un décor":"Creați un peisaj"
 });

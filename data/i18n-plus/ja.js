@@ -5163,5 +5163,6 @@ BPO_I18N_PLUS("ja",{
 "Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"この領域は閉じていません。線が接するまで延ばしてください。",
 "Aucun mur à deux traits à pocher.":"塗りつぶせる2本線の壁がありません。",
 "Murs pochés":"塗りつぶした壁",
-"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"「塗りつぶし」は閉じた領域を塗ります。塗りつぶした壁は同じ厚さの壁に変換されます。"
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"「塗りつぶし」は閉じた領域を塗ります。塗りつぶした壁は同じ厚さの壁に変換されます。",
+"Créer un décor":"地形を作成"
 });

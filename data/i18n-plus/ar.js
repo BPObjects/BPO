@@ -5229,5 +5229,6 @@ BPO_I18N_PLUS("ar",{
 "Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"هذه المنطقة غير مغلقة. مدّد الخطوط حتى تتلامس.",
 "Aucun mur à deux traits à pocher.":"لا يوجد جدار بخطّين لتعبئته.",
 "Murs pochés":"جدران معبّأة",
-"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«تعبئة» تملأ منطقة مغلقة. يتحوّل الجدار المعبّأ إلى جدار بالسماكة نفسها."
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«تعبئة» تملأ منطقة مغلقة. يتحوّل الجدار المعبّأ إلى جدار بالسماكة نفسها.",
+"Créer un décor":"إنشاء منظر طبيعي"
 });

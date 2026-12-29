@@ -5199,5 +5199,6 @@ BPO_I18N_PLUS("zh",{
 "Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"该区域未闭合。请延长线条直至相接。",
 "Aucun mur à deux traits à pocher.":"没有可填充的双线墙体。",
 "Murs pochés":"已填充墙体",
-"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"“填充”用于填充闭合区域。已填充的墙体会转换为相同厚度的墙体。"
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"“填充”用于填充闭合区域。已填充的墙体会转换为相同厚度的墙体。",
+"Créer un décor":"创建地景"
 });
