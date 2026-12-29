@@ -153,7 +153,7 @@
   function envDecor(D) {
     var C = D.ciel, t = D.trou;
     return { sunDir: D.dir.slice(), sunColor: C.sun, sunIntensity: 1, sunAngle: 0.008, skyTop: C.zen, skyHor: C.hor, skyGround: [0, 0, 0], skyInt: 1, expo: 1, warm: 0,
-      amb: { glow: C.glow, ex: C.ex, lamp: C.lamp, tv: D.tv, te: D.te, eau: D.eau, flat: D.flat, dec: D.perso ? 5.32 + 0.06 * D.loin : D.relief5 ? 5.25 : D.dec, cen: D.cen, coupe: D.coupe, trou: t ? t.bb : null, nua: D.nuages ? 1 : 0, etal: D.etal || null } };
+      amb: { glow: C.glow, ex: C.ex, lamp: C.lamp, tv: D.tv, te: D.te, eau: D.eau, flat: D.flat, dec: D.perso ? 5.32 + 0.06 * D.loin : D.relief5 ? 5.25 : D.dec, cen: D.cen, coupe: D.coupe, trou: t ? t.bb : null, nua: D.nuages ? 1 : 0, etal: D.etal || null, pell: D.pell || 0 } };
   }
 
   /* VOIRIE SOUS LA PELOUSE (28/12/2026). Une chaussée descend sous le sol vers ses bords (dévers) : au rendu, la pelouse est ouverte à son

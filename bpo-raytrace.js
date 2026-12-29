@@ -968,6 +968,18 @@ fn tone(xx : vec3f) -> vec3f {
   let B = mat3x3f(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
   var x = A * xx; x = (x * (x + 0.0245786) - 0.000090537) / (x * (0.983729 * x + 0.432951) + 0.238081); return clamp(B * x, vec3f(0.0), vec3f(1.0));
 }
+fn h3(p : vec2f) -> vec3f { var q = fract(vec3f(p.x, p.y, p.x) * vec3f(0.1031, 0.1030, 0.0973)); q = q + dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+fn vn3(p : vec2f) -> vec3f { let i = floor(p); var f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(h3(i), h3(i + vec2f(1.0, 0.0)), f.x), mix(h3(i + vec2f(0.0, 1.0)), h3(i + vec2f(1.0, 1.0)), f.x), f.y) - 0.5; }
+fn grain(p0 : vec2f, g : f32) -> vec3f { let p = p0 / g; return vn3(p) * 1.05 + vn3(mat2x2f(0.8, 0.6, -0.6, 0.8) * p * 0.55 + 7.3) * 0.42; }
+fn pose(x : vec3f, k : vec3f, m : vec3f) -> vec3f { let e = pow(max(x, vec3f(1e-6)), k); return e / (e + pow(m, k)); }
+fn film(x0 : vec3f, F : f32) -> vec3f {
+  if (F > 2.5) { let g = max(dot(x0, vec3f(0.62, 0.46, -0.08)), 0.0); return vec3f(0.0035) + pose(vec3f(g), vec3f(1.95), vec3f(0.550)).r * vec3f(0.975, 0.965, 0.945); }
+  let dia = F > 1.5; var x = x0;
+  if (dia) { x = mat3x3f(1.05, 0.01, -0.01, -0.03, 0.98, -0.03, -0.02, 0.01, 1.04) * x; } else { x = mat3x3f(0.93, 0.05, 0.01, 0.06, 0.92, 0.06, 0.01, 0.03, 0.93) * x; }
+  x = max(x, vec3f(0.0)); var y = pose(x, vec3f(1.68, 1.65, 1.52), vec3f(0.590, 0.612, 0.680)); if (dia) { y = pose(x, vec3f(1.80, 1.82, 1.86), vec3f(0.585, 0.600, 0.590)); }
+  var d = -log2(max(y, vec3f(1e-5))); let m = dot(d, vec3f(0.30, 0.55, 0.15)); d = m + (d - m) * select(1.02, 1.06, dia); y = exp2(-max(d, vec3f(0.0)));
+  if (dia) { return 0.001 + y * 0.985; } return vec3f(0.0036, 0.0046, 0.0056) + y * vec3f(0.980, 0.962, 0.915);
+}
 @vertex
 fn vs(@builtin(vertex_index) vi : u32) -> @builtin(position) vec4f {
   var p = array<vec2f,3>(vec2f(-1.0,-1.0), vec2f(3.0,-1.0), vec2f(-1.0,3.0));
@@ -983,15 +995,21 @@ fn fs(@builtin(position) fc : vec4f) -> @location(0) vec4f {
   let a = accum[y * W + x];
   var c = a.rgb / max(a.w, 1.0);
   if (P.dims.z > 0.5) {                               // DECOR DE LA SCENE : étalonnage de la vue
-    let v = fc.xy / P.dims.xy; c = c * P.dims.w * P.grade.x; if (P.e0.w > 0.5) { c = c * P.grade.z; }
+    let v = fc.xy / P.dims.xy; let F = P.sol.w; let ec = max(1.0, P.dims.y / 900.0);   // F : pellicule de la vue, 0 sans
+    if (F > 0.5) { let s = i32(round(ec)); var k = vec3f(0.0); for (var j = -1; j < 2; j = j + 1) { for (var i = -1; i < 2; i = i + 1) { let q = clamp(vec2i(i32(x) + i * s, i32(y) + j * s), vec2i(0), vec2i(P.dims.xy) - 1); let z = accum[q.y * i32(W) + q.x]; k = k + min(z.rgb / max(z.w, 1.0) * P.dims.w, vec3f(24.0)) * select(0.375, 0.25, i == 0) * select(0.375, 0.25, j == 0); } } c = mix(c, k / P.dims.w, 0.42); }
+    c = c * P.dims.w * P.grade.x; if (P.e0.w > 0.5) { c = c * P.grade.z; }
     var bl = vec3f(0.0); for (var i = 0; i < 40; i = i + 1) { let r = 0.13 * (f32(i) + 0.5) / 40.0; let a2 = f32(i) * 2.39996; bl = bl + haloEn(v + vec2f(cos(a2) * P.dims.y / P.dims.x, sin(a2)) * r); }
     c = c + bl / 40.0 * 0.45;
     if (P.sol.z > 0.0) { let e = (P.sol.xy - v) / 28.0 * 0.85; var q = v + e * bruit(fc.xy); var sr = vec3f(0.0); var w = 1.0; var t = 0.0;
       for (var i = 0; i < 28; i = i + 1) { sr = sr + min(haloEn(clamp(q, vec2f(0.0), vec2f(1.0))), vec3f(3.0)) * w; t = t + w; w = w * 0.955; q = q + e; } c = c + sr / t * P.sol.z * 0.34; }
-    c = tone(c * 1.45); let lu = dot(c, vec3f(0.3, 0.6, 0.1)); c = mix(vec3f(lu), c, 1.08); c = c + vec3f(-0.006, 0.0, 0.012) * (1.0 - smoothstep(0.0, 0.35, lu));
+    if (F > 0.5) { var hp = 0.0; for (var i = 0; i < 12; i = i + 1) { let r = 0.03 * (f32(i) + 0.5) / 12.0; let a2 = f32(i) * 2.39996; hp = hp + haloEn(v + vec2f(cos(a2) * P.dims.y / P.dims.x, sin(a2)) * r).r; }
+      c = c + max(hp / 12.0 * 0.56 - c.r * 0.16, 0.0) * select(vec3f(1.0, 0.26, 0.05), vec3f(0.5), F > 2.5) * select(1.0, 0.6, F > 1.5 && F < 2.5); }
+    var lu = 0.0; if (F > 0.5) { c = film(c * 1.45, F); lu = dot(c, vec3f(0.3, 0.6, 0.1)); } else {
+    c = tone(c * 1.45); lu = dot(c, vec3f(0.3, 0.6, 0.1)); c = mix(vec3f(lu), c, 1.08); c = c + vec3f(-0.006, 0.0, 0.012) * (1.0 - smoothstep(0.0, 0.35, lu)); }
     c = mix(c, c * mix(vec3f(0.95, 0.97, 1.05), vec3f(1.06, 1.0, 0.92), lu), P.grade.y);
     c = pow(max(c, vec3f(0.0)), vec3f(1.0 / 2.2)); let vq = v - 0.5; c = c * (1.0 - dot(vq, vq) * 0.42);
     if (P.e0.w > 0.5) { c = c * P.e0.rgb; let m = dot(c, vec3f(0.3, 0.59, 0.11)); c = mix(vec3f(m), c, P.e1.w); c = pow(max(c, vec3f(0.0)) / 0.45, vec3f(P.e2.w)) * 0.45; c = clamp(c + P.e1.rgb * (1.0 - m) * (1.0 - m) + P.e2.rgb * m * m, vec3f(0.0), vec3f(1.0)); }
+    if (F > 0.5) { var g = grain(fc.xy, 1.05 * ec); let m = clamp(dot(c, vec3f(0.3, 0.59, 0.11)), 0.0, 1.0); if (F > 2.5) { g = vec3f(g.g); } else { g = mix(vec3f(g.g), g, 0.45); } c = clamp(c + g * sqrt(m) * (1.0 - 0.72 * m) * 2.0 * select(select(0.056, 0.030, F > 1.5), 0.088, F > 2.5), vec3f(0.0), vec3f(1.0)); }
     return vec4f(c, 1.0);
   }
   c = c * P.grade.x;                                  // exposition
@@ -1377,6 +1395,7 @@ fn main(@builtin(global_invocation_id) g : vec3u) {
           const off = Math.max(Math.abs(X - 0.5), Math.abs(Y - 0.5)); pu.set([X, Y, Math.max(0, 1 - Math.max(0, off - 0.4) * 1.7), 0], 8); } }
       pu.set([e.expo == null ? 1.0 : e.expo, e.warm == null ? 0.5 : e.warm, 0, 0], 4);
       if (A && A.etal) { const E = A.etal; pu[6] = E.x; pu.set([E.g[0], E.g[1], E.g[2], 1, E.om[0], E.om[1], E.om[2], E.s, E.ha[0], E.ha[1], E.ha[2], E.c], 12); }
+      if (A && A.pell) pu[11] = A.pell;   /* pellicule de la vue */
       device.queue.writeBuffer(R.puni, 0, pu);
     };
 
