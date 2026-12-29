@@ -81,6 +81,9 @@
         B.push(b);
       });
     });
+    /* décor sculpté (bpo-decor.js) : relief et plans d'eau, couleurs déjà rangées par sommet */
+    if (D.perso) { var T5 = D.perso, b5 = lot(T5.n, mat(8, { alpha: 0.9 }), { vn: 1, col: 1 }); b5.p.set(T5.p); b5.vn.set(T5.vn); b5.col.set(T5.col); B.push(b5);
+      if (T5.eau.length) { var be = lot(T5.eau.length / 9, mat(13, { albedo: [0.5, 0.7, 0.8], rough: 0.05, alpha: 0.25, ior: 1.33 }), {}); be.p.set(T5.eau); B.push(be); } }
     if (D.mer.length) { var bm = lot(D.mer.length / 9, mat(14), {}); bm.p.set(D.mer); B.push(bm); }
     /* plantes : cartes de feuillage, plus ou moins nombreuses selon la distance, comme dans la vue */
     var LOD = [1, 0.55, 0.22], MAX = 300000, tot = 0, L2 = [], nT = 0, o = D.oeil;
@@ -131,6 +134,7 @@
       for (var ib = 0; ib < np[0]; ib++) {
         var i8 = ib * 8, x = enrg(T8[i8], X0), z = enrg(T8[i8 + 2], Z0), dz0 = Math.hypot(x - X0, z - Z0), av = T8[i8 + 4], pe = T8[i8 + 5], to = T8[i8 + 6], qx = x - D.cen[0], qz = z - D.cen[1];
         var H = T8[i8 + 3] * C4[3] * (1 - smooth(C4[1], C4[2], dz0)) * smooth(ap[0], ap[1], dz0);
+        if (D.herbe && H >= 0.004) H *= D.herbe(x, z);
         if (H < 0.004) continue;
         if (haute) H *= 1 + 2.1 * smooth(0.42, 0.72, D.vn(x * 0.23 + 5, z * 0.23 + 5) * 0.7 + D.vn(x * 0.9, z * 0.9) * 0.3);
         if ((surPied && surPied(x, z)) || (surTrou && surTrou(x, z))) continue;
@@ -149,7 +153,7 @@
   function envDecor(D) {
     var C = D.ciel, t = D.trou;
     return { sunDir: D.dir.slice(), sunColor: C.sun, sunIntensity: 1, sunAngle: 0.008, skyTop: C.zen, skyHor: C.hor, skyGround: [0, 0, 0], skyInt: 1, expo: 1, warm: 0,
-      amb: { glow: C.glow, ex: C.ex, lamp: C.lamp, tv: D.tv, te: D.te, eau: D.eau, flat: D.flat, dec: D.relief5 ? 5.25 : D.dec, cen: D.cen, coupe: D.coupe, trou: t ? t.bb : null, nua: D.nuages ? 1 : 0, etal: D.etal || null } };
+      amb: { glow: C.glow, ex: C.ex, lamp: C.lamp, tv: D.tv, te: D.te, eau: D.eau, flat: D.flat, dec: D.perso ? 5.32 + 0.06 * D.loin : D.relief5 ? 5.25 : D.dec, cen: D.cen, coupe: D.coupe, trou: t ? t.bb : null, nua: D.nuages ? 1 : 0, etal: D.etal || null } };
   }
 
   /* VOIRIE SOUS LA PELOUSE (28/12/2026). Une chaussée descend sous le sol vers ses bords (dévers) : au rendu, la pelouse est ouverte à son

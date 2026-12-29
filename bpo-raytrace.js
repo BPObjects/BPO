@@ -338,9 +338,17 @@ fn ambSky(dd : vec3f) -> vec3f {
   return c;
 }
 fn mont5() -> bool { return U.eau.w > 5.1 && U.eau.w < 5.4; }   // decor MONTAGNE a relief sculpte
+/* decor sculpte par l'utilisateur (bpo-decor.js) : 5.32 a 5.38 ; de haut, la brume s'eclaircit comme dans la vue */
+fn perso() -> bool { return U.eau.w > 5.3 && U.eau.w < 5.4; }
+fn hautB() -> f32 { return select(1.0, 1.0 + 4.0 * clamp((U.eau.w - 5.32) / 0.06, 0.0, 1.0), perso()); }
+fn lac(p : vec2f) -> bool { return perso() && length(p - U.cen.xy) > U.eau.z; }
+var<private> mP : vec4f;                                          // au point touche : ombre du relief, foret, talus, rive
+/* chaque sommet du terrain porte ces quatre valeurs, six bits chacune, dans un seul nombre entier exact : pas d'arrondi, + 0.5 deborderait au-dela de 2^23 */
+fn demele(c : vec3f, b : vec2f) -> vec4f { let u = vec3u(c); let k = vec3f(1.0 - b.x - b.y, b.x, b.y) / 63.0;
+  return vec4f(dot(vec3f(u & vec3u(63u)), k), dot(vec3f((u >> vec3u(6u)) & vec3u(63u)), k), dot(vec3f((u >> vec3u(12u)) & vec3u(63u)), k), dot(vec3f((u >> vec3u(18u)) & vec3u(63u)), k)); }
 fn brumeF(w : vec3f, d : vec3f, t : f32) -> f32 {
   let mu = max(dot(d, U.sun.xyz), 0.0);
-  return max(1.0 - exp(-t * select(0.0017, 0.00105, mont5()) * exp(-max(w.y, 0.0) * 0.004)), (1.0 - exp(-t * 0.011)) * pow(mu, 6.0) * 0.20);
+  return max(1.0 - exp(-t * select(0.0017, 0.00105, mont5()) / hautB() * exp(-max(w.y, 0.0) * 0.004)), (1.0 - exp(-t * 0.011)) * pow(mu, 6.0) * 0.20);
 }
 fn ambHaut() -> vec3f { return U.skyTop.rgb * 0.95 + U.skyHor.rgb * 0.35 + (U.skyHor.rgb * 0.22 + U.glow.rgb * 0.30) * 0.47; }
 fn ambSol(n : vec3f) -> vec3f {                 // ambient(n) de la vue
@@ -366,7 +374,7 @@ fn roche(pp : vec3f, px : f32) -> f32 { let p = pp * vec3f(1.0, 1.55, 1.0); var 
 fn foretM(q : vec2f, h : f32, ny : f32) -> f32 { let n = fbm4(q * 0.0125 + 4.0); return smoothstep(0.33, 0.47, n + 0.10 * (1.0 - smoothstep(20.0, 110.0, h))) * (1.0 - smoothstep(96.0, 150.0, h + (n - 0.5) * 150.0)) * smoothstep(0.58, 0.70, ny); }
 /* versants : memes matieres que montagne() dans bpo-ambiance.js ; rend la normale fracturee par Np */
 fn montagne(w : vec3f, M : vec3f, Np : ptr<function, vec3f>) -> vec3f {
-  let px = pixel(w); let q = w.xz - U.cen.xy; let r = length(q) - U.eau.z; let loin = smoothstep(15.0, 90.0, r); let h = w.y;
+  let px = pixel(w); let q = w.xz - U.cen.xy; let r = length(q) - U.eau.z; let loin = select(smoothstep(15.0, 90.0, r), 1.0, perso()); let h = w.y;
   let g1 = fbm4(w.xz * 0.021); let g2 = fbm4(w.xz * 0.13); let d = roche(w, px); let pe = 1.0 - smoothstep(0.60, 0.73, M.y + d * 0.30 + (g1 - 0.5) * 0.10);
   let e = max(0.30, px * 0.8); var g = (vec3f(roche(w + vec3f(e, 0.0, 0.0), px), roche(w + vec3f(0.0, e, 0.0), px), roche(w + vec3f(0.0, 0.0, e), px)) - d) / e;
   g = g - M * dot(M, g); g = g * min(1.0, 0.42 / max(length(g), 1e-4)); var N = normalize(M - g * (0.35 + 4.2 * pe) * loin);
@@ -374,7 +382,7 @@ fn montagne(w : vec3f, M : vec3f, Np : ptr<function, vec3f>) -> vec3f {
   roc = mix(roc, vec3f(0.105, 0.115, 0.070), 0.45 * smoothstep(0.50, 0.62, g2) * (1.0 - smoothstep(120.0, 230.0, h)));
   let her = mix(vec3f(0.062, 0.098, 0.026), vec3f(0.150, 0.138, 0.052), smoothstep(10.0, 190.0, h + (g1 - 0.5) * 150.0)) * (0.62 + 0.75 * g2); let ebo = vec3f(0.300, 0.285, 0.262) * (0.62 + 0.72 * g2 + 0.35 * d);
   var a = mix(her, ebo, smoothstep(140.0, 225.0, h + (g1 - 0.5) * 140.0 + (g2 - 0.5) * 70.0)); a = mix(a, roc, pe);
-  let fo = foretM(q, h, M.y) * smoothstep(20.0, 60.0, r); let ca = vnoise(w.xz * 0.34) * 0.6 + vnoise(w.xz * 0.9) * 0.4;
+  let fo = select(foretM(q, h, M.y) * smoothstep(20.0, 60.0, r), mP.y, perso()); let ca = vnoise(w.xz * 0.34) * 0.6 + vnoise(w.xz * 0.9) * 0.4;
   a = mix(a, mix(vec3f(0.013, 0.022, 0.009), vec3f(0.040, 0.062, 0.024), mix(ca, 0.45, smoothstep(0.5, 2.0, px))), fo * 0.92);
   let pn = 1.0 - smoothstep(0.42, 0.70, N.y); let sn = smoothstep(-16.0, 20.0, h - 262.0 + (g1 - 0.5) * 130.0 + (g2 - 0.5) * 60.0 - d * 70.0 - pn * 165.0 - M.z * 36.0 + 12.0);
   a = mix(a, vec3f(0.80, 0.84, 0.90) * (0.93 + 0.10 * g2), sn); *Np = normalize(mix(N, M, sn * 0.62));
@@ -677,7 +685,7 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
     var albedo = m0.rgb; let metal = m0.w; let rough = m1.x; let alpha = m1.y; let ior = m1.z;
     if (amb) {
       if (sousEau) {                                   // trajet dans l'eau : absorption
-        let ab = exp(-h.t * vec3f(0.34, 0.075, 0.045)); L = L + thr * (1.0 - ab) * ambHaut() * vec3f(0.02, 0.075, 0.085); thr = thr * ab;
+        let la = lac(h.p.xz); let ab = exp(-h.t * select(vec3f(0.34, 0.075, 0.045), vec3f(0.42, 0.165, 0.150), la)); L = L + thr * (1.0 - ab) * ambHaut() * select(vec3f(0.02, 0.075, 0.085), vec3f(0.012, 0.045, 0.043), la); thr = thr * ab;
       } else if (spec) {                               // brume
         let f = brumeF(h.p, rd, h.t); L = L + thr * f * ambBase(normalize(vec3f(rd.x, max(rd.y, 0.015), rd.z))) * 0.92; thr = thr * (1.0 - f);
       }
@@ -740,7 +748,11 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
         }
         else if (md < 8.5) { if (i32(U.eau.w + 0.5) == 4 && n.y < 0.0) { n = -n; } solM = 0.0; al = solDecor(h.p, n); { let Dh = i32(U.eau.w + 0.5); if (Dh == 2 || Dh == 3) { em = al * vec3f(1.0, 0.66, 0.34) * U.lightN.z * halo(h.p.xz - U.cen.xy) * 1.7; } }
           if (i32(U.eau.w + 0.5) == 4) { n = solN; if (solM > 0.004) { var r4 = reflect(rd, n); r4.y = abs(r4.y) + 0.02; let f4 = (0.02 + 0.75 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0)) * solM; al = al * (1.0 - f4); em = ambBase(normalize(r4)) * f4; } }
-          if (mont5()) { ombreV = vc.r; if (n.y < 0.0) { n = -n; } let rm5 = max(length(h.p.xz - U.cen.xy) - U.eau.z + 16.0, 0.0); let kv = smoothstep(12.0, 60.0, rm5 + fbm4(h.p.xz * 0.35) * 20.0); if (kv > 0.001) { var nv = n; al = mix(al, montagne(h.p, n, &nv), kv); n = nv; } } }
+          if (perso()) { mP = demele(vc, h.bary); ombreV = mP.x; if (n.y < 0.0) { n = -n; } let q5 = length(h.p.xz - U.cen.xy) - U.eau.z; let n1 = fbm4(h.p.xz * 0.35); let n2 = fbm4(h.p.xz * 3.1);
+            var nv = n; let b5 = montagne(h.p, n, &nv); let kv = max(smoothstep(0.0, 36.0, q5 + n1 * 16.0), (1.0 - smoothstep(0.76, 0.90, n.y)) * smoothstep(-2.0, 4.0, q5)); al = mix(al, b5, kv); n = normalize(mix(n, nv, kv));
+            let nu = smoothstep(0.25, 0.75, mP.z + (n1 - 0.5) * 0.35); let ri = smoothstep(0.12, 0.62, mP.w + (n1 - 0.5) * 0.30); al = mix(al, mix(vec3f(0.150, 0.112, 0.074), vec3f(0.245, 0.215, 0.172), n2) * (0.75 + 0.5 * n1), nu * 0.80);
+            let gv = mix(vec3f(0.190, 0.165, 0.125), vec3f(0.335, 0.300, 0.240), n2) * (0.70 + 0.55 * vnoise(h.p.xz * 7.0)); al = mix(al, mix(gv, vec3f(0.085, 0.080, 0.058) * (0.7 + 0.6 * n1), smoothstep(0.93, 1.0, mP.w) * 0.55), ri * 0.92); }
+          else if (mont5()) { ombreV = vc.r; if (n.y < 0.0) { n = -n; } let rm5 = max(length(h.p.xz - U.cen.xy) - U.eau.z + 16.0, 0.0); let kv = smoothstep(12.0, 60.0, rm5 + fbm4(h.p.xz * 0.35) * 20.0); if (kv > 0.001) { var nv = n; al = mix(al, montagne(h.p, n, &nv), kv); n = nv; } } }
         else if (md < 9.5) { let re = fbm4(vec2f(atan2(n.z, n.x) * 5.0, h.p.y * 2.6)) + 0.3 * vnoise(h.p.xy * 17.0); al = vc * (0.45 + 0.95 * re); if (i32(U.eau.w + 0.5) == 6) { al = mix(al, vec3f(0.040, 0.060, 0.016) * (0.6 + 0.9 * re), 0.75 * smoothstep(0.40, 0.62, fbm4(h.p.xz * 1.7 + h.p.y * 0.55) + 0.22 * n.y - 0.16 * n.z - 0.012 * max(h.p.y, 0.0))); } }
         else if (md < 10.5) {
           let hh = select(h.p.x, h.p.z, abs(n.x) > abs(n.z)); let gf = vec2f(hh / 2.7, (h.p.y - 0.25) / 3.05); let id = floor(gf); let f = fract(gf); let w = clamp(pixel(h.p), 0.0, 0.4);
@@ -764,11 +776,11 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
         /*PLUS:SOLMOUILLE*/
         let po = h.p + n * 2e-3; L = L + thr * em;
         if (sousEau) {                                 // caustiques, éclairage du bassin le soir
-          let dep = max(yEau - h.p.y, 0.0); let cs = caus(h.p.xz + h.p.y * 0.2); let el = max(sol.y, 0.0);
+          let dep = max(yEau - h.p.y, 0.0); let la = lac(h.p.xz); let cs = select(caus(h.p.xz + h.p.y * 0.2), 0.16, la); let el = max(sol.y, 0.0);
           if (jour && el > 0.0) { let Ls = refract(-sol, vec3f(0.0, 1.0, 0.0), 0.75); let up = h.p - Ls * (dep / max(-Ls.y, 0.05)); let sh = traverse(vec3f(up.x, yEau + 0.02, up.z), sampleSun(), INF, true);
             if (!sh.hit) { L = L + thr * al * sc * max(dot(n, -Ls), 0.0) * (1.0 - pow(1.0 - el, 5.0) * 0.9) * sqrt(el) * (0.35 + 1.5 * cs) * 0.42; } }
           L = L + thr * al * U.lightN.z * vec3f(0.70, 0.95, 1.0) * (0.55 + 0.5 * cs) * 0.34;
-          thr = thr * exp(-dep * 0.6 * vec3f(0.34, 0.075, 0.045)); L = L + thr * al * ambHaut() * 0.85 * exp(-dep * 0.16); break;   // fond du bassin : meme formule que la vue
+          thr = thr * exp(-dep * select(0.6 * vec3f(0.34, 0.075, 0.045), vec3f(0.42, 0.165, 0.150), la)); L = L + thr * al * ambHaut() * 0.85 * exp(-dep * 0.16); break;   // fond du bassin : meme formule que la vue
         } else if (jour) {
           let ld = sampleSun(); let nd = dot(n, ld); if (nd > 0.0) { let sh = traverse(po, ld, INF, true); if (!sh.hit) { L = L + thr * al * sc * nd * ombreV / PI; } }
         }

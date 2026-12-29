@@ -57,6 +57,7 @@ const KEYS = {
   "BPO_CONFIGS_v1":              "ids",   /* configurations enregistrées      */
   "BPO_SCENES_v1":               "ids",   /* scènes                           */
   "BPO_TEMPLATES_v1":            "ids",   /* gabarits                         */
+  "BPO_DECORS_v1":               "ids",   /* décors sculptés (bpo-decor.js)   */
   "BPO_CFG_FOLDERS_v1":          "lww",   /* dossiers de configs              */
   "BPO_SCN_FOLDERS_v1":          "lww",   /* dossiers de scènes               */
   "BPO_PRIX_v1":                 "lww",   /* lignes de prix personnalisées    */
@@ -873,7 +874,7 @@ export function startSync(sb){
   function annonce(liste){
     const neufs = liste.filter(c => { const d = "cf " + c.cle + " " + c.id + " " + c.h; if(S.dits[d]) return false; S.dits[d] = 1; return true; });
     if(!neufs.length) return;
-    const quoi = { BPO_CONFIGS_v1: ["Config", "e"], BPO_SCENES_v1: ["Scène", "e"], BPO_TEMPLATES_v1: ["Gabarit", ""] };
+    const quoi = { BPO_CONFIGS_v1: ["Config", "e"], BPO_SCENES_v1: ["Scène", "e"], BPO_TEMPLATES_v1: ["Gabarit", ""], BPO_DECORS_v1: ["Décor", ""] };
     const lignes = neufs.map(c => { const q = quoi[c.cle] || [c.cle, ""], e = q[1];
       return q[0] + " « " + c.nom + " » : " +
         (c.quoi === "suppr" ? "supprimé" + e + " d'un côté, modifié" + e + " de l'autre — la suppression est gardée ; "
