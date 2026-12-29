@@ -71,8 +71,32 @@ Fichiers concernés : `mh-*.js` et `tx/mh-*.webp`.
 | mh-homme-01 | Homme, veste | male_casualsuit05 | hm-adulte-01 |
 | mh-homme-02 | Homme, costume sombre | male_elegantsuit01 | hm-homme-03 |
 | mh-homme-03 | Homme, salopette | male_worksuit01 | hm-homme-04 |
+| mh-homme-04 | Homme âgé, pull | male_casualsuit02 | hm-homme-07 |
+| mh-homme-05 | Homme, tee-shirt | male_casualsuit04 (haut), male_casualsuit02 (bas) | hm-homme-09 |
+| mh-homme-06 | Homme, chemise | male_casualsuit01 | hm-adulte-01 |
+| mh-homme-07 | Homme, tresses | male_casualsuit02 | hm-adulte-01 |
+| mh-homme-08 | Homme, costume bleu | male_elegantsuit01 | hm-homme-03 |
+| mh-homme-09 | Homme, chemise blanche | male_casualsuit03 | hm-homme-09 |
+| mh-homme-10 | Homme mûr, moustache | male_casualsuit05 | hm-adulte-01 |
+| mh-homme-11 | Homme, tee-shirt blanc | male_casualsuit06 (haut), male_casualsuit02 (bas) | hm-adulte-01 |
+| mh-homme-12 | Homme, chemise claire | male_casualsuit03 (haut), male_casualsuit02 (bas) | hm-adulte-01 |
+| mh-homme-13 | Homme, pull gris | male_casualsuit02 | hm-adulte-01 |
+| mh-homme-14 | Homme, barbe | male_casualsuit01 | hm-adulte-01 |
+| mh-homme-15 | Homme, tenue de chantier | male_worksuit01 | hm-homme-04 |
+| mh-homme-16 | Homme âgé, chemise | male_casualsuit03 (haut), male_casualsuit02 (bas) | hm-homme-07 |
 | mh-femme-01 | Femme, chemisier | female_elegantsuit01 (haut), female_casualsuit01 (bas) | hm-femme-01 |
 | mh-femme-02 | Femme âgée, pull | male_casualsuit02 (haut), female_elegantsuit01 (bas) | hm-femme-06 |
+| mh-femme-03 | Femme, pull ocre | male_casualsuit02 (haut), female_casualsuit01 (bas) | hm-femme-01 |
+| mh-femme-04 | Femme, tee-shirt | female_casualsuit01 | hm-femme-04 |
+| mh-femme-05 | Femme, short | female_casualsuit01 (haut), female_casualsuit02 (bas) | hm-femme-04 |
+| mh-femme-06 | Femme, cheveux longs | female_elegantsuit01 (haut), female_casualsuit01 (bas) | hm-femme-01 |
+| mh-femme-07 | Femme, pull et jupe | male_casualsuit02 (haut), female_elegantsuit01 (bas) | hm-femme-01 |
+| mh-femme-08 | Femme, sport | female_sportsuit01 | hm-femme-04 |
+| mh-femme-09 | Femme mûre, chemisier | female_elegantsuit01 (haut), female_casualsuit01 (bas) | hm-femme-01 |
+| mh-femme-10 | Femme âgée, veste | male_casualsuit05 | hm-femme-06 |
+| mh-femme-11 | Femme, queue de cheval | female_elegantsuit01 (haut), female_casualsuit01 (bas) | hm-femme-01 |
+| mh-femme-12 | Femme, veste | male_casualsuit05 | hm-femme-04 |
+| mh-femme-13 | Femme, jupe | female_elegantsuit01 | hm-femme-01 |
 
 - **Corps, visage, yeux, cils, cheveux, barbe** : dérivés de personnages **MetaHuman** fournis avec Unreal® Engine 5.9
   (Epic Games, Inc.), réduits et convertis au format BPO_HMPACK. Ils ne sont **pas** libres de droits et ne relèvent
@@ -80,7 +104,7 @@ Fichiers concernés : `mh-*.js` et `tx/mh-*.webp`.
   <https://www.unrealengine.com/eula/unrealengine>. Leur présence ici ne donne aucun droit de les extraire,
   de les réutiliser ou de les redistribuer.
 - **Vêtements** : pack officiel MakeHuman, **CC0 1.0** ; ajustés et recolorés.
-- **Chaussures** : images de `shoes01`, **CC0 1.0**, recolorées.
+- **Chaussures** : images de `shoes01` et `shoes02`, **CC0 1.0**, recolorées.
 
 BPO n'écrit aucun de ces personnages dans un fichier exporté (OBJ, DAE, IFC, GSM) : un personnage `hm-*` prend sa place.
 
