@@ -330,7 +330,7 @@
   }
   function brancheDe(v){ return v==='marques'?'fabricants':'generiques'; }
   function branche(b){ if(BRANCH===b) return; BRANCH=b; D.querySelectorAll('.tab').forEach(function(x){ x.classList.toggle('on', x.dataset.branch===b); }); }
-  function famille(){ if(BRANCH==='fabricants') return 'marques'; var c=curCat(); return c.id==='scene' ? 'batiment' : (c.grp || 'construction'); }
+  function famille(){ if(BRANCH==='fabricants') return 'marques'; var c=curCat(); return c.id==='scene' ? 'batiment' : (c.grp2 && c.grp2===V) ? V : (c.grp || 'construction'); }
   function solo(){ return !!V && window.innerWidth<1240; }
   function flotte(){ var p=el('libPanel'); return !!p && p.classList.contains('float'); }
   function ouvert(k){ return (k==='biblio' && flotte()) ? el('libPanel').style.display!=='none' : V===k; }
