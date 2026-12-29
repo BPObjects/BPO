@@ -14,7 +14,8 @@
    panneaux à plat (clôture, mur, dalle, chiffrage...) sont marquées avec ce qui les suit. Le résumé ne fait que lire.
    BAS (étape 4) : le tableau de bord, une rangée sous la vue. Ses valeurs sont LUES sur le modèle construit (DIMS, planchers,
    métrés), jamais recalculées à partir des réglages ; un instrument ouvre sa section à droite. L'œil ouvre une
-   palette de fonctions (AL, 28/12/2026), dont la barre « Demandez à BPO » de l'application ; « Rendu photo » clique le bouton d'origine. Les exports sont au pied de la colonne de droite, sur la même rangée, toujours
+   palette de fonctions (AL, 28/12/2026), dont la barre « Demandez à BPO » de l'application ; « Rendu photo » clique le bouton d'origine. En scène, la rangée dit « Scène en cours » : le nom lu dans SCN_NOM, un clic
+   ouvre « Scènes enregistrées » où elle est surlignée (AL, 29/12/2026). Les exports sont au pied de la colonne de droite, sur la même rangée, toujours
    visibles (AL, 28/12/2026) ; réglages repliés, un bouton « Export » les montre. Ils cliquent aussi les boutons d'origine, alors masqués.
    LANGUES (étape 5) : les textes sont écrits en français et traduits par l'application (translateDOM). Un mot qu'elle emploie déjà
    dans un autre sens passe par mot() : la langue donne le sens du Cockpit sous « mot [cockpit] ».
@@ -119,8 +120,15 @@
   'html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur).ck-plie #ckExp.ck-la,html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur).ck-solo #ckExp.ck-la{display:flex;grid-column:3;grid-row:2;align-self:end;justify-self:end;width:320px;max-width:calc(100% - 24px);height:auto;padding:10px;margin:0 12px 12px;border:1px solid var(--ln);border-radius:10px}',
   'html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur).ck-plie #ckBord #ckExpB,html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur).ck-solo #ckBord #ckExpB{display:block;margin-inline-start:auto;padding:0 12px;border:1px solid var(--ln)}',
   '#ckBord #ckExpB:hover,#ckBord #ckExpB[aria-expanded="true"]{background:var(--p2)}',
-  'html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur).ck-plie #ckBord #ckPhoto,html.cockpit:not(.ck-seule):not(.ck-mep):not(.ck-mur).ck-solo #ckBord #ckPhoto{margin-inline-start:0}',
   '#ckBord.ck-b2 #ckExpB span{display:none}',
+  '#ckBord #ckNom{flex:0 1 auto;min-width:0;max-width:300px;height:60px;margin-inline-start:auto;padding:0 12px;border-radius:7px;text-align:end}',
+  '#ckBord #ckNom[hidden]{display:none}',
+  '#ckBord #ckNom:hover{background:var(--p2)}',
+  '#ckNom span,#ckNom b{display:block;overflow:hidden;text-overflow:ellipsis}',
+  '#ckNom span{font-size:12px;color:var(--dm)}',
+  '#ckNom b{margin-top:3px;font:600 15px/1.4 system-ui,sans-serif;unicode-bidi:plaintext;text-align:inherit}',
+  '#ckNom b[hidden]{display:none}',
+  '#ckBord #ckNom:not([hidden])+#ckExpB{margin-inline-start:4px}',
   /* les crédits des données (mention due) tiennent à droite de l'œil, qui déborde sur le bas de la vue ; l'application replie la ligne */
   'html.cockpit:not(.ck-seule):not(.ck-mur) #bpoCredits{max-width:calc(50% - 62px)}',
   /* boutons du panneau laissés au gris du navigateur : :where() pèse zéro, toute règle de l'application l'emporte */
@@ -139,8 +147,6 @@
   '#ckBord .ck-i b{display:block;margin-top:3px;font:500 18px/1.3 Jost,Futura,"Century Gothic",system-ui,sans-serif;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}',
   '#ckBord .ck-i[hidden],#ckBord.ck-b1 .ck-moins,#ckBord.ck-b2 .ck-i{display:none}',
   '#ckBord .ck-act{height:44px;padding:0 16px;border-radius:8px;font-weight:600}',
-  '#ckBord #ckPhoto{background:var(--am);color:var(--ckSur);margin-inline-start:auto}',
-  '#ckBord #ckPhoto:hover{filter:brightness(1.08)}',
   '#ckOeil{position:relative;width:88px;height:88px;margin:-22px 22px 0;padding:0;border-radius:50%;background:#050506!important;border:1px solid #55585c!important;box-shadow:0 0 0 5px #17181a,0 0 0 6px #3c3f43}',
   '#ckOeil::before{content:"";position:absolute;inset:14px;border-radius:50%;background:radial-gradient(circle,#fff3df 0 5%,#ffb066 9%,#e5701c 24%,#7a3204 48%,#1d0c02 72%,#050506 100%)}',
   '#ckOeil::after{content:"";position:absolute;left:27px;top:15px;width:32px;height:12px;border-radius:50%;border-top:2px solid rgba(255,255,255,.42)}',
@@ -448,6 +454,7 @@
   function traduit(n){ if(n.nodeType!==3) return [].map.call(n.childNodes, traduit).join(''); var s=n.__fr||n.nodeValue||'', k=s.trim(); return k ? s.replace(k, function(){ return T(k); }) : s; }
   function resume(h){
     if(h.id==='finish-hd' || h.id==='render-hd') return '';
+    if(/^Scènes enregistrées/.test(nom(h))) return typeof SCN_NOM==='string' ? SCN_NOM : '';
     var C=corps(h), tous=function(s){ var L=[]; C.forEach(function(c){ if(c.matches(s)) L.push(c); L.push.apply(L, c.querySelectorAll(s)); }); return L.filter(function(x){ for(var p=x; p && C.indexOf(p)<0; p=p.parentNode) if(p.style && p.style.display==='none') return false; return true; }); };
     if(h.parentNode.id==='objChiffrageBlk'){ var b=tous('.wall-total b')[0]; return b ? '≈ '+b.textContent.trim() : ''; }
     var lit=function(n){ var f=n.closest('.fld'), l=f && f.querySelector('label'), u=l && l.querySelector('.u'), t=l; while(t && t.nodeType!==3) t=t.firstChild;
@@ -467,12 +474,11 @@
   /* ---- BAS : le tableau de bord et l'œil ------------------------------------------------------------ */
   var INST=[], tBord=0, mBord=false, rangee=null;
   function construitBord(){
-    var b=D.createElement('section'), g, d, o, i, photo;
+    var b=D.createElement('section'), g, d, o, i;
     b.id='ckBord'; b.setAttribute('aria-label','Tableau de bord');
     for(i=0;i<4;i++) (function(i){ var x=bouton('ckI'+i,'<span></span><b></b>','',function(){ if(INST[i] && INST[i].re) va(INST[i].re); }); x.className='ck-i'+(i===0||i===3?' ck-moins':''); x.hidden=true; INST.push({b:x}); })(i);
-    photo=bouton('ckPhoto','Rendu photo','Rendu photoréaliste (path tracing)',function(){ clique('bpo-pt-btn'); }); photo.className='ck-act';
     o=bouton('ckOeil','','',null); nomme(o,'Ouvrir la palette'); o.setAttribute('aria-haspopup','menu'); o.setAttribute('aria-expanded','false'); o.setAttribute('aria-controls','ckPal'); construitPalette(o);
-    g=zone('ck-a', INST[0].b, INST[1].b); d=zone('ck-a', INST[2].b, INST[3].b, construitExports(), photo);
+    g=zone('ck-a', INST[0].b, INST[1].b); d=zone('ck-a', INST[2].b, INST[3].b, construitNom(), construitExports());   /* « Rendu photo » n'est plus que dans la palette (AL, 29/12/2026) */
     b.appendChild(g); b.appendChild(o); b.appendChild(d); el('app').appendChild(b);
     D.addEventListener('keydown', function(e){
       if(e.key!=='Escape' || !actif()) return;
@@ -480,6 +486,19 @@
     });
     new MutationObserver(cale).observe(b, {childList:true, characterData:true, subtree:true});   /* valeur ou langue nouvelle : la place se remesure */
     if(window.ResizeObserver) new ResizeObserver(cale).observe(b);
+  }
+  /* la scène ouverte : son nom (data-nom, comme dans la liste), sinon un mot du Cockpit ; le clic la retrouve dans la liste */
+  var NOM=null;
+  function construitNom(){
+    var b=bouton('ckNom','<span></span><b data-nom=""></b><b></b>','',function(){ va([/^Scènes enregistrées/]); var x=D.querySelector('#scnSaved .scn-ouverte,#scnSaved .scn-dans'); if(x) x.scrollIntoView({block:'nearest'}); });
+    b.hidden=true; nomme(b,'Scènes enregistrées',['title']); NOM=b; return b;
+  }
+  function lisNom(){
+    var s=MODE==='scene', v, a, m; NOM.hidden=!s; if(!s) return;
+    v=(typeof SCN_NOM==='string' && SCN_NOM) || ''; a=NOM.children[1]; m=NOM.children[2]; a.hidden=!v; m.hidden=!!v;
+    if(NOM.firstChild._ckw!=='Scène en cours :') mot(NOM.firstChild,'Scène en cours :');
+    if(a._ckv!==v){ a._ckv=v; a.textContent=v; }   /* comparé à la source : l'application a pu traduire l'affichage */
+    v=(SCENE.instances||[]).length+(SCENE.lights||[]).length ? 'Non enregistrée' : 'Nouvelle scène'; if(m._ckw!==v) mot(m, v);
   }
   /* les cinq exports : un seul accès à la fois, ceux du panneau (.ck-ex) sont masqués quand ceux-ci se montrent */
   function construitExports(){
@@ -684,6 +703,7 @@
     classe(R,'ck-mur',mur); r=mur || MEP_MODE; if(rangee!==null && rangee!==!!r){ rangee=!!r; redessine(); } rangee=!!r;
     suisFilm(); if(r){ oeil(false); fermePal(); return; }
     try{ L=valeurs(); }catch(e){ L=[null,null,null,null]; }
+    lisNom();
     INST.forEach(function(x, i){ var v=L[i], s=x.b.firstChild, t=x.b.lastChild; x.b.hidden=!v; if(!v){ x.re=null; return; }
       if(x.fr!==v[0]){ x.fr=v[0]; mot(s, v[0]); } if(t.textContent!==v[1]) t.textContent=v[1];
       x.re=trouve(v[2]) ? v[2] : null; x.b.disabled=!x.re; });
@@ -691,7 +711,7 @@
   }
   function cale(){   /* les instruments cèdent la place avant que rien ne se touche : ils se serrent (langues aux mots longs), puis les extrêmes partent, puis tous */
     var b=el('ckBord'), k, n; if(!b || !b.offsetWidth) return;
-    for(k=0;k<5;k++){ classe(b,'ck-b0',k===1||k===3); classe(b,'ck-b1',k===2||k===3); classe(b,'ck-b2',k===4); n=0; [b.firstChild, b.lastChild].forEach(function(a){ var s=0; [].forEach.call(a.children, function(c){ if(c.offsetWidth) s+=c.offsetWidth+4; }); n=Math.max(n,s); }); if(2*n+132+24<=b.clientWidth) break; }
+    for(k=0;k<5;k++){ classe(b,'ck-b0',k===1||k===3); classe(b,'ck-b1',k===2||k===3); classe(b,'ck-b2',k===4); n=0; [b.firstChild, b.lastChild].forEach(function(a){ var s=0; [].forEach.call(a.children, function(c){ if(c.offsetWidth) s+=(c===NOM ? 150 : c.offsetWidth)+4; }); n=Math.max(n,s); }); if(2*n+132+24<=b.clientWidth) break; }
     classe(R,'ck-court',k>1);
   }
   /* un instrument ouvre sa section : mêmes en-têtes, mêmes clics que la main */
