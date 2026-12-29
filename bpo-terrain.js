@@ -1423,7 +1423,8 @@
       if (!(glob.SITE && typeof glob.loadSiteMap === 'function' && typeof glob.siteDemToTerrain === 'function' && typeof glob.geocodeAddr === 'function')) { glob.alert('Module Site / Géolocalisation indisponible.'); return; }
       var S = glob.SITE, addr = gin.value.trim();
       function go() { bign.textContent = 'Chargement du relief…'; S._demWant = 1; S.mapStyle = PTERR.mapStyle || 'satellite';
-        S._mapCb = function () { if (!S.dem) { bign.textContent = 'Relief indisponible ici.'; return; } glob.siteDemToTerrain(); };
+        S._mapCb = function (depasse) { if (depasse) return;   /* une autre adresse a ete demandee entre-temps : ne rien reposer */
+          if (!S.dem) { bign.textContent = 'Relief indisponible ici.'; return; } glob.siteDemToTerrain(); };
         glob.loadSiteMap(); }
       if (addr && (addr !== S.addr || !S.on)) { bign.textContent = 'Géocodage…'; S.addr = addr; glob.geocodeAddr(addr, function (r) { if (!r) { bign.textContent = 'Adresse introuvable'; return; } S.lat = r.lat; S.lon = r.lon; go(); }); }
       else if (S.on) go(); else glob.alert('Indiquez une adresse.');

@@ -12,7 +12,7 @@
 'use strict';
 var W = window, D = document, A = W.BPO_ACCUEIL;
 if (!A || D.getElementById('bpoAccueil') || !D.body || !D.documentElement.attachShadow) return;
-var V = '20261229a', K = 'BPO_ACCUEIL', LGS = ' en es it de pt hu zh ja hi ar ru uk pl da fi no ro sv ';
+var V = '20261229b', K = 'BPO_ACCUEIL', LGS = ' en es it de pt hu zh ja hi ar ru uk pl da fi no ro sv ';
 var TX = null, lg = 'fr', hote = null, R = null, pret = false, clos = false, jeton = 0, dernier = null, tuto = null, obs = [];
 
 /* ---- langue : la regle de pick() dans app.html ---- */
@@ -196,41 +196,34 @@ function choix(L, j) {
   b = D.createElement('button'); b.type = 'button'; b.className = 'lien'; dit(b, 'Une autre adresse'); b.onclick = function () { repos('terrain'); champ(); }; c.appendChild(b);
   c.hidden = false; c.querySelector('button').focus();
 }
-/* Le service du relief laisse une demande sur vingt environ sans reponse, et Chrome fait attendre derriere elle toute demande IDENTIQUE (son cache ;
-   mesure du 29/12/2026 : 6 fois sur 6, quand la meme grille a un point pres arrive en 0,2 a 0,4 s). Une reponse normale prend moins de 1,5 s : passe 3 s de silence on
-   redemande donc le relief seul, avec un point de moins par cote a chaque essai ; une reponse tardive (reseau lent) reste bonne a prendre. */
+/* Carte puis relief : loadSiteDEM (app.html) relance l'IGN de lui-meme quand il ne repond pas, prend la source mondiale en dernier recours, et rend
+   toujours la main. Ici on ne relance que la carte, et l'on dit que le relief tarde passe 3 s. */
 function pose(a, j) {
   marche('terrain', pret ? 'Relief autour de {0}…' : 'BPO se charge…', [a.nom]);
   quandPret(j, function () {
-    var S = W.SITE, essai = 0, fini = false, depuis = 0, lue = 0, veille, MAX = 6;
-    function silence() { return essai < MAX ? 3000 : 8000; }
-    function arrive(n) {
+    var S = W.SITE, essai = 0, fini = false, depuis = 0, lue = 0, tarde = false, veille;
+    function finir() { fini = true; clearInterval(veille); }
+    function rate() { finir(); S._mapCb = null; S._demWant = 0; retireCarte(); repos('terrain', "Le relief n'est pas arrivé. Réessayez dans un instant."); }
+    function arrive(depasse) {
       if (j !== jeton) { if (clos && S.addr === a.nom) retireCarte(); return; }
-      if (fini) return;
-      if (S.dem) { fini = true; clearInterval(veille); releve(); }
-      else if (n === essai) lue = Date.now() - silence() + 700;   /* refus net : nouvel essai dans 0,7 s */
+      if (fini || depasse) return;
+      if (S.dem) { finir(); releve(); } else rate();
     }
     function demande() {
-      var n = ++essai;
-      if (n > MAX) { fini = true; clearInterval(veille); S._mapCb = null; retireCarte(); repos('terrain', "Le relief n'est pas arrivé. Réessayez dans un instant."); return; }
-      marche('terrain', n > 1 ? 'Le relief tarde, nouvel essai…' : 'Relief autour de {0}…', [a.nom]);
-      depuis = Date.now();
+      essai++; depuis = Date.now(); lue = 0; tarde = false;
+      marche('terrain', essai > 1 ? 'Le relief tarde, nouvel essai…' : 'Relief autour de {0}…', [a.nom]);
       try {
-        if (n > 1 && S.ready && S.tile) {
-          var pas = S.demStep, cote = Math.min(1000, Math.round((S.extentM || 300) / (pas || 2)));
-          lue = depuis; S.demStep = (S.extentM || 300) / (cote - n + 1);   /* lu tout de suite par loadSiteDEM, puis rendu */
-          try { W.loadSiteDEM(function () { arrive(n); }); } finally { S.demStep = pas; }
-          return;
-        }
-        lue = 0; S.addr = a.nom; S.lat = a.lat; S.lon = a.lon; S.zoom = 18; S.dem = null; S._demWant = 1; S.mapStyle = 'plan'; if (W.PTERR) W.PTERR.mapStyle = 'plan';
-        S._mapCb = function () { arrive(n); }; W.loadSiteMap();
+        S.addr = a.nom; S.lat = a.lat; S.lon = a.lon; S.zoom = 18; S.dem = null; S._demWant = 1; S.mapStyle = 'plan'; if (W.PTERR) W.PTERR.mapStyle = 'plan';
+        S._mapCb = arrive; W.loadSiteMap();
       } catch (e) { console.warn('BPO accueil, carte :', e); }
     }
     demande();
     veille = setInterval(function () {
       if (fini || j !== jeton) { clearInterval(veille); return; }
       var t = Date.now(); if (!lue && S.ready) lue = t;
-      if (lue ? t - lue > silence() : t - depuis > 20000) demande();
+      if (!lue) { if (t - depuis > 20000) { if (essai < 3) demande(); else rate(); } }
+      else if (t - lue > 90000) rate();
+      else if (!tarde && t - lue > 3000) { tarde = true; marche('terrain', 'Le relief tarde, nouvel essai…', [a.nom]); }
     }, 200);
   });
 }
