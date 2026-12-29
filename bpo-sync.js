@@ -117,11 +117,50 @@ const PLANCHES = "BPO_PLOT_v1";            /* servies les dernières ; sur tél�
 const MARGE_MIN = 200000;                  /* place laissée à l'app par une clé de D_ABORD */
 const MARGE     = APPLE ? 500000 : MARGE_LOCALE;   /* par une autre grosse valeur */
 
-const RAW = {
+const BRUT = {
   get:    localStorage.getItem.bind(localStorage),
   set:    localStorage.setItem.bind(localStorage),
   remove: localStorage.removeItem.bind(localStorage)
 };
+/* (29/12/2026) TEXTES SERRÉS — chez Apple, un seul « — » fait compter 2 octets à CHAQUE caractère du texte : 33 d'entre
+   eux coûtaient 1 Mo sur 5. Ils s'écrivent donc \\uXXXX, que JSON.parse relit à l'identique (l'app n'a rien à savoir).
+   La synchro, elle, compare des textes : SERRE (des blancs, permis devant du JSON) dit qu'il faut rendre l'original.
+   Le résultat se bâtit par String.fromCharCode : WebKit compte d'après la fabrication du texte, et replace() ou un texte
+   reçu du réseau restent à 2 octets même sans aucun caractère spécial. */
+const SERRE = "\t \t\n";
+function hors(s){ let n = 0; for(let i = 0; i < s.length; i++) if(s.charCodeAt(i) > 255) n++; return n; }
+function serrable(s){ const c = s.charCodeAt(0); return APPLE && s.length > 999 && (c === 91 || c === 123); }
+function serre(s){
+  if(typeof s !== "string" || !serrable(s)) return s;
+  const n = hors(s), morceaux = [];
+  if(n && 5 * n + SERRE.length >= s.length) return s;         /* japonais, arabe… : 6 car. pour un, plus lourd que 2 octets */
+  let t = [];
+  for(let i = 0; i < s.length; i++){
+    const c = s.charCodeAt(i);
+    if(c < 256) t.push(c);
+    else { const h = ("000" + c.toString(16).toUpperCase()).slice(-4); t.push(92, 117, h.charCodeAt(0), h.charCodeAt(1), h.charCodeAt(2), h.charCodeAt(3)); }
+    if(t.length > 8000){ morceaux.push(String.fromCharCode.apply(null, t)); t = []; }
+  }
+  if(t.length) morceaux.push(String.fromCharCode.apply(null, t));
+  const r = (n ? SERRE : "") + morceaux.join("");
+  return desserre(r) === s ? r : s;                            /* au moindre doute, le texte tel quel */
+}
+function desserre(s){
+  if(typeof s !== "string" || s.charCodeAt(0) !== 9 || s.slice(0, SERRE.length) !== SERRE) return s;
+  return s.slice(SERRE.length).replace(/\\\\|\\u([0-9A-F]{4})/g, (m, h) => (h && h > "00FF") ? String.fromCharCode(parseInt(h, 16)) : m);
+}
+const RAW = {
+  get:    k => desserre(BRUT.get(k)),
+  set:    (k, v) => BRUT.set(k, ((k in KEYS) || k === RESCUE_KEY) ? serre(desserre(v)) : v),
+  remove: BRUT.remove
+};
+/* ce qui est déjà ici se resserre une fois, sans toucher aux dates */
+function resserre(){
+  if(!APPLE) return;
+  for(const k of Object.keys(KEYS).concat([RESCUE_KEY])){
+    try{ const v = BRUT.get(k); if(v && serrable(v) && hors(v)){ const s = serre(v); if(s !== v) BRUT.set(k, s); } }catch(e){}
+  }
+}
 
 function now(){ return new Date().toISOString(); }
 /* Fenêtre SketchUp (CEF 2021) : un appel Supabase peut PENDRE indéfiniment
@@ -284,17 +323,21 @@ function rescue(key, value, quoi){
    l'app ? Sans ce garde, une planche reçue ou une copie de sauvetage prenait la
    place du prochain enregistrement (« Sauvegarde impossible », fenêtre SketchUp). */
 function placePour(k, v, marge, sans){          /* (28/12) marge : MARGE par défaut ; sans : clé comptée comme retirée */
-  let n = cout(k) + cout(String(v));
+  let n = pese(k) + cout(String(v));
   try{
     for(let i = 0; i < localStorage.length; i++){
       const c = localStorage.key(i);
-      if(c !== null && c !== k && c !== sans) n += cout(c) + cout(RAW.get(c) || "");
+      if(c !== null && c !== k && c !== sans) n += pese(c) + pese(BRUT.get(c) || "");
     }
   }catch(e){ return true; }
   return n + (marge === undefined ? MARGE : marge) <= QUOTA_LOCAL;
 }
 /* (28/12) ce que pèse un texte dans localStorage, dans l'unité du quota : octets pour WebKit, caractères ailleurs */
-function cout(s){ return (APPLE && /[^\u0000-\u00ff]/.test(s)) ? 2 * s.length : s.length; }
+function pese(s){ return (APPLE && /[^\u0000-\u00ff]/.test(s)) ? 2 * s.length : s.length; }
+function cout(s){                              /* (29/12) ce qu'il pèsera une fois écrit ici, donc serré */
+  const p = pese(s);
+  return (p > s.length && serrable(s)) ? Math.min(p, s.length + SERRE.length + 5 * hors(s)) : p;
+}
 
 /* ---- GROSSES CLÉS (26/09, AL : « Corriger la synchro ») ---- */
 /* Empreinte d'une valeur (longueur + deux hachages 32 bits) : intégrité d'une
@@ -386,6 +429,7 @@ export function startSync(sb){
     mesures: {}
   };
   window.__BPO_SYNC__ = S;
+  resserre();
   if(!GROS_ACTIF) log("colonne `gros` désactivée (retour arrière) — clés de plus de " + MAX_VAL + " car. laissées de côté, jamais réécrites ici.");
   function uneFois(cle, m){ if(!S.dits[cle]){ S.dits[cle] = 1; warn(m); } }
 
