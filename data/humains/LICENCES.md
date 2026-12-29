@@ -2,7 +2,7 @@
 
 Personnages 3D générés hors-ligne avec **MPFB2 v2.0.17** (Blender 4.5.12),
 à partir exclusivement d'assets **CC0 1.0 Universal**
-(tous les paquets `hm-*` ; **`mh-homme-01` fait exception, voir en fin de page**) :
+(tous les paquets `hm-*` ; **les paquets `mh-*` font exception, voir en fin de page**) :
 
 - Maillage de base, morphs (macro targets) et rig : livrés avec MPFB2
   (github.com/makehumancommunity/mpfb2 — LICENSE.md section C : assets CC0 ;
@@ -62,19 +62,27 @@ haut/bas faites à la génération ; les rôles (peau/cheveux/haut/bas/
 chaussures/yeux) sont portés par les groupes du paquet, les teintes
 paramétriques sont cuites dans les tuiles au runtime.
 
-## Exception : `mh-homme-01` (« Homme, veste »), sous le contrat d'Epic Games
+## Exception : les paquets `mh-*`, sous le contrat d'Epic Games
 
-Fichiers concernés : `mh-homme-01.js` et `tx/mh-homme-01-*.webp`.
+Fichiers concernés : `mh-*.js` et `tx/mh-*.webp`.
 
-- **Corps, visage, yeux, cils, cheveux** : dérivés d'un personnage **MetaHuman** fourni avec Unreal® Engine 5.9
+| Paquet | Contenu | Tenue (pack officiel MakeHuman, CC0) | Remplacé à l'export par |
+|---|---|---|---|
+| mh-homme-01 | Homme, veste | male_casualsuit05 | hm-adulte-01 |
+| mh-homme-02 | Homme, costume sombre | male_elegantsuit01 | hm-homme-03 |
+| mh-homme-03 | Homme, salopette | male_worksuit01 | hm-homme-04 |
+| mh-femme-01 | Femme, chemisier | female_elegantsuit01 (haut), female_casualsuit01 (bas) | hm-femme-01 |
+| mh-femme-02 | Femme âgée, pull | male_casualsuit02 (haut), female_elegantsuit01 (bas) | hm-femme-06 |
+
+- **Corps, visage, yeux, cils, cheveux, barbe** : dérivés de personnages **MetaHuman** fournis avec Unreal® Engine 5.9
   (Epic Games, Inc.), réduits et convertis au format BPO_HMPACK. Ils ne sont **pas** libres de droits et ne relèvent
   ni de la CC0, ni du fichier LICENSE du dépôt : ils restent soumis au contrat de licence d'Epic,
   <https://www.unrealengine.com/eula/unrealengine>. Leur présence ici ne donne aucun droit de les extraire,
   de les réutiliser ou de les redistribuer.
-- **Veste, chemise et jean** : `male_casualsuit05`, pack officiel MakeHuman, **CC0 1.0** ; ajustés et recolorés.
-- **Chaussures** : images de `hm-adulte-01` (`shoes01`), **CC0 1.0**.
+- **Vêtements** : pack officiel MakeHuman, **CC0 1.0** ; ajustés et recolorés.
+- **Chaussures** : images de `shoes01`, **CC0 1.0**, recolorées.
 
-BPO ne l'écrit dans aucun fichier exporté (OBJ, DAE, IFC, GSM) : `hm-adulte-01` prend sa place.
+BPO n'écrit aucun de ces personnages dans un fichier exporté (OBJ, DAE, IFC, GSM) : un personnage `hm-*` prend sa place.
 
 BPO uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of
 America and elsewhere. Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
