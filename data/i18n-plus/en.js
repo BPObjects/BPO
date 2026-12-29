@@ -4920,5 +4920,12 @@ BPO_I18N_PLUS("en",{
 "↷ Rétablir":"↷ Redo",
 "⊕ Recentrer":"⊕ Recentre",
 "⚠ Point bas à {0} m : passage sous la barre gêné (2,00 m mini conseillé).":"⚠ Low point at {0} m: clearance under the front bar restricted (2.00 m min. recommended).",
-"📁 Dossier":"📁 Folder"
+"📁 Dossier":"📁 Folder",
+"Biblio":"Library",
+"Plus":"More",
+"Langue":"Language",
+"Quatre vues":"Four views",
+"Thème clair ou sombre":"Light or dark theme",
+"Tutoriels":"Tutorials",
+"Agrandir ou réduire le panneau":"Resize the panel"
 });

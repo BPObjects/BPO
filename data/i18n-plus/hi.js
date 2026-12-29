@@ -5113,5 +5113,12 @@ BPO_I18N_PLUS("hi",{
 "💾 Enregistrer cette scène":"💾 यह सीन सहेजें",
 "📁 Dossier":"📁 फ़ोल्डर",
 "🔗 Partager cette scène":"🔗 यह सीन साझा करें",
-"＋ Nouvelle scène":"＋ नया सीन"
+"＋ Nouvelle scène":"＋ नया सीन",
+"Biblio":"लाइब्रेरी",
+"Plus":"और विकल्प",
+"Langue":"भाषा",
+"Quatre vues":"4 व्यू",
+"Thème clair ou sombre":"हल्की या गहरी थीम",
+"Tutoriels":"ट्यूटोरियल",
+"Agrandir ou réduire le panneau":"पैनल को बड़ा या छोटा करें"
 });

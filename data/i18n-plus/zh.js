@@ -5108,5 +5108,12 @@ BPO_I18N_PLUS("zh",{
 "⇕ Pousser / tirer":"⇕ 推/拉",
 "⚠ Avancée très supérieure à la hauteur de pose : bras en butée.":"⚠ 伸出长度远大于安装高度：支臂已到限位。",
 "⚠ Point bas à {0} m : passage sous la barre gêné (2,00 m mini conseillé).":"⚠ 最低点 {0} m：前梁下方通行受阻（建议净高不低于 2.00 m）。",
-"📁 Dossier":"📁 文件夹"
+"📁 Dossier":"📁 文件夹",
+"Biblio":"我的库",
+"Plus":"更多",
+"Langue":"语言",
+"Quatre vues":"4 视图",
+"Thème clair ou sombre":"浅色或深色主题",
+"Tutoriels":"教程",
+"Agrandir ou réduire le panneau":"放大或缩小面板"
 });

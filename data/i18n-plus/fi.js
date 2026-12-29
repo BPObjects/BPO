@@ -5255,5 +5255,12 @@ BPO_I18N_PLUS("fi",{
 "💾 Enregistrer cette scène":"💾 Tallenna tämä kohtaus",
 "📁 Dossier":"📁 Kansio",
 "🔗 Partager cette scène":"🔗 Jaa tämä kohtaus",
-"＋ Nouvelle scène":"＋ Uusi kohtaus"
+"＋ Nouvelle scène":"＋ Uusi kohtaus",
+"Biblio":"Kirjasto",
+"Plus":"Lisää",
+"Langue":"Kieli",
+"Quatre vues":"4 näkymää",
+"Thème clair ou sombre":"Vaalea tai tumma teema",
+"Tutoriels":"Opetusvideot",
+"Agrandir ou réduire le panneau":"Suurenna tai pienennä paneelia"
 });

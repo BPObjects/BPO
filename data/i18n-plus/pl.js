@@ -5140,5 +5140,12 @@ BPO_I18N_PLUS("pl",{
 "⭳ Export tableur":"⭳ Eksport do arkusza kalkulacyjnego",
 "⭳ Planche PDF":"⭳ Arkusz PDF",
 "📁 Dossier":"📁 Folder",
-"＋ Nouvelle planche":"＋ Nowy arkusz"
+"＋ Nouvelle planche":"＋ Nowy arkusz",
+"Biblio":"Biblioteka",
+"Plus":"Więcej",
+"Langue":"Język",
+"Quatre vues":"4 widoki",
+"Thème clair ou sombre":"Jasny lub ciemny motyw",
+"Tutoriels":"Samouczki",
+"Agrandir ou réduire le panneau":"Powiększ lub zmniejsz panel"
 });

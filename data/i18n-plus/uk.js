@@ -5132,5 +5132,12 @@ BPO_I18N_PLUS("uk",{
 "↷ Rétablir":"↷ Повторити",
 "⇕ Pousser / tirer":"⇕ Витягнути / втиснути",
 "⇱ Aligner les faîtages":"⇱ Вирівняти коники",
-"📁 Dossier":"📁 Тека"
+"📁 Dossier":"📁 Тека",
+"Biblio":"Бібліотека",
+"Plus":"Більше",
+"Langue":"Мова",
+"Quatre vues":"4 вигляди",
+"Thème clair ou sombre":"Світла або темна тема",
+"Tutoriels":"Відеоуроки",
+"Agrandir ou réduire le panneau":"Збільшити або зменшити панель"
 });

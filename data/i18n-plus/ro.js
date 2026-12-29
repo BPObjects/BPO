@@ -5201,5 +5201,12 @@ BPO_I18N_PLUS("ro",{
 "↷ Rétablir":"↷ Refacere",
 "✨ Décrire une scène":"✨ Descrieți o scenă",
 "📁 Dossier":"📁 Dosar",
-"🔗 Partager cette scène":"🔗 Partajați această scenă"
+"🔗 Partager cette scène":"🔗 Partajați această scenă",
+"Biblio":"Bibliotecă",
+"Plus":"Mai multe",
+"Langue":"Limbă",
+"Quatre vues":"4 vederi",
+"Thème clair ou sombre":"Temă deschisă sau închisă",
+"Tutoriels":"Tutoriale",
+"Agrandir ou réduire le panneau":"Măriți sau micșorați panoul"
 });

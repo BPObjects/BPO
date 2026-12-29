@@ -4944,5 +4944,12 @@ BPO_I18N_PLUS("de",{
 "↩ Suivre le débord de rive général ({0} cm)":"↩ Allgemeinen Giebelüberstand übernehmen ({0} cm)",
 "↶ Annuler":"↶ Rückgängig",
 "↷ Rétablir":"↷ Wiederholen",
-"📁 Dossier":"📁 Ordner"
+"📁 Dossier":"📁 Ordner",
+"Biblio":"Bibliothek",
+"Plus":"Mehr",
+"Langue":"Sprache",
+"Quatre vues":"4 Ansichten",
+"Thème clair ou sombre":"Helles oder dunkles Design",
+"Tutoriels":"Tutorials",
+"Agrandir ou réduire le panneau":"Bedienfeld vergrößern oder verkleinern"
 });

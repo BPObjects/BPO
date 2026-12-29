@@ -5079,5 +5079,12 @@ BPO_I18N_PLUS("ru",{
 "← Retour à la scène":"← Назад к сцене",
 "↶ Annuler":"↶ Отмена",
 "↷ Rétablir":"↷ Повторить",
-"📁 Dossier":"📁 Папка"
+"📁 Dossier":"📁 Папка",
+"Biblio":"Библиотека",
+"Plus":"Ещё",
+"Langue":"Язык",
+"Quatre vues":"4 вида",
+"Thème clair ou sombre":"Светлая или тёмная тема",
+"Tutoriels":"Видеоуроки",
+"Agrandir ou réduire le panneau":"Увеличить или уменьшить панель"
 });

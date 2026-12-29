@@ -5212,5 +5212,12 @@ BPO_I18N_PLUS("no",{
 "⚠ Point bas à {0} m : passage sous la barre gêné (2,00 m mini conseillé).":"⚠ Lavpunkt på {0} m: begrenset passasje under fallstangen (minst 2,00 m anbefales).",
 "✨ Décrire une scène":"✨ Beskriv en scene",
 "📁 Dossier":"📁 Mappe",
-"🔗 Partager cette scène":"🔗 Del denne scenen"
+"🔗 Partager cette scène":"🔗 Del denne scenen",
+"Biblio":"Bibliotek",
+"Plus":"Mer",
+"Langue":"Språk",
+"Quatre vues":"4 visninger",
+"Thème clair ou sombre":"Lyst eller mørkt tema",
+"Tutoriels":"Videoguider",
+"Agrandir ou réduire le panneau":"Gjør panelet større eller mindre"
 });

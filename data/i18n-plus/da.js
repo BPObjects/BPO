@@ -5214,5 +5214,12 @@ BPO_I18N_PLUS("da",{
 "✕ Supprimer la branche":"✕ Slet grenen",
 "✨ Décrire une scène":"✨ Beskriv en scene",
 "📁 Dossier":"📁 Mappe",
-"🔗 Partager cette scène":"🔗 Del denne scene"
+"🔗 Partager cette scène":"🔗 Del denne scene",
+"Biblio":"Bibliotek",
+"Plus":"Mere",
+"Langue":"Sprog",
+"Quatre vues":"4 visninger",
+"Thème clair ou sombre":"Lyst eller mørkt tema",
+"Tutoriels":"Videoguider",
+"Agrandir ou réduire le panneau":"Gør panelet større eller mindre"
 });

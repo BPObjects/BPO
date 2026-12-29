@@ -5072,5 +5072,12 @@ BPO_I18N_PLUS("ja",{
 "↷ Rétablir":"↷ やり直す",
 "⚠ Point bas à {0} m : passage sous la barre gêné (2,00 m mini conseillé).":"⚠ 最下点が {0} m：バーの下の通行が妨げられます（最低 2.00 m を推奨）。",
 "🎨 Rendu IA (Gemini)":"🎨 AIレンダー（Gemini）",
-"📁 Dossier":"📁 フォルダ"
+"📁 Dossier":"📁 フォルダ",
+"Biblio":"ライブラリ",
+"Plus":"その他",
+"Langue":"言語",
+"Quatre vues":"4画面",
+"Thème clair ou sombre":"ライト／ダークテーマ",
+"Tutoriels":"チュートリアル",
+"Agrandir ou réduire le panneau":"パネルを拡大・縮小"
 });

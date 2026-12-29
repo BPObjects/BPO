@@ -5122,5 +5122,12 @@ BPO_I18N_PLUS("hu",{
 "⭳ Planche PDF":"⭳ PDF-rajzlap",
 "🎨 Rendu IA (Gemini)":"🎨 MI-render (Gemini)",
 "📁 Dossier":"📁 Mappa",
-"＋ Nouvelle planche":"＋ Új rajzlap"
+"＋ Nouvelle planche":"＋ Új rajzlap",
+"Biblio":"Könyvtár",
+"Plus":"Továbbiak",
+"Langue":"Nyelv",
+"Quatre vues":"4 nézet",
+"Thème clair ou sombre":"Világos vagy sötét téma",
+"Tutoriels":"Oktatóvideók",
+"Agrandir ou réduire le panneau":"A panel nagyítása vagy kicsinyítése"
 });

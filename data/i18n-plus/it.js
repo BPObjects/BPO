@@ -4951,5 +4951,12 @@ BPO_I18N_PLUS("it",{
 "↶ Annuler":"↶ Annulla",
 "↷ Rétablir":"↷ Ripristina",
 "⭳ Planche PDF":"⭳ Tavola PDF",
-"📁 Dossier":"📁 Cartella"
+"📁 Dossier":"📁 Cartella",
+"Biblio":"Libreria",
+"Plus":"Altro",
+"Langue":"Lingua",
+"Quatre vues":"4 viste",
+"Thème clair ou sombre":"Tema chiaro o scuro",
+"Tutoriels":"Tutorial",
+"Agrandir ou réduire le panneau":"Ingrandisci o riduci il pannello"
 });

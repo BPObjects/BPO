@@ -5007,5 +5007,12 @@ BPO_I18N_PLUS("es",{
 "⇥ Caler sur la trame":"⇥ Ajustar a la retícula",
 "⭳ Planche PDF":"⭳ Lámina PDF",
 "🎨 Rendu IA (Gemini)":"🎨 Render IA (Gemini)",
-"📁 Dossier":"📁 Carpeta"
+"📁 Dossier":"📁 Carpeta",
+"Biblio":"Biblioteca",
+"Plus":"Más",
+"Langue":"Idioma",
+"Quatre vues":"4 vistas",
+"Thème clair ou sombre":"Tema claro u oscuro",
+"Tutoriels":"Tutoriales",
+"Agrandir ou réduire le panneau":"Ampliar o reducir el panel"
 });

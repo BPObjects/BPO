@@ -5074,5 +5074,12 @@ BPO_I18N_PLUS("pt",{
 "⭳ Planche PDF":"⭳ Prancha PDF",
 "🎨 Rendu IA (Gemini)":"🎨 Render IA (Gemini)",
 "📁 Dossier":"📁 Pasta",
-"🗑 Supprimer":"🗑 Eliminar"
+"🗑 Supprimer":"🗑 Eliminar",
+"Biblio":"Biblioteca",
+"Plus":"Mais",
+"Langue":"Idioma",
+"Quatre vues":"4 vistas",
+"Thème clair ou sombre":"Tema claro ou escuro",
+"Tutoriels":"Tutoriais",
+"Agrandir ou réduire le panneau":"Ampliar ou reduzir o painel"
 });

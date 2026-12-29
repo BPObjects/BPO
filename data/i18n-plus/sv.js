@@ -5197,5 +5197,12 @@ BPO_I18N_PLUS("sv",{
 "✕ Supprimer la branche":"✕ Ta bort grenen",
 "✨ Décrire une scène":"✨ Beskriv en scen",
 "📁 Dossier":"📁 Mapp",
-"🔗 Partager cette scène":"🔗 Dela den här scenen"
+"🔗 Partager cette scène":"🔗 Dela den här scenen",
+"Biblio":"Bibliotek",
+"Plus":"Mer",
+"Langue":"Språk",
+"Quatre vues":"4 vyer",
+"Thème clair ou sombre":"Ljust eller mörkt tema",
+"Tutoriels":"Videoguider",
+"Agrandir ou réduire le panneau":"Förstora eller förminska panelen"
 });

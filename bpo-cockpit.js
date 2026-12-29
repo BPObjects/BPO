@@ -2,8 +2,8 @@
    bpo-cockpit.js : le Cockpit, disposition par défaut de BPO (étape 6, 27/12/2026)
    ----------------------------------------------------------------------------
    Actif quand <html> porte la classe `cockpit` : d'office, sauf si l'on a choisi l'interface classique (menu, « Interface classique » ;
-   retour par Préférences, « Cockpit »). Sans la classe, ce module n'ajoute rien à la page. Jamais sur téléphone (html.tel), sous
-   900 px de large, ni dans l'ancien moteur (BPO_OLD_ENGINE).
+   retour par Préférences, « Cockpit »). Sans la classe, ce module n'ajoute rien à la page. Sur téléphone (html.tel), bpo-cockpit-tel.js
+   le remplace et lui emprunte l'œil, la palette et les mots. Rien sous 900 px de large, ni dans l'ancien moteur (BPO_OLD_ENGINE).
    Il HABILLE l'existant : aucun élément de l'application n'est déplacé ni renommé. Les boutons de la barre du haut cliquent les
    boutons d'origine (masqués par le style) et lisent leur état ; le menu EST #langbar, montré autrement.
    GAUCHE (étape 2) : un rail de cinq entrées ouvre un volet unique, qui est #sidebar (catalogue) ou #libPanel (bibliothèque).
@@ -262,7 +262,7 @@
   function mot(e, fr){ if(SENS.indexOf(e)<0) SENS.push(e); e._ckw=fr; var t=dit(fr); if(e.textContent!==t) e.textContent=t; return e; }
   /* infobulle et nom changés en cours de route : translateDOM ne passe qu'aux changements de texte. On écrit la traduction et on lui laisse la source */
   function nomme(e, fr, L){ (L||['title','aria-label']).forEach(function(a){ var t=typeof T==='function'?T(fr):fr; e['__fr_'+a]=fr; e['__vu_'+a]=[fr,t]; e.setAttribute(a,t); }); }
-  function redit(){ if(!bar || typeof LANG==='undefined') return;   /* dictionnaire en cache : il arrive avant la langue, etat() repassera */
+  function redit(){ if(!(bar || TELE) || typeof LANG==='undefined') return;   /* dictionnaire en cache : il arrive avant la langue, etat() repassera */
     langue=LANG; SENS.forEach(function(e){ mot(e, e._ckw); }); bord(); if(pret && actif()){ clearTimeout(tRes); tRes=setTimeout(resumes,150); } }
 
   function construit(){
@@ -280,7 +280,7 @@
       bouton('ckUndo',svg('<path d="M8 5 4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),'Annuler (Ctrl+Z)',function(){ clique('undoBtn'); }),
       bouton('ckRedo',svg('<path d="m16 5 4 4-4 4"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'),'Refaire (Ctrl+Y)',function(){ clique('redoBtn'); }), v, r));
     bar.appendChild(zone('ck-d',
-      bouton('ckTheme',svg('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>')+'<span></span>','',function(){ ST.theme=(ST.theme==='studio')?'nuit':'studio'; garde(); theme(); }),
+      bouton('ckTheme',svg('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>')+'<span></span>','',changeTheme),
       bouton('ckSeule',svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')+'<span>Vue seule</span>','Vue seule',function(){ seule(!R.classList.contains('ck-seule')); }),
       bouton('ckMenu',svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),'Menu',function(){ menu(!R.classList.contains('ck-menu')); })));
     hd.insertBefore(bar, hd.firstChild);
@@ -392,7 +392,8 @@
   }
   function soeurs(p){ return [].filter.call(p.children, pliable); }
   function interieur(h){ var b=h.nextElementSibling; return b && b.classList.contains('sec-bd') ? soeurs(b) : []; }
-  function nom(h){ if(!h._ckn) h._ckn=uiRangeTitre(h); return h._ckn; }   /* lu à la construction, donc en français : une clé stable */
+  function francais(n){ return n.nodeType===3 ? n.__fr||n.nodeValue||'' : [].map.call(n.childNodes, francais).join(''); }
+  function nom(h){ if(!h._ckn) h._ckn=uiRangeTitre({textContent:francais(h)}); return h._ckn; }   /* lu à la construction, donc en français : une clé stable */
   function corps(h){
     if(pliable(h)) return [h.nextElementSibling];
     var L=[], e=h.nextElementSibling, dansBloc=h.parentNode.id==='objChiffrageBlk';
@@ -441,10 +442,10 @@
     [].forEach.call(D.querySelectorAll('#panel .ck-pli'), function(h){ h.classList.remove('ck-pli'); }); typeVu='';
   }
   function titre(){
-    var h=el('ckPT') && el('ckPT').firstChild, c, t; if(!h || !pret) return;
-    c=curCat(); t=MEP_MODE ? 'Mise en page' : (MODE==='scene' ? 'Scène' : (MODE==='furn' && FURN.label) || (c && c.label) || '');
-    if(h._ckw!==t) mot(h, t);
+    var h=el('ckPT') && el('ckPT').firstChild, t; if(!h || !pret) return;
+    t=nomObjet(); if(h._ckw!==t) mot(h, t);
   }
+  function nomObjet(){ var c=curCat(); return MEP_MODE ? 'Mise en page' : (MODE==='scene' ? 'Scène' : (MODE==='furn' && FURN.label) || (c && c.label) || ''); }
   /* le résumé : ce que montrent les réglages de la section, sans interroger le modèle. T() : le panneau est lu avant que l'application l'ait traduit */
   function resumes(){
     if(!actif()) return;
@@ -477,7 +478,7 @@
     var b=D.createElement('section'), g, d, o, i;
     b.id='ckBord'; b.setAttribute('aria-label','Tableau de bord');
     for(i=0;i<4;i++) (function(i){ var x=bouton('ckI'+i,'<span></span><b></b>','',function(){ if(INST[i] && INST[i].re) va(INST[i].re); }); x.className='ck-i'+(i===0||i===3?' ck-moins':''); x.hidden=true; INST.push({b:x}); })(i);
-    o=bouton('ckOeil','','',null); nomme(o,'Ouvrir la palette'); o.setAttribute('aria-haspopup','menu'); o.setAttribute('aria-expanded','false'); o.setAttribute('aria-controls','ckPal'); construitPalette(o);
+    o=bouton('ckOeil','','',null); preteOeil(o);
     g=zone('ck-a', INST[0].b, INST[1].b); d=zone('ck-a', INST[2].b, INST[3].b, construitNom(), construitExports());   /* « Rendu photo » n'est plus que dans la palette (AL, 29/12/2026) */
     b.appendChild(g); b.appendChild(o); b.appendChild(d); el('app').appendChild(b);
     D.addEventListener('keydown', function(e){
@@ -489,16 +490,17 @@
   }
   /* la scène ouverte : son nom (data-nom, comme dans la liste), sinon un mot du Cockpit ; le clic la retrouve dans la liste */
   var NOM=null;
+  function vaScenes(){ va([/^Scènes enregistrées/]); var x=D.querySelector('#scnSaved .scn-ouverte,#scnSaved .scn-dans'); if(x) x.scrollIntoView({block:'nearest'}); }
   function construitNom(){
-    var b=bouton('ckNom','<span></span><b data-nom=""></b><b></b>','',function(){ va([/^Scènes enregistrées/]); var x=D.querySelector('#scnSaved .scn-ouverte,#scnSaved .scn-dans'); if(x) x.scrollIntoView({block:'nearest'}); });
+    var b=bouton('ckNom','<span></span><b data-nom=""></b><b></b>','',vaScenes);
     b.hidden=true; nomme(b,'Scènes enregistrées',['title']); NOM=b; return b;
   }
-  function lisNom(){
-    var s=MODE==='scene', v, a, m; NOM.hidden=!s; if(!s) return;
-    v=(typeof SCN_NOM==='string' && SCN_NOM) || ''; a=NOM.children[1]; m=NOM.children[2]; a.hidden=!v; m.hidden=!!v;
-    if(NOM.firstChild._ckw!=='Scène en cours :') mot(NOM.firstChild,'Scène en cours :');
+  function lisNom(N){   /* N : le bouton du téléphone, qui nomme aussi l'objet */
+    var s=MODE==='scene', v, a, m, t=N ? (MEP_MODE ? '' : s ? 'Scène en cours :' : 'Objet') : 'Scène en cours :'; N=N || NOM; if(N===NOM){ N.hidden=!s; if(!s) return; }
+    v=(s && !(MEP_MODE && N!==NOM) && typeof SCN_NOM==='string' && SCN_NOM) || ''; a=N.children[1]; m=N.children[2]; a.hidden=!v; m.hidden=!!v;
+    if(N.firstChild._ckw!==t) mot(N.firstChild,t);
     if(a._ckv!==v){ a._ckv=v; a.textContent=v; }   /* comparé à la source : l'application a pu traduire l'affichage */
-    v=(SCENE.instances||[]).length+(SCENE.lights||[]).length ? 'Non enregistrée' : 'Nouvelle scène'; if(m._ckw!==v) mot(m, v);
+    v=N!==NOM && (MEP_MODE || !s) ? nomObjet() : (SCENE.instances||[]).length+(SCENE.lights||[]).length ? 'Non enregistrée' : 'Nouvelle scène'; if(m._ckw!==v) mot(m, v);
   }
   /* les cinq exports : un seul accès à la fois, ceux du panneau (.ck-ex) sont masqués quand ceux-ci se montrent */
   function construitExports(){
@@ -520,12 +522,25 @@
     s=p.nextElementSibling; if(s && !s.id && s.style.position==='fixed'){ s.id='ckDit'; s.setAttribute('role','status'); }
     return p;
   }
-  function oeil(on){ var p=habilleBarre(), i; if(!p) on=false; classe(R,'ck-oeil',on); if(on){ i=p.querySelector('input'); if(i) i.focus(); } }
+  function oeil(on){ var p=habilleBarre(), i; if(!p) on=false; classe(R,telOn()?'dem':'ck-oeil',on); if(on){ i=p.querySelector('input'); if(i) i.focus(); } }
 
   /* ---- LA PALETTE DE L'ŒIL --------------------------------------------------------------------------
      Un appui ouvre un éventail autour de l'œil. On clique un choix, ou l'on garde l'appui, on glisse et on relâche ; au clavier,
      flèches et Entrée. Chaque choix clique un bouton d'origine : fin d'essai, noms demandés, tout reste à l'application. Un choix
      impossible reste visible et dit pourquoi. « Filmer » se montre quand bpo-film.js est là (mêmes mots que sa section). */
+  /* téléphone (AL, 29/12/2026) : bpo-cockpit-tel.js habille l'interface de bpo-mobile.js et prête son œil ; la palette, le film, les mots,
+     Nuit et Studio sont ceux d'ici. T : {oeil, maj, regle, ferme, scene} */
+  var TELE=null;
+  function telPeut(){ return !!TELE && !window.BPO_OLD_ENGINE && R.classList.contains('tel'); }
+  function telOn(){ return telPeut() && !!ST.on; }
+  function lOeil(){ return telOn() ? TELE.oeil : el('ckOeil'); }
+  function preteOeil(o){ nomme(o,'Ouvrir la palette'); o.setAttribute('aria-haspopup','menu'); o.setAttribute('aria-expanded','false'); o.setAttribute('aria-controls','ckPal'); construitPalette(o); }
+  function telephone(t){
+    TELE=t; preteOeil(t.oeil); ['bpo-lang','bpo-i18n-plus'].forEach(function(n){ D.addEventListener(n, redit); });
+    return {on:telOn, theme:theme, rend:function(){ if(!actif()){ classe(R,'ck-studio',false); classe(R,'ck-filme',false); rendTheme(); } if(PAL) fermePal(); }, change:changeTheme, lis:bord, nom:lisNom, nomme:nomme, demande:oeil, scenes:vaScenes,
+      css:CSS.split('\n').filter(function(x){ return /^html\.cockpit(\.ck-studio)?,html\.cockpit(\.ck-studio)? body\{|#ckOeil|#ckPal|#ckFl|#ckLeg|\.ck-sous|ckSouffle|^:where/.test(x); }).join('\n').replace(/#ckBord #ckOeil/g,'#ctOeil').replace(/#ckOeil/g,'#ctOeil').replace(/html\.cockpit/g,'html.cktel')};
+  }
+  function changeTheme(){ ST.theme=(ST.theme==='studio')?'nuit':'studio'; garde(); theme(); }
   var ICO=['<circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="6" r="2.6"/><circle cx="17.5" cy="18" r="2.6"/><path d="m8.4 10.8 6.8-3.6M8.4 13.2l6.8 3.6"/>','<path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/>','<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" stroke-width="2.2"/>','<path d="M4 8h3.5L9 5h6l1.5 3H20v11H4z"/><circle cx="12" cy="13" r="3.4"/>','<path d="M3 7h12v10H3zM15 11l6-3.5v9L15 13"/>'];
   var PAL=null, QUA=[], ITE=[], LEG=[], VUS=[], FLE=null, visee=-1, geste=null, finGeste=-1e9, tPart=0, tTenu=0, tourne=null, G={x:0, y:0, ri:62, re:224, pas:36}, RAD=Math.PI/180, DEM=2;   /* DEM : le rang de « Demander à BPO » */
   function palette(){   /* ce que l'œil propose ici : n nom, d ce que ça fait, non la raison d'un choix impossible, vite sans attendre la fin de l'effet */
@@ -542,17 +557,19 @@
   function enScene(f){ if(MODE==='scene') f(); else { clique('pt-scene'); setTimeout(f,400); } }   /* depuis un objet, on montre d'abord la scène dont il s'agit */
   /* Filmer : on se déplace dans la vue, tout est relevé ; un appui sur l'œil termine, et la section « Parcours caméra » s'ouvre */
   function filmeEn(){ try{ return !!window.BPO_film && BPO_film.etat().promenade!=null; }catch(e){ return false; } }
+  function vaFilm(){ var f=function(){ va([/^Parcours caméra/]); }; if(!telOn()) f(); else { TELE.scene(); setTimeout(function(){ f(); var e=el('scnFilm'); if(e) e.scrollIntoView({block:'center'}); }, 140); } }
   function filme(){
     if(MODE!=='scene') return; if(!WGL.gActive) rendu('webgl'); if(BPO_film.etat().apercu!=null) BPO_film.apercu();   /* l'aperçu en cours s'arrête */
-    tourne={f:SCENE.film}; BPO_film.promenade(); if(!filmeEn()){ tourne=null; va([/^Parcours caméra/]); } suisFilm();
+    tourne={f:SCENE.film}; BPO_film.promenade(); if(!filmeEn()){ tourne=null; vaFilm(); } suisFilm();
   }
   function suisFilm(){
-    var on=filmeEn(), o=el('ckOeil'), t; if(on===R.classList.contains('ck-filme')) return;
+    var on=filmeEn(), o=lOeil(), t; if(on===R.classList.contains('ck-filme')) return;
     classe(R,'ck-filme',on); nomme(o, on?'Terminer le film':'Ouvrir la palette'); if(on) o.removeAttribute('aria-haspopup'); else o.setAttribute('aria-haspopup','menu');
-    if(!on && tourne){ t=tourne; tourne=null; if(MODE==='scene' && SCENE.film && SCENE.film!==t.f) va([/^Parcours caméra/]); }
+    if(!on && tourne){ t=tourne; tourne=null; if(MODE==='scene' && SCENE.film && SCENE.film!==t.f) vaFilm(); }
   }
 
-  function construitPalette(o){
+  function construitPalette(o){ if(!PAL) construitEventail(); brancheOeil(o); }
+  function construitEventail(){
     var NS='http://www.w3.org/2000/svg', s=D.createElementNS(NS,'svg'), leg=D.createElement('div'), bas=0, vuX=-1, vuY=-1;
     PAL=D.createElement('div'); PAL.id='ckPal'; PAL.setAttribute('role','menu'); nomme(PAL,'Fonctions de BPO',['aria-label']); s.setAttribute('aria-hidden','true'); leg.id='ckLeg'; leg.setAttribute('aria-hidden','true');
     FLE=D.createElementNS(NS,'path'); FLE.id='ckFl'; s.appendChild(FLE); PAL.appendChild(s);
@@ -564,6 +581,18 @@
     ['Choisissez une fonction, ou fermez en cliquant à côté.','Glissez vers un choix, puis relâchez.'].forEach(function(t){ var x=D.createElement('div'); mot(x,t); LEG.push(x); });
     LEG.forEach(function(x){ x.hidden=true; leg.appendChild(x); }); PAL.appendChild(leg); D.body.appendChild(PAL);
 
+    /* palette ouverte : survol, clic ou toucher, au quartier près */
+    function sous(e){ return secteur(e.clientX-G.x, G.y-e.clientY, false); }
+    PAL.addEventListener('pointermove', function(e){ if(!ouvertePal() || geste || (e.clientX===vuX && e.clientY===vuY)) return; vuX=e.clientX; vuY=e.clientY; var i=sous(e); if(i!==visee) vise(i); });
+    PAL.addEventListener('pointerdown', function(e){ if(!ouvertePal() || e.button || !e.isPrimary) return; e.preventDefault(); classe(lOeil(),'ck-nu',true); vise(sous(e));
+      bas=e.timeStamp-finGeste<500 && Math.hypot(e.clientX-G.x, e.clientY-G.y)<G.ri ? 2 : 1; });   /* 2 : la seconde moitié d'un double-clic sur l'œil */
+    PAL.addEventListener('pointerup', function(e){ if(!ouvertePal() || !bas) return; var i=sous(e), d=bas===2; bas=0; if(i>=0) choisit(i); else if(!d) fermePal(); });   /* un double-clic sur l'œil ouvre la palette, il ne la referme pas aussitôt */
+    PAL.addEventListener('pointercancel', function(){ bas=0; if(ouvertePal()) vise(-1); });
+    PAL.addEventListener('contextmenu', function(e){ e.preventDefault(); }); sansClic(PAL);
+    if(window.ResizeObserver) new ResizeObserver(function(){ if(ouvertePal()) place(); }).observe(el('vp'));   /* la vue change de taille : l'éventail suit l'œil */
+  }
+  function sansClic(z){ z.addEventListener('touchend', function(e){ if(e.cancelable) e.preventDefault(); }, {passive:false}); }
+  function brancheOeil(o){
     /* l'œil sous la main */
     o.addEventListener('pointerdown', function(e){
       if(e.button || !e.isPrimary) return; e.preventDefault(); classe(o,'ck-nu',true); o.focus({preventScroll:true}); try{ o.setPointerCapture(e.pointerId); }catch(x){}
@@ -571,7 +600,7 @@
     });
     o.addEventListener('pointermove', function(e){
       if(!geste || e.pointerId!==geste.id || geste.stop || geste.annule) return;
-      if(!geste.loin){ if(Math.hypot(e.clientX-geste.x, e.clientY-geste.y)<14 || Math.hypot(e.clientX-G.x, e.clientY-G.y)<54) return; geste.loin=true; }
+      if(!geste.loin){ if(Math.hypot(e.clientX-geste.x, e.clientY-geste.y)<14 || Math.hypot(e.clientX-G.x, e.clientY-G.y)<G.ri-8) return; geste.loin=true; }
       var i=secteur(e.clientX-G.x, G.y-e.clientY, true); if(i!==visee) vise(i);
     });
     function lache(e){
@@ -591,17 +620,7 @@
     o.addEventListener('keydown', function(e){ if(!ouvertePal() && !filmeEn() && (e.key==='ArrowUp' || e.key==='ArrowDown')){ e.preventDefault(); e.stopPropagation(); ouvrePal(true); } });
     o.addEventListener('contextmenu', function(e){ e.preventDefault(); if(!geste && !filmeEn() && !(o._ckd && e.timeStamp-finGeste<700)) ouvrePal(); });   /* Windows envoie ce clic droit après un appui long au doigt */
     /* pas de clic fabriqué par le navigateur après un toucher : il tomberait sur ce qui a pris la place */
-    [o,PAL].forEach(function(z){ z.addEventListener('touchend', function(e){ if(e.cancelable) e.preventDefault(); }, {passive:false}); });
-
-    /* palette ouverte : survol, clic ou toucher, au quartier près */
-    function sous(e){ return secteur(e.clientX-G.x, G.y-e.clientY, false); }
-    PAL.addEventListener('pointermove', function(e){ if(!ouvertePal() || geste || (e.clientX===vuX && e.clientY===vuY)) return; vuX=e.clientX; vuY=e.clientY; var i=sous(e); if(i!==visee) vise(i); });
-    PAL.addEventListener('pointerdown', function(e){ if(!ouvertePal() || e.button || !e.isPrimary) return; e.preventDefault(); classe(o,'ck-nu',true); vise(sous(e));
-      bas=e.timeStamp-finGeste<500 && Math.hypot(e.clientX-G.x, e.clientY-G.y)<G.ri ? 2 : 1; });   /* 2 : la seconde moitié d'un double-clic sur l'œil */
-    PAL.addEventListener('pointerup', function(e){ if(!ouvertePal() || !bas) return; var i=sous(e), d=bas===2; bas=0; if(i>=0) choisit(i); else if(!d) fermePal(); });   /* un double-clic sur l'œil ouvre la palette, il ne la referme pas aussitôt */
-    PAL.addEventListener('pointercancel', function(){ bas=0; if(ouvertePal()) vise(-1); });
-    PAL.addEventListener('contextmenu', function(e){ e.preventDefault(); });
-    if(window.ResizeObserver) new ResizeObserver(function(){ if(ouvertePal()) place(); }).observe(el('vp'));   /* la vue change de taille : l'éventail suit l'œil */
+    sansClic(o);
   }
   function ouvertePal(){ return R.classList.contains('ck-pal'); }
   function angle(i){ return 180-G.pas*(i+.5); }   /* de gauche à droite */
@@ -612,14 +631,19 @@
     return 'M'+P(hi,a0+ti)+'L'+P(he,a0+te)+'A'+c+' '+c+' 0 0 0 '+P(re,a0+oe)+'A'+re+' '+re+' 0 0 0 '+P(re,a1-oe)+'A'+c+' '+c+' 0 0 0 '+P(he,a1-te)+'L'+P(hi,a1-ti)+'A'+k+' '+k+' 0 0 0 '+P(ri,a1-oi)+'A'+ri+' '+ri+' 0 0 1 '+P(ri,a0+oi)+'A'+k+' '+k+' 0 0 0 '+P(hi,a0+ti)+'Z';
   }
   function place(){
-    var v=el('vp').getBoundingClientRect(), b=el('ckOeil').getBoundingClientRect(), n=VUS.length, rm, e, r=56, leg=PAL.lastChild;
-    G.x=b.left+b.width/2; G.y=b.top+b.height/2; G.re=Math.max(150, Math.min(224, v.width/2-12, G.y-v.top-76)); G.pas=180/n;
+    var v=el('vp').getBoundingClientRect(), b=lOeil().getBoundingClientRect(), n=VUS.length, rm, e, r, leg=PAL.lastChild;
+    G.ri=Math.round(b.width*.705); r=G.ri-6; G.x=b.left+b.width/2; G.y=b.top+b.height/2; G.re=Math.max(150, Math.min(224, v.width/2-12, G.y-v.top-76)); G.pas=180/n;
     VUS.forEach(function(c, i){ var a=angle(i), q=QUA[i], x=ITE[i], bout=i===0 || i===n-1; rm=G.ri+(G.re-G.ri)*(bout || n<5 ? .56 : i===DEM ? .62 : .68);
       q.setAttribute('d', quartier(a-G.pas/2, a+G.pas/2)); q.style.transformOrigin=G.x+'px '+G.y+'px'; q.style.setProperty('--de', (a-90)+'deg');
       x.style.width=(bout?92:n<5?76:66)+'px'; x.style.left=G.x+rm*Math.cos(a*RAD)+'px'; x.style.top=G.y-rm*Math.sin(a*RAD)+'px'; });   /* aux deux bouts, le quartier est couché : plus de largeur pour le nom ; penché, il faut s'éloigner de l'œil (mesuré dans les 19 langues) */
     e=(G.pas/2-7)*RAD; FLE.setAttribute('d', 'M'+(G.x-r*Math.sin(e))+' '+(G.y-r*Math.cos(e))+'A'+r+' '+r+' 0 0 1 '+(G.x+r*Math.sin(e))+' '+(G.y-r*Math.cos(e))); FLE.style.transformOrigin=G.x+'px '+G.y+'px';
     [].forEach.call(D.querySelectorAll('#vp>.vp-btn,#vp>.sig,#vp>.dims,#northRose,#bpoCredits,#bpo-hanim'), function(x){ var r=x.getBoundingClientRect(); classe(x,'ck-sous', r.width>0 && Math.hypot(Math.max(r.left-G.x, 0, G.x-r.right), Math.max(r.top-G.y, 0, G.y-r.bottom))<G.re+4); });
-    leg.style.left=G.x+'px'; leg.style.top=G.y-G.re-10+'px'; leg.style.maxWidth=Math.min(420, v.width-24)+'px';
+    leg.style.left=G.x+'px'; leg.style.top=G.y-G.re-10+'px'; leg.style.maxWidth=Math.min(420, v.width-24)+'px'; if(telOn()) VUS.forEach(serre);
+  }
+  function serre(c, i){
+    var t=ITE[i].lastChild, g=D.createRange(), p=PAL.firstChild.createSVGPoint(), k; g.selectNodeContents(t);
+    for(k=0;k<5;k++){ t.style.fontSize=k?1-k*.06+'em':'';
+      if(![].some.call(g.getClientRects(), function(r){ return [r.left+1,r.right-1].some(function(x){ return [r.top+1,r.bottom-1].some(function(y){ p.x=x; p.y=y; return !QUA[i].isPointInFill(p); }); }); })) return; }
   }
   /* le choix visé depuis le centre de l'œil (dy vers le haut). Appui gardé : seule la direction compte, aussi loin qu'on aille */
   function secteur(dx, dy, tenu){
@@ -629,23 +653,23 @@
   }
   function legende(k){ LEG.forEach(function(x, i){ x.hidden=i!==k; }); }
   function vise(i){
-    var c=VUS[i], a=angle(i)*RAD, o=el('ckOeil'), n=VUS.length; visee=i;
+    var c=VUS[i], a=angle(i)*RAD, o=lOeil(), n=VUS.length; visee=i;
     ITE.forEach(function(b, k){ classe(b,'ck-v',k===i); classe(QUA[k],'ck-v',k===i); b.tabIndex=k===(i<0?DEM:i)?0:-1; });
     o.style.setProperty('--ckpx', c?7*Math.cos(a)+'px':'0px'); o.style.setProperty('--ckpy', c?-7*Math.sin(a)+'px':'0px');
     classe(FLE,'ck-v',!!c && !c.non); if(c) FLE.style.transform='rotate('+(90-angle(i))+'deg)';
     classe(PAL,'ck-sur',!!c && !c.non); legende(c ? i : geste && geste.tenu ? 6 : 5);
   }
   function ouvrePal(clavier){
-    if(ouvertePal() || !el('ckOeil').offsetWidth) return; clearTimeout(tPart); PAL.classList.remove('ck-part'); oeil(false); VUS=palette();
-    clique('gsIntro'); clique('gsTribute'); el('ckOeil').dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));   /* l'accueil rejoué au changement de langue s'efface ; les petits menus ouverts aussi, comme à tout appui ailleurs */
+    if(ouvertePal() || !lOeil().offsetWidth) return; if(telOn()) TELE.ferme(); clearTimeout(tPart); PAL.classList.remove('ck-part'); oeil(false); VUS=palette();
+    clique('gsIntro'); clique('gsTribute'); lOeil().dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));   /* l'accueil rejoué au changement de langue s'efface ; les petits menus ouverts aussi, comme à tout appui ailleurs */
     ITE.forEach(function(b, i){ var c=VUS[i], x=LEG[i]; b.hidden=!c; QUA[i].style.display=c?'':'none'; if(!c) return;
       if(b.lastChild._ckw!==c.n){ mot(b.lastChild,c.n); mot(x.firstChild,c.n); } if(x.lastChild._ckw!==(c.non||c.d)) mot(x.lastChild,c.non||c.d);
       classe(b,'ck-non',!!c.non); classe(QUA[i],'ck-non',!!c.non); b.setAttribute('aria-disabled', String(!!c.non)); });
-    place(); vise(-1); void PAL.offsetWidth; classe(R,'ck-pal',true); el('ckOeil').setAttribute('aria-expanded','true');
+    place(); vise(-1); void PAL.offsetWidth; classe(R,'ck-pal',true); lOeil().setAttribute('aria-expanded','true');
     if(clavier) foyer(DEM); else if(geste) tTenu=setTimeout(function(){ if(geste){ geste.tenu=true; if(visee<0) vise(-1); } }, 350);   /* l'appui dure : on peut glisser */
   }
   function fermePal(choisi){
-    if(!ouvertePal()) return; var o=el('ckOeil'); if(geste) geste.annule=true; clearTimeout(tTenu); classe(R,'ck-pal',false); o.setAttribute('aria-expanded','false');
+    if(!ouvertePal()) return; var o=lOeil() || TELE.oeil; if(geste) geste.annule=true; clearTimeout(tTenu); classe(R,'ck-pal',false); o.setAttribute('aria-expanded','false');
     o.style.setProperty('--ckpx','0px'); o.style.setProperty('--ckpy','0px'); classe(FLE,'ck-v',false);
     if(choisi>=0){ PAL.classList.add('ck-part'); tPart=setTimeout(function(){ PAL.classList.remove('ck-part'); }, 340); }
     o.focus({preventScroll:true});
@@ -653,7 +677,7 @@
   function choisit(i){ var c=VUS[i]; if(c.non){ vise(i); return; } fermePal(i); if(c.vite) c.f(); else setTimeout(c.f, 300); }   /* une boîte du navigateur ou un rendu fige l'image : la palette s'efface avant */
   function foyer(i){ vise(i); ITE[i].focus({preventScroll:true}); }
   function touchePal(e){   /* palette ouverte, le clavier est à elle : ni les outils ni la sélection de la scène ne le reçoivent */
-    if(PAL) classe(el('ckOeil'),'ck-nu',false); if(!ouvertePal() || e.ctrlKey || e.metaKey || e.altKey) return; var k=e.key, n=VUS.length;
+    if(PAL) classe(lOeil(),'ck-nu',false); if(!ouvertePal() || e.ctrlKey || e.metaKey || e.altKey) return; var k=e.key, n=VUS.length;
     if(k==='Tab'){ fermePal(); return; }   /* le foyer est rendu à l'œil, la tabulation repart de lui */
     e.stopImmediatePropagation();
     if(k==='Escape') fermePal();
@@ -693,11 +717,12 @@
   }
   function bord(){   /* tout de suite, à la fin du geste (les builds imbriqués, scène ou export, sont alors remis en place) : un gros modèle
      fait attendre les minuteries, pas cette lecture ; puis une fois au calme, pour ce qui arrive après */
-    if(!pret || !actif()) return;
+    if(!pret || !(actif() || telOn())) return;
     if(!mBord){ mBord=true; Promise.resolve().then(function(){ mBord=false; lisBord(); }); }
     if(!tBord) tBord=setTimeout(function(){ tBord=0; lisBord(); }, 120);
   }
   function lisBord(){
+    if(pret && telOn()){ var f=el('fab-vitrine'); f=MEP_MODE || (!!f && f.style.display==='block'); suisFilm(); if(f) fermePal(); TELE.maj(f); return; }
     if(!pret || !actif() || !INST.length) return;
     var L, w=el('fab-vitrine'), mur=!!w && w.style.display==='block', r;
     classe(R,'ck-mur',mur); r=mur || MEP_MODE; if(rangee!==null && rangee!==!!r){ rangee=!!r; redessine(); } rangee=!!r;
@@ -796,28 +821,28 @@
     if(v){ pose(window.innerWidth<1240?'':famille()); sections(); } else { V=''; R.removeAttribute('data-ckv'); deshabille(); }
     if(SEARCH) _clearSearch(); buildCatList();
   }
-  function bascule(on){ ST.on=on?1:0; garde(); ajuste(); var p=el('prefsPanel'); if(p && p.style.display==='block') prefsUI(); }
+  function bascule(on){ ST.on=on?1:0; garde(); ajuste(); if(TELE) TELE.regle(); var p=el('prefsPanel'); if(p && p.style.display==='block') prefsUI(); }
 
   /* une ligne dans Préférences, sous « Thème » (appelée par prefsUI) */
   function prefs(p, ligneTheme){
-    if(!possible()) return;
-    var on=actif(), d=D.createElement('div'), s=D.createElement('span'), b=D.createElement('button');
+    if(!possible() && !telPeut()) return;
+    var on=actif() || telOn(), d=D.createElement('div'), s=D.createElement('span'), b=D.createElement('button');
     if(on && ligneTheme) ligneTheme.style.display='none';   /* le Cockpit n'a que Nuit et Studio, dans sa barre */
     d.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 0;font-size:12px;';
     s.textContent='Cockpit'; s.style.opacity='.9'; b.type='button'; b.id='ckPref'; b.textContent=on?'Activé':'Activer'; b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label','Cockpit');
     b.style.cssText='font-size:11px;padding:5px 12px;border-radius:5px;border:1px solid #3a4653;cursor:pointer;background:'+(on?'#ff8a3d':'#232a34')+';color:'+(on?'#141821':'#cdd6e0')+';';
-    b.onclick=function(){ bascule(!actif()); };
+    b.onclick=function(){ bascule(!on); };
     d.appendChild(s); d.appendChild(b); p.appendChild(d);
   }
 
   function demarre(){
     if(pret) return; pret=true;
     if(typeof buildCatList==='function'){ var liste=buildCatList; window.buildCatList=function(){ var b=BRANCH; if(actif() && V && V!=='biblio') BRANCH=brancheDe(V); try{ return liste.apply(this, arguments); } finally{ BRANCH=b; } }; }
-    if(typeof applyPrefs==='function'){ prefsOrig=applyPrefs; window.applyPrefs=function(){ prefsOrig.apply(this, arguments); if(actif()) theme(); }; }
+    if(typeof applyPrefs==='function'){ prefsOrig=applyPrefs; window.applyPrefs=function(){ prefsOrig.apply(this, arguments); if(actif() || telOn()) theme(); }; }
     ['build','updateDims','fabWall','buildSceneUI'].forEach(function(n){ var f=window[n]; if(typeof f==='function') window[n]=function(){ try{ return f.apply(this, arguments); } finally{ bord(); } }; });
-    if(actif()){ theme(); biblio(true); entre(true); etat(); redessine(); } else ajuste();
+    if(actif()){ theme(); biblio(true); entre(true); etat(); redessine(); } else { ajuste(); if(telOn()){ theme(); bord(); } }
   }
-  window.BPO_COCKPIT={prefs:prefs, bascule:bascule, actif:actif};
+  window.BPO_COCKPIT={prefs:prefs, bascule:bascule, actif:actif, telephone:telephone};
   if(ST.on) ajuste();   /* avant le premier affichage : pas d'éclair de l'ancienne disposition */
   /* toujours suivi : une page ouverte étroite, donc en classique, passe au Cockpit quand on l'élargit */
   window.addEventListener('keydown', touchePal, true);   /* posé avant les écouteurs de l'application : il passe le premier */

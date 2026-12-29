@@ -5138,5 +5138,12 @@ BPO_I18N_PLUS("ar",{
 "✕ Retirer la texture":"✕ إزالة الملمس",
 "⭳ Importer cadastre (fond de plan)":"⭳ استيراد المخطط العقاري (خريطة أساس)",
 "⭳ Planche PDF":"⭳ لوحة PDF",
-"📁 Dossier":"📁 مجلد"
+"📁 Dossier":"📁 مجلد",
+"Biblio":"المكتبة",
+"Plus":"المزيد",
+"Langue":"اللغة",
+"Quatre vues":"4 عروض",
+"Thème clair ou sombre":"سمة فاتحة أو داكنة",
+"Tutoriels":"دروس تعليمية",
+"Agrandir ou réduire le panneau":"تكبير اللوحة أو تصغيرها"
 });
