@@ -15,7 +15,8 @@ Le code est rendu public à des fins de consultation uniquement. Toute
 réutilisation, même partielle, nécessite une autorisation explicite et écrite.
 
 Exception : les données de tiers incluses dans ce dépôt (données
-cartographiques, photographies aériennes, relief, modèles sous licence libre),
+cartographiques, photographies aériennes, relief, modèles sous licence libre ou sous la
+licence de leur éditeur),
 ainsi que les adaptations que leur licence soumet aux mêmes conditions (par
 exemple une base de données dérivée d'OpenStreetMap, sous ODbL), ne relèvent pas
 de la réserve qui précède. Elles restent sous leur propre licence, ou dans le
@@ -24,7 +25,8 @@ contient (par exemple data/scenes-demo/LICENCES.md) ; pour elles, ces conditions
 prévalent sur ce qui précède. Le reste du dépôt demeure régi par ce qui précède.
 
 Exception: third-party data included in this repository (map data, aerial
-photographs, elevation data, openly licensed models), and adaptations that their
+photographs, elevation data, models under an open licence or under their
+publisher's licence), and adaptations that their
 licence requires to be shared on the same terms (for example a database derived
 from OpenStreetMap, under the ODbL), are not covered by the reservation above.
 They remain under their own licence, or in the public domain, as stated in the

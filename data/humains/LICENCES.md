@@ -1,7 +1,8 @@
 # Provenance et licences — data/humains/
 
 Personnages 3D générés hors-ligne avec **MPFB2 v2.0.17** (Blender 4.5.12),
-à partir exclusivement d'assets **CC0 1.0 Universal** :
+à partir exclusivement d'assets **CC0 1.0 Universal**
+(tous les paquets `hm-*` ; **`mh-homme-01` fait exception, voir en fin de page**) :
 
 - Maillage de base, morphs (macro targets) et rig : livrés avec MPFB2
   (github.com/makehumancommunity/mpfb2 — LICENSE.md section C : assets CC0 ;
@@ -11,7 +12,7 @@ Personnages 3D générés hors-ligne avec **MPFB2 v2.0.17** (Blender 4.5.12),
   (static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html —
   chaque entrée du pack est étiquetée CC0).
 
-Les maillages publiés ici (positions quantifiées, normales, indices — format
+Les maillages `hm-*` publiés ici (positions quantifiées, normales, indices — format
 BPO_HMPACK) sont donc redistribuables sans restriction ni attribution.
 « MakeHuman » est une marque du projet MakeHuman : mentionnée ici comme
 provenance uniquement (la CC0 ne cède pas les marques, §4a).
@@ -60,3 +61,21 @@ assets (recalibrées 1024/512/256). Chaîne de génération : CODE/humains/outil
 haut/bas faites à la génération ; les rôles (peau/cheveux/haut/bas/
 chaussures/yeux) sont portés par les groupes du paquet, les teintes
 paramétriques sont cuites dans les tuiles au runtime.
+
+## Exception : `mh-homme-01` (« Homme, veste »), sous le contrat d'Epic Games
+
+Fichiers concernés : `mh-homme-01.js` et `tx/mh-homme-01-*.webp`.
+
+- **Corps, visage, yeux, cils, cheveux** : dérivés d'un personnage **MetaHuman** fourni avec Unreal® Engine 5.9
+  (Epic Games, Inc.), réduits et convertis au format BPO_HMPACK. Ils ne sont **pas** libres de droits et ne relèvent
+  ni de la CC0, ni du fichier LICENSE du dépôt : ils restent soumis au contrat de licence d'Epic,
+  <https://www.unrealengine.com/eula/unrealengine>. Leur présence ici ne donne aucun droit de les extraire,
+  de les réutiliser ou de les redistribuer.
+- **Veste, chemise et jean** : `male_casualsuit05`, pack officiel MakeHuman, **CC0 1.0** ; ajustés et recolorés.
+- **Chaussures** : images de `hm-adulte-01` (`shoes01`), **CC0 1.0**.
+
+BPO ne l'écrit dans aucun fichier exporté (OBJ, DAE, IFC, GSM) : `hm-adulte-01` prend sa place.
+
+BPO uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of
+America and elsewhere. Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
+Epic Games ne parraine pas BPO et n'y est pas associé.
