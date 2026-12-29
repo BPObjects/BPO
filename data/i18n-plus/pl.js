@@ -5223,5 +5223,13 @@ BPO_I18N_PLUS("pl",{
 "Posez la menuiserie sur un trait ou sur un mur.":"Umieść drzwi lub okno na linii albo ścianie.",
 "vers le haut":"w górę",
 "vers le bas":"w dół",
-"Rétablir (Ctrl+Y)":"Ponów (Ctrl+Y)"
+"Rétablir (Ctrl+Y)":"Ponów (Ctrl+Y)",
+"Pocher":"Wypełnij",
+"Remplir une zone fermée":"Wypełnij zamknięty obszar",
+"Cliquez dans une zone fermée pour la remplir : entre les deux traits d'un mur, ou dans une pièce. Cliquez de nouveau pour la vider.":"Kliknij wewnątrz zamkniętego obszaru, aby go wypełnić: między dwiema liniami ściany lub w pomieszczeniu. Kliknij ponownie, aby go wyczyścić.",
+"Tous les murs":"Wszystkie ściany",
+"Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Ten obszar nie jest zamknięty. Przedłuż linie, aż się zetkną.",
+"Aucun mur à deux traits à pocher.":"Brak ścian z dwóch linii do wypełnienia.",
+"Murs pochés":"Wypełnione ściany",
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"„Wypełnij” wypełnia zamknięty obszar. Wypełniona ściana zmienia się w ścianę o tej samej grubości."
 });

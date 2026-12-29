@@ -5090,5 +5090,13 @@ BPO_I18N_PLUS("es",{
 "Posez la menuiserie sur un trait ou sur un mur.":"Coloque la carpintería sobre un trazo o un muro.",
 "vers le haut":"hacia arriba",
 "vers le bas":"hacia abajo",
-"Rétablir (Ctrl+Y)":"Rehacer (Ctrl+Y)"
+"Rétablir (Ctrl+Y)":"Rehacer (Ctrl+Y)",
+"Pocher":"Rellenar",
+"Remplir une zone fermée":"Rellenar una zona cerrada",
+"Cliquez dans une zone fermée pour la remplir : entre les deux traits d'un mur, ou dans une pièce. Cliquez de nouveau pour la vider.":"Haga clic en una zona cerrada para rellenarla: entre los dos trazos de un muro o en una habitación. Haga clic de nuevo para vaciarla.",
+"Tous les murs":"Todos los muros",
+"Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Esta zona no está cerrada. Prolongue los trazos hasta que se toquen.",
+"Aucun mur à deux traits à pocher.":"Ningún muro de dos trazos que rellenar.",
+"Murs pochés":"Muros rellenos",
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«Rellenar» rellena una zona cerrada. Un muro relleno se convierte en un muro del mismo espesor."
 });

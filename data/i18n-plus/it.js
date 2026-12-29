@@ -5034,5 +5034,13 @@ BPO_I18N_PLUS("it",{
 "Posez la menuiserie sur un trait ou sur un mur.":"Posi il serramento su un tratto o su un muro.",
 "vers le haut":"verso l'alto",
 "vers le bas":"verso il basso",
-"Rétablir (Ctrl+Y)":"Ripristina (Ctrl+Y)"
+"Rétablir (Ctrl+Y)":"Ripristina (Ctrl+Y)",
+"Pocher":"Campire",
+"Remplir une zone fermée":"Riempire una zona chiusa",
+"Cliquez dans une zone fermée pour la remplir : entre les deux traits d'un mur, ou dans une pièce. Cliquez de nouveau pour la vider.":"Faccia clic in una zona chiusa per riempirla: tra i due tratti di un muro o in una stanza. Faccia di nuovo clic per svuotarla.",
+"Tous les murs":"Tutti i muri",
+"Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Questa zona non è chiusa. Prolunghi i tratti finché si toccano.",
+"Aucun mur à deux traits à pocher.":"Nessun muro a due tratti da campire.",
+"Murs pochés":"Muri campiti",
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«Campire» riempie una zona chiusa. Un muro campito si converte in un muro dello stesso spessore."
 });

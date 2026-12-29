@@ -5196,5 +5196,13 @@ BPO_I18N_PLUS("hi",{
 "Posez la menuiserie sur un trait ou sur un mur.":"दरवाज़े या खिड़की को किसी रेखा या दीवार पर रखें।",
 "vers le haut":"ऊपर की ओर",
 "vers le bas":"नीचे की ओर",
-"Rétablir (Ctrl+Y)":"फिर से करें (Ctrl+Y)"
+"Rétablir (Ctrl+Y)":"फिर से करें (Ctrl+Y)",
+"Pocher":"भरें",
+"Remplir une zone fermée":"बंद क्षेत्र भरें",
+"Cliquez dans une zone fermée pour la remplir : entre les deux traits d'un mur, ou dans une pièce. Cliquez de nouveau pour la vider.":"किसी बंद क्षेत्र को भरने के लिए उसमें क्लिक करें: दीवार की दो रेखाओं के बीच, या कमरे में। खाली करने के लिए फिर क्लिक करें।",
+"Tous les murs":"सभी दीवारें",
+"Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"यह क्षेत्र बंद नहीं है। रेखाओं को तब तक बढ़ाएँ जब तक वे मिल न जाएँ।",
+"Aucun mur à deux traits à pocher.":"भरने के लिए दो रेखाओं वाली कोई दीवार नहीं।",
+"Murs pochés":"भरी हुई दीवारें",
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"“भरें” बंद क्षेत्र को भरता है। भरी हुई दीवार उसी मोटाई की दीवार में बदलती है।"
 });

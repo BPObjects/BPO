@@ -5027,5 +5027,13 @@ BPO_I18N_PLUS("de",{
 "Posez la menuiserie sur un trait ou sur un mur.":"Setzen Sie das Element auf eine Linie oder eine Wand.",
 "vers le haut":"nach oben",
 "vers le bas":"nach unten",
-"Rétablir (Ctrl+Y)":"Wiederholen (Ctrl+Y)"
+"Rétablir (Ctrl+Y)":"Wiederholen (Ctrl+Y)",
+"Pocher":"Füllen",
+"Remplir une zone fermée":"Geschlossene Fläche füllen",
+"Cliquez dans une zone fermée pour la remplir : entre les deux traits d'un mur, ou dans une pièce. Cliquez de nouveau pour la vider.":"Klicken Sie in eine geschlossene Fläche, um sie zu füllen: zwischen die beiden Linien einer Wand oder in einen Raum. Ein weiterer Klick leert sie.",
+"Tous les murs":"Alle Wände",
+"Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Diese Fläche ist nicht geschlossen. Verlängern Sie die Linien, bis sie sich berühren.",
+"Aucun mur à deux traits à pocher.":"Keine Wand mit zwei Linien zum Füllen.",
+"Murs pochés":"Gefüllte Wände",
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"„Füllen“ füllt eine geschlossene Fläche. Eine gefüllte Wand wird in eine Wand gleicher Dicke umgewandelt."
 });

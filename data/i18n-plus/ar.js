@@ -5221,5 +5221,13 @@ BPO_I18N_PLUS("ar",{
 "Posez la menuiserie sur un trait ou sur un mur.":"ضع الباب أو النافذة على خط أو جدار.",
 "vers le haut":"إلى الأعلى",
 "vers le bas":"إلى الأسفل",
-"Rétablir (Ctrl+Y)":"إعادة (Ctrl+Y)"
+"Rétablir (Ctrl+Y)":"إعادة (Ctrl+Y)",
+"Pocher":"تعبئة",
+"Remplir une zone fermée":"تعبئة منطقة مغلقة",
+"Cliquez dans une zone fermée pour la remplir : entre les deux traits d'un mur, ou dans une pièce. Cliquez de nouveau pour la vider.":"انقر داخل منطقة مغلقة لتعبئتها: بين خطّي جدار أو داخل غرفة. انقر مرة أخرى لإفراغها.",
+"Tous les murs":"كل الجدران",
+"Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"هذه المنطقة غير مغلقة. مدّد الخطوط حتى تتلامس.",
+"Aucun mur à deux traits à pocher.":"لا يوجد جدار بخطّين لتعبئته.",
+"Murs pochés":"جدران معبّأة",
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«تعبئة» تملأ منطقة مغلقة. يتحوّل الجدار المعبّأ إلى جدار بالسماكة نفسها."
 });

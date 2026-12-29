@@ -5284,5 +5284,13 @@ BPO_I18N_PLUS("ro",{
 "Posez la menuiserie sur un trait ou sur un mur.":"Așezați ușa sau fereastra pe o linie sau pe un perete.",
 "vers le haut":"în sus",
 "vers le bas":"în jos",
-"Rétablir (Ctrl+Y)":"Refaceți (Ctrl+Y)"
+"Rétablir (Ctrl+Y)":"Refaceți (Ctrl+Y)",
+"Pocher":"Umpleți",
+"Remplir une zone fermée":"Umpleți o zonă închisă",
+"Cliquez dans une zone fermée pour la remplir : entre les deux traits d'un mur, ou dans une pièce. Cliquez de nouveau pour la vider.":"Faceți clic într-o zonă închisă pentru a o umple: între cele două linii ale unui perete sau într-o încăpere. Faceți clic din nou pentru a o goli.",
+"Tous les murs":"Toți pereții",
+"Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Această zonă nu este închisă. Prelungiți liniile până se ating.",
+"Aucun mur à deux traits à pocher.":"Niciun perete cu două linii de umplut.",
+"Murs pochés":"Pereți umpluți",
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"„Umpleți” umple o zonă închisă. Un perete umplut se transformă într-un perete de aceeași grosime."
 });

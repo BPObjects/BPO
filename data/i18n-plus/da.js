@@ -5297,5 +5297,13 @@ BPO_I18N_PLUS("da",{
 "Posez la menuiserie sur un trait ou sur un mur.":"Placer døren eller vinduet på en streg eller en væg.",
 "vers le haut":"opad",
 "vers le bas":"nedad",
-"Rétablir (Ctrl+Y)":"Gentag (Ctrl+Y)"
+"Rétablir (Ctrl+Y)":"Gentag (Ctrl+Y)",
+"Pocher":"Udfyld",
+"Remplir une zone fermée":"Udfyld et lukket område",
+"Cliquez dans une zone fermée pour la remplir : entre les deux traits d'un mur, ou dans une pièce. Cliquez de nouveau pour la vider.":"Klik i et lukket område for at udfylde det: mellem en vægs to streger eller i et rum. Klik igen for at tømme det.",
+"Tous les murs":"Alle vægge",
+"Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Området er ikke lukket. Forlæng stregerne, til de mødes.",
+"Aucun mur à deux traits à pocher.":"Ingen væg med to streger at udfylde.",
+"Murs pochés":"Udfyldte vægge",
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"»Udfyld« fylder et lukket område. En udfyldt væg omdannes til en væg med samme tykkelse."
 });

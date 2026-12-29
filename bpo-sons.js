@@ -9,7 +9,7 @@
    est coupé, rien n'est téléchargé et aucun contexte audio n'est créé. Une fois actif,
    seules les boucles du décor affiché sont chargées (250 à 310 Ko chacune).
 
-   Ce module ne fait que LIRE window.BPO_ambiance.etat et MODE ; il n'écrit que son
+   Ce module ne fait que LIRE window.BPO_ambiance.etat, MODE et BPO_tabledessin.ouverte() (la table à dessin couvre la scène : silence) ; il n'écrit que son
    bouton dans #bpo-amb. Les sons (data/sons/, CC0) et leurs licences : data/sons/LICENCES.txt.
    Retrait : supprimer la balise <script src="bpo-sons.js"> de app.html.
    ============================================================================ */
@@ -65,7 +65,7 @@ const tr = s => { try { if (typeof LANG === 'undefined' || LANG === 'fr') return
 /* ---- ce que montre la vue ---- */
 const amb = () => window.BPO_ambiance && window.BPO_ambiance.etat;
 function decorVu() { // le décor naturel est-il à l'écran, en mode Scène ? (le panneau n'est visible que lorsque le décor est possible)
-  try { const a = amb(), b = document.getElementById('bpo-amb'); return !!(a && a.on && b && b.style.display !== 'none' && typeof MODE !== 'undefined' && MODE === 'scene' && !document.hidden); } catch (e) { return false; } }
+  try { const a = amb(), b = document.getElementById('bpo-amb'); return !!(a && a.on && b && b.style.display !== 'none' && typeof MODE !== 'undefined' && MODE === 'scene' && !document.hidden && !(window.BPO_tabledessin && window.BPO_tabledessin.ouverte())); } catch (e) { return false; } }
 function nuit(h) { let s = false; try { s = !!SUN.on; } catch (e) {} if (s) return 0; // heure du panneau Soleil : inconnue ici, on reste de jour
   const k = (a, b, x) => { const t = Math.max(0, Math.min(1, (x-a)/(b-a))); return t*t*(3-2*t); }; return Math.max(k(20.4, 21.2, h), 1-k(6, 6.8, h)); }
 function melange() { // niveau voulu de chaque piste, 0 si le son ne doit pas s'entendre

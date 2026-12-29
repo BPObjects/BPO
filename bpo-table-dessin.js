@@ -12,6 +12,8 @@
    - la règle, l'équerre et la pointe du compas sont ancrées dans le dessin (mètres) ; leur taille à l'écran ne change pas avec l'échelle.
    - LES PORTES ET LES FENÊTRES sont des blocs : ils se posent sur un trait (ou sur un mur du bâtiment ouvert), l'interrompent, et le
      referment quand on les déplace ou qu'on les gomme. Leur format est décrit dans bpo-table-convertit.js, qui en fait des éléments BPO.
+   - LE POCHAGE remplit la zone fermée sous le pointeur : une annotation hachurée de BPO, marquée poche:1, rangée avant les traits pour
+     rester dessous. Un mur poché est lu tel quel par la conversion ; une menuiserie posée dedans l'ouvre, ôtée elle le referme.
    Styles sous #td, couleurs du Cockpit (Nuit, et Studio par html.ck-studio). Un seul nom global : BPO_tabledessin. */
 (function () {
 'use strict';
@@ -26,7 +28,7 @@ const ECHELLES = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
 
 const T = {
   vue: { k: 75.6, x: 0, z: 0 }, items: [], autres: [], etage: 0, v: 0, n: 0, r: 0,                        /* n, r : pas à annuler, à rétablir, faits ici */
-  plume: .35, ls: 'plain', gomme: false, bloc: null,                        /* bloc : le modèle de porte ou de fenêtre en main */
+  plume: .35, ls: 'plain', gomme: false, bloc: null, poche: false, motif: 'noir',   /* bloc : le modèle de porte ou de fenêtre en main ; poche : on remplit, avec ce motif */
   aimant: true, plan: true,
   regle: { z: 1.2 }, eq: { type: '45', x: -1.4, miroir: false, couche: false, ang: 37 }, compas: { on: false, x: 0, z: 0, r: 1, a: 0 }
 };
@@ -201,7 +203,7 @@ const pas = () => [.001, .005, .01, .05, .1, .5, 1, 5].find(s => s * T.vue.k >= 
 const dansPapier = p => p[0] >= P.x && p[0] <= P.x + P.w && p[1] >= P.y && p[1] <= P.y + P.h;
 let mTous = null, mPts = null, mV = -1;
 const dessous = () => T.plan && SRC ? SRC.seg : [];
-function traits() { if (mV !== T.v || !mTous) { mV = T.v; mTous = T.items.flatMap(i => i.bloc ? [] : prims(i)).concat(dessous()); mPts = mTous.flatMap(p => p.r ? [debut(p), fin(p), [p.cx, p.cz]] : [debut(p), fin(p)]).concat(T.items.flatMap(i => i.bloc ? i.bloc.p.map(n => i.pts[n]) : [])); } return mTous; }
+function traits() { if (mV !== T.v || !mTous) { mV = T.v; mTous = T.items.flatMap(i => i.bloc || i.poche ? [] : prims(i)).concat(dessous()); mPts = mTous.flatMap(p => p.r ? [debut(p), fin(p), [p.cx, p.cz]] : [debut(p), fin(p)]).concat(T.items.flatMap(i => i.bloc ? i.bloc.p.map(n => i.pts[n]) : [])); } return mTous; }
 function points() { traits(); return mPts; }
 /* bout, centre ou croisement le plus proche du point m */
 function accroche(m, px) {
@@ -243,6 +245,7 @@ function sous(p, m) {
   if (e && e.bouton && hyp(p, e.bouton) < 17 * m) return { q: 'angle' };
   const sur = e && e.polys.some(Q => dans(p, Q)), y = yRegle();
   if (T.bloc && dansPapier(p)) { const c = sur || (p[1] > y - 4 && p[1] < y + HR + 4) ? murSous(toM(p)) : null; if (c ? c.d * T.vue.k < 8 : !sur && !(p[1] > y - 4 && p[1] < y + HR + 4)) return { q: 'bloc' }; }
+  if (T.poche && dansPapier(p)) return { q: p[1] >= y && p[1] <= y + HR ? 'regle' : 'poche' };
   const tr = !T.gomme && !T.bloc;
   if (e && tr && dansPapier(p) && (b = longe(e.bords))) return { q: 'bord', b };
   if (sur) return { q: 'equerre' };
@@ -255,7 +258,7 @@ function ramene() { const hE = T.eq.type ? 40 : 6; T.regle.z = borne(T.regle.z, 
 
 /* ==================== les annotations de BPO : lecture, enregistrement, historique ==================== */
 const copie = o => JSON.parse(JSON.stringify(o));
-function garde() { try { localStorage.setItem(CLE, JSON.stringify({ plume: T.plume, ls: T.ls, aimant: T.aimant, plan: T.plan, eq: { type: T.eq.type, miroir: T.eq.miroir, couche: T.eq.couche, ang: T.eq.ang }, note: !el('Note').hidden })); } catch (e) { } }
+function garde() { try { localStorage.setItem(CLE, JSON.stringify({ plume: T.plume, ls: T.ls, aimant: T.aimant, plan: T.plan, eq: { type: T.eq.type, miroir: T.eq.miroir, couche: T.eq.couche, ang: T.eq.ang }, motif: T.motif, note: !el('Note').hidden })); } catch (e) { } }
 function lis() { T.items = []; T.autres = []; ANNOT.items.forEach(i => (voit(i) ? T.items : T.autres).push(i)); change(); }
 function change() { T.v++; mV = -1; sale.papier = sale.outils = true; if (CONV) { clearTimeout(tConv); tConv = setTimeout(analyse, 150); } }
 function pousse() { ANNOT.items = T.autres.concat(T.items); annotClearSel(); annotStore(); }
@@ -356,16 +359,17 @@ function gGomme(p) {
   const avant = JSON.stringify(T.items), O = T.items.slice(), M = O.map(() => null), bouts = []; let q = p, sourd = false;   /* M[i] : morceaux restants du trait i, null tant qu'il est entier */
   const refait = () => { T.items = O.flatMap((it, i) => M[i] || [it]); change(); };
   const mord = (it, c, ro) => {
-    const L = prims(it); if (!L.length || !L.some(o => distance(o, c) < ro)) return null; if (!simple(it)) { sourd = true; return null; } const ch = [[]]; let ouvert = false, vu = false;
+    if (it.poche) return null; const L = prims(it); if (!L.length || !L.some(o => distance(o, c) < ro)) return null; if (!simple(it)) { sourd = true; return null; } const ch = [[]]; let ouvert = false, vu = false;
     L.forEach(o => { const m = moins(o, c, ro); if (!m) { if (ouvert) ch.push([]); ouvert = false; ch[ch.length - 1].push(o); return; } vu = true; m.forEach(x => { if (!x.d || ouvert) ch.push([]); ch[ch.length - 1].push(x.p); if (!x.d) bouts.push(debut(x.p)); if (!x.f) bouts.push(fin(x.p)); ouvert = !x.f; }); if (!m.length) ouvert = true; });
     return vu ? ch.filter(x => x.length).map(x => enItem(it, x)) : null;
   };
   const frotte = px => { const c = toM(px), ro = RG / T.vue.k; let vu = false; O.forEach((it, i) => { if (it.t === 'text' || it.bloc) { if (!M[i] && (it.bloc ? prims(it).some(o => distance(o, c) < ro) : surTexte(it, px))) { M[i] = []; vu = true; } } else if (!M[i]) { const m = mord(it, c, ro); if (m) { M[i] = m; vu = true; } } else M[i] = M[i].flatMap(x => { const m = mord(x, c, ro); if (m) vu = true; return m || [x]; }); }); if (vu) refait(); };
-  frotte(p);
+  let appui = pocheSous(toM(p)) >= 0; if (!appui) frotte(p);               /* posée dans un pochage : un simple appui l'ôte, un frottement gomme les traits */
   return {
-    bouge(n) { const d = hyp(n, q), k = Math.ceil(d / 5); for (let i = 1; i <= k; i++) frotte([q[0] + (n[0] - q[0]) * i / k, q[1] + (n[1] - q[1]) * i / k]); q = n; }, annule() { T.items = JSON.parse(avant); change(); }, pointe: () => q,
+    bouge(n) { if (appui) { if (hyp(n, p) < 4) return; appui = false; frotte(p); } const d = hyp(n, q), k = Math.ceil(d / 5); for (let i = 1; i <= k; i++) frotte([q[0] + (n[0] - q[0]) * i / k, q[1] + (n[1] - q[1]) * i / k]); q = n; }, annule() { T.items = JSON.parse(avant); change(); }, pointe: () => q,
     /* comme avec un gabarit à effacer : un trait seulement traversé par la gomme se répare, le bout gommé se remet sur le croisement voisin, les miettes partent */
     fin() {
+      if (appui) { T.items.splice(pocheSous(toM(p)), 1); valide(avant); return; }
       const k = T.vue.k, som = L => L.flatMap(prims).reduce((s, o) => s + longueur(o), 0), perdu = O.map((it, i) => M[i] ? som([it]) - som(M[i]) : 0), max = Math.max(0, ...perdu);
       O.forEach((it, i) => { if (!M[i] || it.t === 'text' || it.bloc || perdu[i] * k > RG * 2.9 || max < perdu[i] * 1.5) return; const L = prims(it), a = debut(L[0]), b = fin(L[L.length - 1]), tient = q => M[i].some(x => x.pts.some(y => hyp(y, q) < 1e-7)); if (it.t === 'circle' || it.closed || tient(a) && tient(b)) M[i] = null; });
       O.forEach((it, i) => { if (M[i]) M[i] = M[i].filter(x => som([x]) * k > 3); });
@@ -416,9 +420,9 @@ function coupe(q0, q1) {
     return (it.closed && x.length && y.length ? [y.concat(x)] : [x, y]).filter(z => z.length).map(z => enItem(it, z)); });
 }
 function referme(it) {
-  const b = API.bloc(it); lignes(b.a, b.c, b.ep).forEach(([a, c]) => { const v = T.items.find(o => murable(o) && prims(o).some(p => !p.r && [debut(p), fin(p)].some(e => hyp(e, a) < 2e-3 || hyp(e, c) < 2e-3) && Math.abs(croix([p.x2 - p.x1, p.z2 - p.z1], [c[0] - a[0], c[1] - a[1]])) < .02 * longueur(p) * hyp(a, c))); if (v) ajoute({ t: 'line', pts: [a, c], col: v.col, lw: v.lw, ls: v.ls, arr: 0, floor: v.floor }); });
+  const b = API.bloc(it); lignes(b.a, b.c, b.ep).forEach(([a, c]) => { const v = T.items.find(o => murable(o) && prims(o).some(p => !p.r && [debut(p), fin(p)].some(e => hyp(e, a) < 2e-3 || hyp(e, c) < 2e-3) && Math.abs(croix([p.x2 - p.x1, p.z2 - p.z1], [c[0] - a[0], c[1] - a[1]])) < .02 * longueur(p) * hyp(a, c))); if (v) ajoute({ t: 'line', pts: [a, c], col: v.col, lw: v.lw, ls: v.ls, arr: 0, floor: v.floor }); }); T.items = API.repoche(T.items, b.o, true);
 }
-function pose(B) { lignes(B.p, B.q, B.c.ep).forEach(l => coupe(l[0], l[1])); T.items.push(B.it); }
+function pose(B) { lignes(B.p, B.q, B.c.ep).forEach(l => coupe(l[0], l[1])); T.items.push(B.it); T.items = API.repoche(T.items, [(B.p[0] + B.q[0]) / 2, (B.p[1] + B.q[1]) / 2], false); }
 /* le bloc déjà posé sous le point */
 function blocSous(m) { return T.items.findIndex(it => { if (!it.bloc) return false; const b = API.bloc(it), t = 9 / T.vue.k, u = [(b.c[0] - b.a[0]) / b.w, (b.c[1] - b.a[1]) / b.w], v = [m[0] - b.a[0], m[1] - b.a[1]], s = v[0] * u[0] + v[1] * u[1]; return s > 0 && s < b.w && Math.abs(croix(u, v)) < b.ep / 2 + t || prims(it).some(p => distance(p, m) < t * .8); }); }
 function gBloc(p) {
@@ -437,6 +441,35 @@ function gBloc(p) {
 }
 function fantome(g, B) { g.save(); if (B.faux) g.globalAlpha = .4; trace(g, { ...B.it, col: B.faux ? ENCRE : '#d95f0e', lw: 1.8 }); g.restore(); }
 
+/* ==================== pocher : remplir une zone fermée ==================== */
+const MOTIFS = { noir: 'Noir', gris: 'Gris', hach: 'Hachures' };
+/* des motifs que BPO sait déjà dessiner et modifier ; les hachures gardent 1,6 mm d'écart sur le papier, à l'échelle du moment */
+const motif = m => m === 'hach' ? { pat: 'lignes', sub: 'simple', sp: Math.max(2, Math.round(160 * MM / T.vue.k)), ang: 135, lw: 1, op: 1 } : { pat: 'gris', sub: '100', op: m === 'gris' ? .35 : 1 };
+const memeMotif = (a, b) => a.pat === b.pat && (a.pat !== 'gris' || a.op === b.op), encre = () => ({ ...style(), lw: .5, ls: 'plain', hf: motif(T.motif) });
+let gZ = null, gV = -1, gK = 0;
+/* le dessin découpé en zones ; un jeu de quelques pixels, 12 cm au plus, n'ouvre pas une zone */
+function zones() { if (!gZ || gV !== T.v || gK !== T.vue.k) { gV = T.v; gK = T.vue.k; gZ = API.graphe(T.items, Math.min(10 / gK, .12), Math.min(14 / gK, .3)); } return gZ; }
+function pocheSous(m) { for (let i = T.items.length - 1; i >= 0; i--) if (T.items[i].poche && API.dansPoche(T.items[i], m)) return i; return -1; }
+function gPoche(p) {
+  let q = p;
+  return {
+    bouge(n) { q = n; }, annule() { }, dessine(g) { peintZone(g, q); },
+    fin() { const avant = JSON.stringify(T.items), m = toM(q), i = pocheSous(m); if (i >= 0) { const it = T.items[i], hf = motif(T.motif); if (memeMotif(it.hf, hf)) T.items.splice(i, 1); else T.items[i] = { ...it, hf }; } else { const z = API.zoneAu(zones(), m); if (z) T.items.unshift(API.remplit(zones(), z, encre())); else { if (blocSous(m) < 0) dit(fr('Cette zone n’est pas fermée. Prolongez les traits jusqu’à ce qu’ils se touchent.')); return; } } valide(avant); }
+  };
+}
+function pocheMurs() {
+  const avant = JSON.stringify(T.items), Z = API.zonesMurs(zones()), hf = motif(T.motif), L = []; if (!Z.length) return dit(fr('Aucun mur à deux traits à pocher.'));
+  Z.forEach(z => { const i = pocheSous(API.coeur(z)); if (i < 0) L.push(API.remplit(zones(), z, encre())); else if (!memeMotif(T.items[i].hf, hf)) T.items[i] = { ...T.items[i], hf }; }); T.items.unshift(...L); valide(avant);
+}
+/* la zone sous le pointeur : pleine si le clic la remplit, cernée s'il la vide ou change son motif */
+function peintZone(g, p) {
+  if (!dansPapier(p)) return; const m = toM(p), i = pocheSous(m), z = i < 0 ? API.zoneAu(zones(), m) : null; if (i < 0 && !z) return; const tour = Q => { Q.forEach((q, n) => { const e = toE(q); if (n) g.lineTo(e[0], e[1]); else g.moveTo(e[0], e[1]); }); g.closePath(); };
+  if (!z) { trace(g, { ...T.items[i], col: '#d95f0e', lw: 2 }); (T.items[i].holes || []).forEach((h, n) => trace(g, { t: 'line', closed: 1, pts: h, bulge: T.items[i].holeBulge && T.items[i].holeBulge[n] || undefined, col: '#d95f0e', lw: 2 })); return; }
+  g.save(); g.beginPath(); tour(z.pts); z.trous.forEach(t => tour(t.pts)); g.fillStyle = 'rgba(217,95,14,.42)'; g.fill('evenodd'); g.restore();
+}
+/* un angle de mur sur du papier, rempli du motif */
+const echantillon = m => '<svg viewBox="0 0 84 60" aria-hidden="true" style="stroke:' + ENCRE + '">' + (m === 'hach' ? '<pattern id="tdHach" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><path d="M0 0V5"/></pattern>' : '') + '<path d="M0 0H84V60H0Z" style="fill:#f3f3ef;stroke:none"/><path d="M16 60V14H84M34 60V32H84" style="fill:none"/><path d="M16 60V14H84V32H34V60Z" style="stroke:none;fill:' + (m === 'hach' ? 'url(#tdHach)' : m === 'gris' ? '#a5a6a5' : ENCRE) + '"/></svg>';
+
 /* ==================== convertir en éléments BPO ==================== */
 let tConv = 0;
 const ouvert = () => MODE === 'immeuble' && !(PIM.kind === 'planscan' && !PIM.p2bOk), usine = () => { try { return imEstDUsine() || imEstMaisonDUsine(); } catch (e) { return true; } };
@@ -444,12 +477,12 @@ function analyse() {
   if (!CONV) return; const lw = parseFloat(el('ConvLw').value) || 0; let P = null; const lit = neuf => { try { return API.lire(T.items, { lw, sansContour: !neuf, zone: neuf ? null : SRC && SRC.zone }); } catch (e) { if (window.console) console.warn('table à dessin : lecture', e); return null; } };
   if (CONV.neuf == null) { P = lit(true); CONV.neuf = !ouvert() || !!(P && P.contour && usine()); if (!CONV.neuf) P = null; } if (!P) P = lit(CONV.neuf); CONV.plan = P; const n = CONV.neuf, M = modeles(), t = k => P ? P.ouvertures.filter(o => (M.find(m => m.id === o.m) || {}).kind === k).length : 0, e = P ? P.ecartes : {}, reste = (e.tiret || 0) + (e.main || 0) + (e.autre || 0) + (e.serie || 0) + (e.dehors || 0);
   el('ConvQuoi').hidden = !ouvert(); el('ConvNeuf').setAttribute('aria-pressed', n); el('ConvAjout').setAttribute('aria-pressed', !n);
-  const L = [['Surface au sol', P && P.contour ? nombre(P.aire, 1) + ' m²' : '–', !n], ['Façades', P && P.contour ? P.contour.length : 0, !n], ['Cloisons', P ? P.cloisons.length : 0], ['Portes', t('porte')], ['Fenêtres', t('fenetre')], ['Traits laissés de côté', reste, !reste]];
+  const L = [['Surface au sol', P && P.contour ? nombre(P.aire, 1) + ' m²' : '–', !n], ['Façades', P && P.contour ? P.contour.length : 0, !n], ['Murs pochés', e.poches, !e.poches], ['Cloisons', P ? P.cloisons.length : 0], ['Portes', t('porte')], ['Fenêtres', t('fenetre')], ['Traits laissés de côté', reste, !reste]];
   el('ConvListe').innerHTML = L.filter(l => !l[2]).map(l => '<dt>' + l[0] + '</dt><dd>' + l[1] + '</dd>').join('');
   const rien = !P || (n ? !P.contour : !P.cloisons.length && !P.ouvertures.length), h = el('ConvMot'); h.textContent = !T.items.length ? 'Dessinez d’abord les murs : un trait pour l’axe, ou deux traits pour les deux faces.' : n && rien ? 'Aucun contour fermé. Refermez les murs extérieurs.' : n && !usine() ? 'La maison remplace le bâtiment en cours. « Annuler » le rétablit.' : rien ? 'Aucun mur ni aucune menuiserie à ajouter à ce niveau.' : ''; h.hidden = !h.textContent;
   el('ConvVa').disabled = rien; el('ConvVa').textContent = n ? 'Créer la maison' : 'Ajouter au bâtiment'; sale.papier = true;
 }
-function convertit(v) { CONV = v ? { neuf: null, plan: null } : null; el('Conv').hidden = !v; if (v) { el('Note').hidden = true; blocs(null); T.bloc = null; const L = [...new Set(T.items.filter(i => i.t === 'line' && !i.bloc && !i.main).map(i => i.lw || 2))].sort((a, b) => a - b); el('ConvLw').innerHTML = '<option value="0">Tous les traits</option>' + L.slice(1).map(w => '<option value="' + w + '">' + nombre(w / MM) + ' mm +</option>').join(''); el('ConvTri').hidden = L.length < 2; analyse(); } sale.papier = sale.outils = true; etats(); }
+function convertit(v) { CONV = v ? { neuf: null, plan: null } : null; el('Conv').hidden = !v; if (v) { el('Note').hidden = true; blocs(null); T.bloc = null; T.poche = false; const L = [...new Set(T.items.filter(i => i.t === 'line' && !i.bloc && !i.main && !i.hf).map(i => i.lw || 2))].sort((a, b) => a - b); el('ConvLw').innerHTML = '<option value="0">Tous les traits</option>' + L.slice(1).map(w => '<option value="' + w + '">' + nombre(w / MM) + ' mm +</option>').join(''); el('ConvTri').hidden = L.length < 2; analyse(); } sale.papier = sale.outils = true; etats(); }
 function construis() {
   if (!CONV || !CONV.plan) return; const n = CONV.neuf, P = CONV.plan, o = { neuf: n, etage: T.etage, murs: SRC ? SRC.murs : [] }; let R = null; ferme();
   try { R = API.applique(P, o); } catch (e) { if (window.console) console.error('table à dessin : conversion', e); avis(fr('La conversion n’a pas abouti. « Annuler » rétablit le bâtiment.')); return; }
@@ -467,23 +500,27 @@ let FAM = null;
 function vignette(M) { const w = M.w / 100, it = symbole(M, [0, 0], [w, 0], .14, [0, -1]), Q = prims(it).map(p => { const n = p.r ? 8 : 1, o = []; for (let i = 0; i <= n; i++) o.push(p.r ? surArc(p, p.t0 + p.dt * i / n) : i ? fin(p) : debut(p)); return o; }), Z = Q.flat(), x = Z.map(q => q[0]), y = Z.map(q => q[1]), W1 = w + .5, h = Math.max(...y) - Math.min(...y), H1 = Math.max(h + .1, W1 * .5), y0 = (Math.max(...y) + Math.min(...y) - H1) / 2;
   return '<svg viewBox="' + [-.25, y0, W1, H1].map(v => v.toFixed(3)).join(' ') + '" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M-.25 .07H0M-.25-.07H0M' + w + ' .07h.25M' + w + '-.07h.25"/><path vector-effect="non-scaling-stroke" d="' + Q.map(o => 'M' + o.map(q => q[0].toFixed(3) + ' ' + q[1].toFixed(3)).join('L')).join('') + '"/></svg>'; }
 function blocs(f) {
-  const b = el('Blocs'); FAM = f && FAM !== f ? f : null; b.hidden = !FAM; if (FAM) { b.innerHTML = '<p>' + (FAM === 'porte' ? 'Choisissez, puis cliquez sur un trait ou sur un mur. Cliquez de nouveau dessus pour changer son sens.' : 'Choisissez, puis cliquez sur un trait ou sur un mur.') + '</p><div>' + modeles().filter(m => m.kind === FAM).map(m => '<button type="button" data-m="' + m.id + '">' + vignette(m) + '<span>' + m.l + '</span><small>' + m.w + ' cm</small></button>').join('') + '</div>'; const r = el(FAM === 'porte' ? 'Portes' : 'Fenetres').getBoundingClientRect(), z = el('Table').getBoundingClientRect(); b.style.left = borne(r.left + r.width / 2 - z.left - b.offsetWidth / 2, 8, Math.max(8, W - b.offsetWidth - 8)) + 'px'; } etats();
+  const b = el('Blocs'); FAM = f && FAM !== f ? f : null; b.hidden = !FAM; if (FAM) {
+    b.innerHTML = FAM === 'poche' ? '<p>Cliquez dans une zone fermée pour la remplir : entre les deux traits d’un mur, ou dans une pièce. Cliquez de nouveau pour la vider.</p><div>' + Object.keys(MOTIFS).map(m => '<button type="button" data-f="' + m + '" aria-pressed="' + (m === T.motif) + '">' + echantillon(m) + '<span>' + MOTIFS[m] + '</span></button>').join('') + '</div><button type="button" class="td-tous" data-f="">Tous les murs</button>'
+      : '<p>' + (FAM === 'porte' ? 'Choisissez, puis cliquez sur un trait ou sur un mur. Cliquez de nouveau dessus pour changer son sens.' : 'Choisissez, puis cliquez sur un trait ou sur un mur.') + '</p><div>' + modeles().filter(m => m.kind === FAM).map(m => '<button type="button" data-m="' + m.id + '">' + vignette(m) + '<span>' + m.l + '</span><small>' + m.w + ' cm</small></button>').join('') + '</div>';
+    const r = el(FAM === 'porte' ? 'Portes' : FAM === 'poche' ? 'Pocher' : 'Fenetres').getBoundingClientRect(), z = el('Table').getBoundingClientRect(); b.style.left = borne(r.left + r.width / 2 - z.left - b.offsetWidth / 2, 8, Math.max(8, W - b.offsetWidth - 8)) + 'px';
+  } etats();
 }
 
 function gFeuille(p) { const v = { ...T.vue }; return { bouge(q) { T.vue.x = v.x - (q[0] - p[0]) / v.k; T.vue.z = v.z - (q[1] - p[1]) / v.k; bougeVue(); }, fin() { }, annule() { Object.assign(T.vue, v); bougeVue(); } }; }
 function bougeVue() { ramene(); sale.papier = sale.outils = true; ecrisEchelle(); demandePhoto(); }
 function echelle(k, p) { const m = toM(p); T.vue.k = borne(k, MM * 1000 / 10000, MM * 1000); const n = toM(p); T.vue.x += m[0] - n[0]; T.vue.z += m[1] - n[1]; bougeVue(); }
 
-const FAIT = { regle: gRegle, equerre: gEquerre, angle: gAngle, pointe: gPointe, mine: gMine, tete: gTete, gomme: gGomme, libre: gLibre, table: gFeuille, bloc: gBloc };
+const FAIT = { regle: gRegle, equerre: gEquerre, angle: gAngle, pointe: gPointe, mine: gMine, tete: gTete, gomme: gGomme, libre: gLibre, table: gFeuille, bloc: gBloc, poche: gPoche };
 let espace = false, PINCE = null;
 function lePoint(e) { const r = el('Outils').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
 function appuie(e) {
   const p = lePoint(e), tact = e.pointerType === 'touch', s = sous(p, tact ? 1.6 : 1); e.preventDefault(); if (D.activeElement && D.activeElement !== D.body) D.activeElement.blur(); cible(null); dit(''); if (FAM) blocs(null);
   try { el('Outils').setPointerCapture(e.pointerId); } catch (x) { }
   /* deux doigts sur le papier : on déplace et on agrandit la feuille ; un doigt sur un instrument laisse l'autre main tracer */
-  if (tact && /^(libre|bord|gomme|table|bloc)$/.test(s.q)) for (const [id, g] of G) if (g.tact && g.papier) { g.annule(); const a = g.p, v = { ...T.vue }; PINCE = { v, m0: [(a[0] + p[0]) / 2, (a[1] + p[1]) / 2], d0: hyp(a, p), q: { [id]: a, [e.pointerId]: p } }; const f = { bouge() { }, fin() { PINCE = null; }, annule() { PINCE = null; }, pince: true }; G.set(id, f); G.set(e.pointerId, { ...f }); return; }
+  if (tact && /^(libre|bord|gomme|table|bloc|poche)$/.test(s.q)) for (const [id, g] of G) if (g.tact && g.papier) { g.annule(); const a = g.p, v = { ...T.vue }; PINCE = { v, m0: [(a[0] + p[0]) / 2, (a[1] + p[1]) / 2], d0: hyp(a, p), q: { [id]: a, [e.pointerId]: p } }; const f = { bouge() { }, fin() { PINCE = null; }, annule() { PINCE = null; }, pince: true }; G.set(id, f); G.set(e.pointerId, { ...f }); return; }
   let g; if (e.button === 1 || e.button === 2 || espace) g = gFeuille(p); else if (e.button) return; else if (s.q === 'bord') g = gTrait(s.b, p, e); else g = FAIT[s.q](p);
-  g.p = p; g.tact = tact; g.papier = /^(libre|bord|gomme|table|bloc)$/.test(s.q); g.q = espace || e.button ? 'table' : s.q; G.set(e.pointerId, g); LIBRE = null; sale.outils = true; curseur();
+  g.p = p; g.tact = tact; g.papier = /^(libre|bord|gomme|table|bloc|poche)$/.test(s.q); g.q = espace || e.button ? 'table' : s.q; G.set(e.pointerId, g); LIBRE = null; sale.outils = true; curseur();
 }
 function bouge(e) {
   const p = lePoint(e), g = G.get(e.pointerId); sale.outils = true;
@@ -492,7 +529,7 @@ function bouge(e) {
   g.p = p; g.bouge(p, e);
 }
 function lache(e, annule) { const g = G.get(e.pointerId); if (!g) return; G.delete(e.pointerId); if (g.pince) { for (const [id, h] of G) if (h.pince) G.delete(id); } g[annule ? 'annule' : 'fin'](); sale.outils = true; if (CIBLE) tCote = setTimeout(() => { if (!G.size && D.activeElement !== el('CoteVal')) cible(null); }, 6000); if (e.pointerType !== 'touch') { const p = lePoint(e); LIBRE = { p, s: sous(p, 1) }; } curseur(); }
-function curseur() { const g = [...G.values()][0], q = g ? g.q : LIBRE ? LIBRE.s.q : ''; el('Outils').style.cursor = espace || q === 'table' ? (g ? 'grabbing' : 'grab') : /^(bord|libre|gomme|bloc)$/.test(q) ? 'none' : q === 'regle' ? 'ns-resize' : q === 'equerre' ? 'ew-resize' : g ? 'grabbing' : 'grab'; }
+function curseur() { const g = [...G.values()][0], q = g ? g.q : LIBRE ? LIBRE.s.q : ''; el('Outils').style.cursor = espace || q === 'table' ? (g ? 'grabbing' : 'grab') : q === 'poche' ? 'crosshair' : /^(bord|libre|gomme|bloc)$/.test(q) ? 'none' : q === 'regle' ? 'ns-resize' : q === 'equerre' ? 'ew-resize' : g ? 'grabbing' : 'grab'; }
 
 /* ==================== dessin ==================== */
 const sale = { fond: true, papier: true, outils: true };
@@ -531,7 +568,7 @@ function peintPapier() {
     if (FOTO) { const p = toE([FOTO.x, FOTO.z]), s = k / FOTO.q; g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = .46; g.imageSmoothingQuality = 'high'; g.drawImage(FOTO.cv, p[0], p[1], FOTO.cv.width * s, FOTO.cv.height * s); g.restore(); }
     if (SRC.coupe != null || !FOTO) { g.strokeStyle = 'rgba(62,78,96,.62)'; g.lineWidth = 1; g.beginPath(); SRC.seg.forEach(s => { g.moveTo(...toE([s.x1, s.z1])); g.lineTo(...toE([s.x2, s.z2])); }); g.stroke(); }
   }
-  T.items.forEach(it => { if (simple(it)) trace(g, it.col ? it : { ...it, col: '#e5352b' }); }); traceBPO(g, T.items.filter(it => !simple(it) && !it.bloc)); T.items.forEach(it => { if (it.bloc) trace(g, it); }); peintPlan(g); g.restore();
+  traceBPO(g, T.items.filter(it => it.poche)); T.items.forEach(it => { if (simple(it)) trace(g, it.col ? it : { ...it, col: '#e5352b' }); }); traceBPO(g, T.items.filter(it => !simple(it) && !it.bloc && !it.poche)); T.items.forEach(it => { if (it.bloc) trace(g, it); }); peintPlan(g); g.restore();
   /* quatre aimants tiennent la feuille */
   const r = petit() ? 5 : 8; [[P.x, P.y, 1, 1], [P.x + P.w, P.y, -1, 1], [P.x, P.y + P.h, 1, -1], [P.x + P.w, P.y + P.h, -1, -1]].forEach(([x, y, s, t]) => { x += s * r * 1.7; y += t * r * 1.7; g.save(); g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 5; g.shadowOffsetY = 2; const m = g.createRadialGradient(x - r / 3, y - r / 2, 1, x, y, r); m.addColorStop(0, '#5b5f66'); m.addColorStop(1, '#17191c'); g.fillStyle = m; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.restore(); });
 }
@@ -597,7 +634,7 @@ function peintOutils() {
   let actif = null; G.forEach(x => { if (x.b) actif = x.b; }); if (!actif && LIBRE && !G.size && !espace && LIBRE.s.q === 'bord') actif = sous(LIBRE.p, 1).b;
   peintRegle(g); if (actif && /haut|bas/.test(actif.nom)) allume(g, actif); peintEquerre(g); if (actif && !/haut|bas/.test(actif.nom)) allume(g, actif); peintCompas(g);
   const main = p => T.gomme ? peintGomme(g, p) : peintPlume(g, p); G.forEach(x => { if (x.pointe && !x.tact) main(x.pointe()); });
-  if (LIBRE && !G.size && !espace) { const s = LIBRE.s; if (s.q === 'bord' && actif) { const o = surBord(actif, LIBRE.p), p = toE([o.a[0] + o.s * o.u[0], o.a[1] + o.s * o.u[1]]); if (o.cale) anneau(g, p); main(p); } else if (s.q === 'libre' || s.q === 'gomme') main(LIBRE.p); else if (s.q === 'bloc') { const i = blocSous(toM(LIBRE.p)); if (i >= 0) trace(g, { ...T.items[i], col: '#d95f0e', lw: 2.4 }); else fantome(g, situe(LIBRE.p, modele(T.bloc))); } }
+  if (LIBRE && !G.size && !espace) { const s = LIBRE.s; if (s.q === 'bord' && actif) { const o = surBord(actif, LIBRE.p), p = toE([o.a[0] + o.s * o.u[0], o.a[1] + o.s * o.u[1]]); if (o.cale) anneau(g, p); main(p); } else if (s.q === 'libre' || s.q === 'gomme') main(LIBRE.p); else if (s.q === 'poche') peintZone(g, LIBRE.p); else if (s.q === 'bloc') { const i = blocSous(toM(LIBRE.p)); if (i >= 0) trace(g, { ...T.items[i], col: '#d95f0e', lw: 2.4 }); else fantome(g, situe(LIBRE.p, modele(T.bloc))); } }
   const e = geoEq(); cadran(actif || (e ? e.bords[e.bords.length - 1] : null));
 }
 /* le cadran : l'aiguille a, sur la table, la direction exacte du bord ; le chiffre est son angle avec la règle */
@@ -611,7 +648,7 @@ function taillePlanche() {
 /* ==================== tableau de bord ==================== */
 function ecrisEchelle() { const n = MM * 1000 / T.vue.k, s = el('Echelle'), v = String(Math.round(n * 10) / 10); let o = el('EchelleLibre'); if (ECHELLES.some(e => Math.abs(e / n - 1) < .004)) { if (o) o.remove(); s.value = String(ECHELLES.find(e => Math.abs(e / n - 1) < .004)); return; } if (!o) { o = D.createElement('option'); o.id = 'tdEchelleLibre'; s.appendChild(o); } const t = n < 10 ? v : String(Math.round(n)); o.value = t; o.textContent = '1:' + t.replace('.', ','); s.value = t; }
 function etats() {
-  const on = (i, v) => el(i).setAttribute('aria-pressed', !!v); PLUMES.forEach(([e], i) => on('Plume' + i, !T.gomme && !T.bloc && e === T.plume)); on('Gomme', T.gomme); const fb = T.bloc && (modele(T.bloc) || {}).kind; on('Portes', FAM ? FAM === 'porte' : fb === 'porte'); on('Fenetres', FAM ? FAM === 'fenetre' : fb === 'fenetre'); el('Convertit').setAttribute('aria-expanded', !!CONV); on('Tiret', T.ls === 'dash'); ['45', '60', 'var'].forEach(t => on('Eq' + t, T.eq.type === t)); on('Compas', T.compas.on); on('Aimant', T.aimant); on('Plan', T.plan); el('Aide').setAttribute('aria-expanded', !el('Note').hidden);
+  const on = (i, v) => el(i).setAttribute('aria-pressed', !!v); PLUMES.forEach(([e], i) => on('Plume' + i, !T.gomme && !T.bloc && !T.poche && e === T.plume)); on('Gomme', T.gomme); on('Pocher', T.poche); const fb = T.bloc && (modele(T.bloc) || {}).kind; on('Portes', FAM ? FAM === 'porte' : fb === 'porte'); on('Fenetres', FAM ? FAM === 'fenetre' : fb === 'fenetre'); el('Convertit').setAttribute('aria-expanded', !!CONV); on('Tiret', T.ls === 'dash'); ['45', '60', 'var'].forEach(t => on('Eq' + t, T.eq.type === t)); on('Compas', T.compas.on); on('Aimant', T.aimant); on('Plan', T.plan); el('Aide').setAttribute('aria-expanded', !el('Note').hidden);
   el('Retourne').disabled = !T.eq.type; el('Bascule').disabled = T.eq.type !== '60'; el('Annule').disabled = !T.n; el('Refait').disabled = !T.r; el('Neuve').disabled = !effacables().length;
 }
 /* « Tout effacer » ne touche qu'aux traits propres à ce niveau : ceux que BPO montre à tous les étages restent */
@@ -628,7 +665,7 @@ function regleAngle(a, miroir) { T.eq.type = 'var'; if (miroir != null) T.eq.mir
 /* icônes au trait du Cockpit */
 const IC = {
   annule: '<path d="M8 5 3.5 9.5 8 14M4 9.5h10.5a5 5 0 0 1 0 10H9"/>', refait: '<path d="m16 5 4.5 4.5L16 14M20 9.5H9.5a5 5 0 0 0 0 10H15"/>',
-  tiret: '<path d="M3 12h4M10 12h4M17 12h4"/>', gomme: '<path d="m8 20-4.3-4.3a1.5 1.5 0 0 1 0-2.1L13 4.3a1.5 1.5 0 0 1 2.1 0l4.6 4.6a1.5 1.5 0 0 1 0 2.1L10.7 20zM8.4 8.9l6.7 6.7M10 20h10"/>',
+  tiret: '<path d="M3 12h4M10 12h4M17 12h4"/>', pocher: '<path d="M3.5 7h17v10h-17zM3.5 12l5-5M5.5 17l10-10M12.5 17l8-8M18 17l2.5-2.5"/>', gomme: '<path d="m8 20-4.3-4.3a1.5 1.5 0 0 1 0-2.1L13 4.3a1.5 1.5 0 0 1 2.1 0l4.6 4.6a1.5 1.5 0 0 1 0 2.1L10.7 20zM8.4 8.9l6.7 6.7M10 20h10"/>',
   eq45: '<path d="M5 20V5l15 15zM8.5 16.5v-3l3 3z"/>', eq60: '<path d="M6.5 21V3l10.5 18zM9.5 18v-4.5l2.6 4.5z"/>', eqvar: '<path d="M4 20h16M4 20 16.5 6M12.5 20a8.5 8.5 0 0 0-2.2-5.9"/>',
   retourne: '<path d="M12 3v18M9 7 3 17h6zM15 7l6 10h-6z"/>', bascule: '<path d="M4 20V9.5L11 20zM12 5a8 8 0 0 1 7.5 7.5M19.5 12.5l-2.8-2M19.5 12.5l2-2.8"/>',
   compas: '<circle cx="12" cy="4.5" r="1.8"/><path d="M11.3 6.2 6 20.5M12.7 6.2 18 20.5M8.3 14.5a8 8 0 0 0 7.4 0"/>', plan: '<path d="M4 4h16v16H4zM4 13h6M10 4v5M14 20v-7h6"/>',
@@ -653,6 +690,8 @@ const CSS = [
   '#tdHaut h2{margin:0 10px 0 4px;font:500 17px/1.2 Jost,Futura,"Century Gothic",system-ui,sans-serif;color:var(--tx);white-space:nowrap}',
   '#td #tdHaut button,#td #tdHaut select{height:36px;border-color:var(--ln);background:var(--pn);color:var(--tx);font-size:13px}#td #tdHaut button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:36px;padding:0 8px;white-space:nowrap}#td #tdHaut button:hover{background:var(--p2)}#td #tdHaut button svg{width:18px;height:18px}#td #tdHaut select{padding:0 6px;max-width:130px}#td #tdHaut option{background:var(--pn);color:var(--tx)}',
   '#tdHaut label{display:flex;align-items:center;gap:7px;color:var(--dm);font-size:12px}html:not(.cockpit) #tdHaut label,html:not(.cockpit) #tdHaut h2{color:#c9cbce}',
+  /* revenir en arrière, en avant : le nom vient de l'infobulle (data-nom), déjà traduite ; « Annuler » seul se traduit par « Abandonner » dans plusieurs langues */
+  '#tdPas{display:flex;gap:6px}#td #tdPas button:disabled{opacity:.6;color:var(--dm);background:var(--pn)}#tdPas button::after{content:attr(data-nom)}@media (max-width:1379px){#tdPas button::after{content:none}}@media (max-width:599px){#tdPas{position:absolute;top:46px;inset-inline-end:0}}',
   '#tdMot{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:calc(100% - 32px);padding:9px 14px;border:1px solid var(--ln);border-radius:8px;background:var(--pn);color:var(--tx);font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.35)}',
   '#tdCote{position:absolute;display:flex;align-items:baseline;gap:6px;padding:6px 11px;border:1px solid var(--ln);border-radius:8px;background:var(--pn);color:var(--dm);font-size:12px;white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,.35)}',
   '#td #tdCoteVal{width:66px;height:28px;margin:0;padding:0;border:0;border-bottom:1px solid var(--ln);border-radius:0;background:none;color:var(--tx);font:500 19px/1 Jost,Futura,"Century Gothic",system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:end;outline:0;box-shadow:none}#td #tdCoteVal:focus{border-color:var(--am)}',
@@ -662,19 +701,19 @@ const CSS = [
   '#tdConvQuoi{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-bottom:12px;padding:3px;border-radius:9px;background:var(--p2)}#td #tdConvQuoi button{height:34px;font-size:13px}#td #tdConvQuoi button[aria-pressed="true"]{background:var(--pn);border-color:var(--am);color:var(--tx)}',
   '#tdConv label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;color:var(--dm)}#td #tdConv select{height:32px;padding:0 6px;border-color:var(--ln);background:var(--pn);color:var(--tx);font-size:13px}#tdConv option{background:var(--pn);color:var(--tx)}#tdConvListe{display:grid;grid-template-columns:1fr auto;gap:7px 12px;margin:0 0 14px}#tdConvListe dt{color:var(--dm)}#tdConvListe dd{margin:0;font-variant-numeric:tabular-nums;text-align:end}',
   '.td-bas{display:flex;gap:8px}#td .td-bas button{height:38px;padding:0 14px;border-color:var(--ln);color:var(--tx);font-size:13px}#td #tdConvVa{flex:1;border-color:var(--am);background:var(--am);color:var(--sur);font-weight:600}#td #tdConvVa:disabled{border-color:var(--ln);background:var(--p2);color:var(--dm);opacity:1}#td #tdConvVa:hover:not(:disabled){background:var(--am);color:var(--sur);filter:brightness(1.08)}',
-  '#tdBlocs{position:absolute;bottom:10px;max-width:calc(100% - 16px);box-sizing:border-box;padding:12px 12px 10px;border:1px solid var(--ln);border-radius:9px;background:var(--pn);box-shadow:0 -6px 28px rgba(0,0,0,.35)}#tdBlocs p{margin:0 4px 10px;max-width:460px;color:var(--dm);font-size:12px}#tdBlocs div{display:flex;gap:6px;overflow-x:auto}#td #tdBlocs button{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:112px;padding:8px 6px;border-color:var(--ln);color:var(--tx);white-space:normal}#td #tdBlocs svg{width:86px;height:62px;stroke-width:1.4}#tdBlocs small{color:var(--dm);font-size:12px;font-variant-numeric:tabular-nums}#tdBlocs span{min-height:2.4em;display:flex;align-items:center;text-align:center}',
+  '#tdBlocs{position:absolute;bottom:10px;max-width:calc(100% - 16px);box-sizing:border-box;padding:12px 12px 10px;border:1px solid var(--ln);border-radius:9px;background:var(--pn);box-shadow:0 -6px 28px rgba(0,0,0,.35)}#tdBlocs p{margin:0 4px 10px;max-width:460px;color:var(--dm);font-size:12px}#tdBlocs div{display:flex;gap:6px;overflow-x:auto}#td #tdBlocs button{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:112px;padding:8px 6px;border-color:var(--ln);color:var(--tx);white-space:normal}#td #tdBlocs svg{width:86px;height:62px;stroke-width:1.4}#tdBlocs small{color:var(--dm);font-size:12px;font-variant-numeric:tabular-nums}#tdBlocs span{min-height:2.4em;display:flex;align-items:center;text-align:center}#td #tdBlocs button[aria-pressed="true"]{border-color:var(--am);background:var(--p2)}#td #tdBlocs div [data-f]{flex:1 0 112px}#td #tdBlocs [data-f] span{min-height:0}#td #tdBlocs .td-tous{width:100%;height:38px;margin-top:8px;justify-content:center;font-size:13px}',
   '#tdAvis{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);z-index:9000;box-sizing:border-box;max-width:min(520px,calc(100vw - 32px));padding:11px 16px;border:1px solid var(--ln,rgba(255,255,255,.14));border-radius:9px;background:var(--pn,#101114);color:var(--tx,#f4f4f1);font:400 14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4)}#tdAvis[hidden]{display:none}',
   /* tableau de bord */
   '#tdBord{flex:none;position:relative;height:84px;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;padding:0 12px;border-top:1px solid var(--ln);background:var(--pn)}',
   '.td-g{display:flex;align-items:center;gap:2px;min-width:0}.td-g:last-child{justify-content:flex-end}.td-g>s{flex:none;width:1px;height:40px;margin:0 6px;background:var(--ln)}',
-  '#td .td-g button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:52px;height:64px;padding:0 5px;white-space:nowrap}#td .td-g button.td-p{min-width:40px;padding:0 2px;gap:5px;font-variant-numeric:tabular-nums}#td .td-g button.td-p svg{width:16px;height:32px;stroke:none}#td .td-g button.td-s{min-width:40px}',
+  '#td .td-g button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:52px;height:64px;padding:0 5px;white-space:nowrap}#td .td-g button.td-p{min-width:40px;padding:0 2px;gap:5px;font-variant-numeric:tabular-nums}#td .td-g button.td-p svg{width:16px;height:32px;stroke:none}',
   '#td .td-g button[aria-pressed="true"]{color:var(--tx);background:var(--p2);border-color:var(--am)}',
   '#tdCadran{width:92px;height:92px;margin:-26px 14px 0;border-radius:50%;cursor:grab;touch-action:none;box-shadow:0 0 0 4px var(--pn),0 0 0 5px var(--ln),0 -4px 18px rgba(0,0,0,.3)}#tdCadran:active{cursor:grabbing}#tdCadran svg{display:block;width:92px;height:92px}#tdCadran text{font:500 17px Jost,Futura,"Century Gothic",system-ui,sans-serif;font-variant-numeric:tabular-nums}',
   '@media (max-width:1240px){#td .td-m{display:none}}@media (max-width:980px){#tdHaut h2{display:none}}',
   '@media (max-width:1379px){#tdBord{height:auto;grid-template-columns:auto auto;justify-content:center;gap:0 6px;padding:5px 12px}#tdBord .td-g{grid-column:2;grid-row:1;justify-content:flex-start}#tdBord .td-g:last-child{grid-row:2}#tdCadran{grid-column:1;grid-row:1/3;margin:0 14px 0 4px}#td .td-g button{height:56px;gap:4px}}',
   '@media (max-width:759px),(max-height:520px){#tdBord{display:flex;justify-content:flex-start;height:66px;gap:0;padding:0 6px calc(env(safe-area-inset-bottom)/2);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}#tdBord .td-g,#tdBord .td-g>*{flex:none}#tdCadran{display:none}#tdHaut{inset:7px 8px auto;gap:6px}#tdHaut h2,#tdHaut .td-l,#tdMoins,#tdPlus{display:none!important}#td #tdHaut button{min-width:40px;height:38px}#td #tdHaut select{height:38px;font-size:16px;max-width:104px}#td #tdCoteVal{font-size:18px}}'
 ].join('\n');
-let BOITE = null;
+let BOITE = null, PAS = null;   /* PAS : les pas annulables à la fermeture, rendus si rien n'a changé depuis */
 function construit() {
   const st = D.createElement('style'); st.id = 'tdStyle'; st.textContent = CSS; D.head.appendChild(st);
   const b = BOITE = D.createElement('section'); b.id = 'td'; b.tabIndex = -1; b.hidden = true; b.setAttribute('aria-labelledby', 'tdTitre');
@@ -682,23 +721,25 @@ function construit() {
   let tk = ''; for (let a = 0; a < 360; a += 15) { const L = a % 45 ? 5 : 9; tk += '<path d="M' + (42 - L) + ' 0H42" transform="rotate(' + a + ')"' + (a % 45 ? ' opacity=".55"' : '') + '/>'; }
   b.innerHTML = '<div id="tdTable"><canvas id="tdFond"></canvas><canvas id="tdPapier"></canvas><canvas id="tdOutils"></canvas>'
     + '<div id="tdHaut"><h2 id="tdTitre">Table à dessin</h2><label id="tdNiv"><span class="td-l">Niveau</span><select id="tdNiveau" title="Niveau"></select></label><label><span class="td-l">Échelle</span><select id="tdEchelle" title="Échelle">' + ECHELLES.map(n => '<option value="' + n + '">1:' + n + '</option>').join('') + '</select></label><button type="button" id="tdMoins" title="Réduire">−</button><button type="button" id="tdPlus" title="Agrandir">+</button>' + B('Centre', 'centre', '', 'Recentrer')
-    + '<i></i><button type="button" id="tdConvertit" title="Convertir en éléments BPO">' + ico('convertit') + '<span class="td-l">Convertir en éléments BPO</span></button><button type="button" id="tdVue" title="Voir dans la vue en plan">' + ico('vue') + '<span class="td-l td-m">Voir dans la vue en plan</span></button>' + B('Aide', 'aide', '', 'Prise en main') + '<button type="button" id="tdFerme" title="Fermer">' + ico('ferme') + '<span class="td-l">Fermer</span></button></div>'
-    + '<div id="tdNote" hidden><h3>Prise en main</h3><p>Longez un bord de la règle ou de l’équerre pour tracer droit. Ailleurs, le trait est à main levée.</p><p>Saisissez la règle, l’équerre ou le compas par son corps pour le déplacer. Le bouton orange de l’équerre réglable change son angle, celui du compas le fait tourner.</p><p>Pour une cote exacte, tapez la valeur juste après le trait.</p><p>Molette ou deux doigts : agrandir et déplacer la feuille.</p><p>Portes et fenêtres se posent sur les traits. « Convertir » fait ensuite des murs, des cloisons et des menuiseries.</p><p>Vos traits sont aussi dans la vue en plan, avec les annotations.</p><button type="button" id="tdNoteFerme">Compris</button></div>'
+    + '<button type="button" id="tdVue" title="Voir dans la vue en plan">' + ico('vue') + '<span class="td-l td-m">Voir dans la vue en plan</span></button>' + '<i></i><div id="tdPas">' + B('Annule', 'annule', '', 'Annuler (Ctrl+Z)') + B('Refait', 'refait', '', 'Rétablir (Ctrl+Y)') + '</div><button type="button" id="tdConvertit" title="Convertir en éléments BPO">' + ico('convertit') + '<span class="td-l">Convertir en éléments BPO</span></button>' + B('Aide', 'aide', '', 'Prise en main') + '<button type="button" id="tdFerme" title="Fermer">' + ico('ferme') + '<span class="td-l">Fermer</span></button></div>'
+    + '<div id="tdNote" hidden><h3>Prise en main</h3><p>Longez un bord de la règle ou de l’équerre pour tracer droit. Ailleurs, le trait est à main levée.</p><p>Saisissez la règle, l’équerre ou le compas par son corps pour le déplacer. Le bouton orange de l’équerre réglable change son angle, celui du compas le fait tourner.</p><p>Pour une cote exacte, tapez la valeur juste après le trait.</p><p>Molette ou deux doigts : agrandir et déplacer la feuille.</p><p>Portes et fenêtres se posent sur les traits. « Convertir » fait ensuite des murs, des cloisons et des menuiseries.</p><p>« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.</p><p>Vos traits sont aussi dans la vue en plan, avec les annotations.</p><button type="button" id="tdNoteFerme">Compris</button></div>'
     + '<div id="tdConv" hidden><h3>Convertir en éléments BPO</h3><div id="tdConvQuoi"><button type="button" id="tdConvNeuf">Nouvelle maison</button><button type="button" id="tdConvAjout">Bâtiment ouvert</button></div><label id="tdConvTri"><span>Traits à convertir</span><select id="tdConvLw"></select></label><dl id="tdConvListe"></dl><p id="tdConvMot"></p><div class="td-bas"><button type="button" id="tdConvVa"></button><button type="button" id="tdConvFerme">Fermer</button></div></div><div id="tdBlocs" hidden></div>'
     + '<div id="tdCote" hidden><input id="tdCoteVal" inputmode="decimal" autocomplete="off" title="Valeur exacte"><span id="tdCoteU"></span><span id="tdCoteX"></span></div><div id="tdMot" role="status" hidden></div></div>'
-    + '<div id="tdBord"><div class="td-g">' + B('Annule', 'annule', '', 'Annuler (Ctrl+Z)', 'td-s') + B('Refait', 'refait', '', 'Rétablir (Ctrl+Y)', 'td-s') + '<s></s>'
-    + PLUMES.map(([e, c], i) => '<button type="button" id="tdPlume' + i + '" class="td-p" title="Épaisseur du trait, en millimètres"><svg viewBox="0 0 16 32" aria-hidden="true"><rect x="4" y="0" width="8" height="17" rx="2" fill="currentColor" opacity=".55"/><rect x="3" y="17" width="10" height="5" fill="' + c + '" stroke="rgba(128,132,138,.7)" stroke-width=".7"/><path d="M4 22h8l-2.5 5h-3z" fill="currentColor" opacity=".8"/><rect x="' + (8 - .6 - e) + '" y="27" width="' + (1.2 + e * 2) + '" height="5" fill="currentColor"/></svg><span>' + nombre(e) + '</span></button>').join('') + '<s></s>' + B('Tiret', 'tiret', 'Tireté') + B('Gomme', 'gomme', 'Gomme') + '<s></s>' + B('Portes', 'porte', 'Portes', 'Poser une porte') + B('Fenetres', 'fenetre', 'Fenêtres', 'Poser une fenêtre') + '</div>'
+    + '<div id="tdBord"><div class="td-g">'
+    + PLUMES.map(([e, c], i) => '<button type="button" id="tdPlume' + i + '" class="td-p" title="Épaisseur du trait, en millimètres"><svg viewBox="0 0 16 32" aria-hidden="true"><rect x="4" y="0" width="8" height="17" rx="2" fill="currentColor" opacity=".55"/><rect x="3" y="17" width="10" height="5" fill="' + c + '" stroke="rgba(128,132,138,.7)" stroke-width=".7"/><path d="M4 22h8l-2.5 5h-3z" fill="currentColor" opacity=".8"/><rect x="' + (8 - .6 - e) + '" y="27" width="' + (1.2 + e * 2) + '" height="5" fill="currentColor"/></svg><span>' + nombre(e) + '</span></button>').join('') + '<s></s>' + B('Tiret', 'tiret', 'Tireté') + B('Gomme', 'gomme', 'Gomme') + '<s></s>' + B('Pocher', 'pocher', 'Pocher', 'Remplir une zone fermée') + B('Portes', 'porte', 'Portes', 'Poser une porte') + B('Fenetres', 'fenetre', 'Fenêtres', 'Poser une fenêtre') + '</div>'
     + '<div id="tdCadran" role="slider" tabindex="0" title="Angle de l’équerre réglable" aria-valuemin="2" aria-valuemax="90"><svg viewBox="-46 -46 92 92" aria-hidden="true"><circle r="46" fill="#17181a"/><circle r="43" fill="#0a0b0c"/><g stroke="#d5d6d3" stroke-width="1.4">' + tk + '</g><g id="tdAig" stroke="#ff8a3d" stroke-width="3" stroke-linecap="round"><path d="M-40 0H40"/></g><circle r="21" fill="#0a0b0c"/><text id="tdDeg" y="6" x="2" text-anchor="middle" fill="#f4f4f1"></text></svg></div>'
     + '<div class="td-g">' + B('Eq45', 'eq45', '45°') + B('Eq60', 'eq60', '30/60°') + B('Eqvar', 'eqvar', 'Réglable') + B('Retourne', 'retourne', 'Retourner') + B('Bascule', 'bascule', 'Basculer') + '<s></s>' + B('Compas', 'compas', 'Compas') + '<s></s>' + B('Plan', 'plan', 'Plan', 'Montrer le plan de l’objet sous la feuille') + B('Aimant', 'aimant', 'Aimant', 'Accrocher aux bouts et aux croisements') + B('Neuve', 'neuve', 'Effacer', 'Effacer tous les traits de ce niveau') + '</div></div>';
   D.getElementById('app').appendChild(b);
   /* les icônes gardent leur dessin quelle que soit la langue ; le clic d'un bouton ne lui prend pas le clavier */
   b.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
-  PLUMES.forEach(([e], i) => clic('Plume' + i, () => { T.plume = e; T.gomme = false; T.bloc = null; blocs(null); }));
-  clic('Gomme', () => { T.gomme = !T.gomme; T.bloc = null; blocs(null); }); clic('Tiret', () => { T.ls = T.ls === 'dash' ? 'plain' : 'dash'; T.gomme = false; T.bloc = null; blocs(null); });
-  clic('Portes', () => blocs('porte')); clic('Fenetres', () => blocs('fenetre')); el('Blocs').addEventListener('click', e => { const c = e.target.closest('button'); if (!c) return; T.bloc = c.dataset.m; T.gomme = false; blocs(null); BOITE.focus({ preventScroll: true }); });
+  PLUMES.forEach(([e], i) => clic('Plume' + i, () => { T.plume = e; T.gomme = T.poche = false; T.bloc = null; blocs(null); }));
+  clic('Gomme', () => { T.gomme = !T.gomme; T.poche = false; T.bloc = null; blocs(null); }); clic('Tiret', () => { T.ls = T.ls === 'dash' ? 'plain' : 'dash'; T.gomme = T.poche = false; T.bloc = null; blocs(null); });
+  clic('Portes', () => blocs('porte')); clic('Fenetres', () => blocs('fenetre')); clic('Pocher', () => { if (CONV) convertit(false); T.poche = true; T.gomme = false; T.bloc = null; blocs('poche'); });
+  el('Blocs').addEventListener('click', e => { const c = e.target.closest('button'); if (!c) return; if (c.dataset.f != null) { if (c.dataset.f) T.motif = c.dataset.f; else pocheMurs(); garde(); } else { T.bloc = c.dataset.m; T.poche = false; } T.gomme = false; blocs(null); BOITE.focus({ preventScroll: true }); });
   clic('Convertit', () => convertit(!CONV)); clic('ConvFerme', () => convertit(false)); clic('ConvNeuf', () => { CONV.neuf = true; analyse(); }); clic('ConvAjout', () => { CONV.neuf = false; analyse(); }); el('ConvLw').addEventListener('change', analyse); el('ConvVa').addEventListener('click', construis);
   ['45', '60', 'var'].forEach(t => clic('Eq' + t, () => { T.eq.type = T.eq.type === t ? null : t; ramene(); })); clic('Retourne', () => { T.eq.miroir = !T.eq.miroir; }); clic('Bascule', () => { T.eq.couche = !T.eq.couche; });
   clic('Compas', sortCompas); clic('Aimant', () => { T.aimant = !T.aimant; }); clic('Plan', () => { T.plan = !T.plan; change(); if (T.plan) demandePhoto(0); });
+  ['Annule', 'Refait'].forEach(i => { const e = el(i), nom = () => { const t = e.title.replace(/\s*[(（].*$/, ''); if (t && e.dataset.nom !== t) e.dataset.nom = t; }; nom(); if (window.MutationObserver) new MutationObserver(nom).observe(e, { attributes: true, attributeFilter: ['title'] }); });
   clic('Annule', () => revient(-1)); clic('Refait', () => revient(1)); clic('Neuve', () => { const a = JSON.stringify(T.items), X = effacables(); T.items = T.items.filter(i => X.indexOf(i) < 0); cible(null); valide(a); dit(fr('Traits effacés. « Annuler » les rétablit.')); });
   clic('Centre', centre); clic('Plus', () => echelle(T.vue.k * 1.25, [P.x + P.w / 2, P.y + P.h / 2])); clic('Moins', () => echelle(T.vue.k / 1.25, [P.x + P.w / 2, P.y + P.h / 2]));
   el('Echelle').addEventListener('change', e => { echelle(MM * 1000 / parseFloat(e.target.value), [P.x + P.w / 2, P.y + P.h / 2]); });
@@ -716,7 +757,7 @@ function construit() {
   /* changer de vue par la barre du haut referme la table ; le thème repeint la planche */
   D.addEventListener('click', e => { if (OUV && e.target.closest && e.target.closest('#pt-params,#pt-scene,#pt-mep,#ckObjet,#ckScene,#ckMep')) ferme(); }, true);
   if (window.MutationObserver) new MutationObserver(() => { if (OUV) sale.fond = true; }).observe(R, { attributes: true, attributeFilter: ['class'] });
-  try { const s = JSON.parse(localStorage.getItem(CLE)); if (s) { if (PLUMES.some(p => p[0] === s.plume)) T.plume = s.plume; if (s.ls === 'dash') T.ls = 'dash'; T.aimant = s.aimant !== false; T.plan = s.plan !== false; if (s.eq) Object.assign(T.eq, { type: /^(45|60|var)$/.test(s.eq.type) ? s.eq.type : null, miroir: !!s.eq.miroir, couche: !!s.eq.couche, ang: borne(+s.eq.ang || 37, 2, 90) }); el('Note').hidden = s.note !== true; } else el('Note').hidden = false; } catch (e) { }
+  try { const s = JSON.parse(localStorage.getItem(CLE)); if (s) { if (PLUMES.some(p => p[0] === s.plume)) T.plume = s.plume; if (s.ls === 'dash') T.ls = 'dash'; if (MOTIFS[s.motif]) T.motif = s.motif; T.aimant = s.aimant !== false; T.plan = s.plan !== false; if (s.eq) Object.assign(T.eq, { type: /^(45|60|var)$/.test(s.eq.type) ? s.eq.type : null, miroir: !!s.eq.miroir, couche: !!s.eq.couche, ang: borne(+s.eq.ang || 37, 2, 90) }); el('Note').hidden = s.note !== true; } else el('Note').hidden = false; } catch (e) { }
 }
 
 /* ==================== clavier : table ouverte, il est à elle ; ni les outils ni la sélection de la scène ne le reçoivent ==================== */
@@ -727,7 +768,7 @@ function touche(e) {
   if (saisie) { e.stopImmediatePropagation(); return; }
   if (c && z === 's') return; e.stopImmediatePropagation();
   if (c && z === 'z') { e.preventDefault(); revient(e.shiftKey ? 1 : -1); } else if (c && z === 'y') { e.preventDefault(); revient(1); } else if (c) return;
-  else if (e.key === 'Escape') { e.preventDefault(); if (G.size) { G.forEach(g => g.annule()); G.clear(); cible(null); sale.outils = true; } else if (CIBLE) cible(null); else if (FAM) blocs(null); else if (T.bloc) { T.bloc = null; etats(); sale.outils = true; } else if (CONV) convertit(false); else if (!el('Note').hidden) { el('Note').hidden = true; etats(); garde(); } else ferme(); }
+  else if (e.key === 'Escape') { e.preventDefault(); if (G.size) { G.forEach(g => g.annule()); G.clear(); cible(null); sale.outils = true; } else if (CIBLE) cible(null); else if (FAM) blocs(null); else if (T.bloc || T.poche) { T.bloc = null; T.poche = false; etats(); sale.outils = true; } else if (CONV) convertit(false); else if (!el('Note').hidden) { el('Note').hidden = true; etats(); garde(); } else ferme(); }
   else if (/^Arrow/.test(e.key)) {
     e.preventDefault(); const f = e.shiftKey ? 10 : 1;
     if (n.id === 'tdCadran') { regleAngle(T.eq.ang + (/Up|Right/.test(e.key) ? 1 : -1) * (f > 1 ? 15 : 1)); garde(); return; }
@@ -748,11 +789,11 @@ function ouvre() {
   if (OUV || !D.getElementById('app')) return; if (!BOITE) construit();
   try { if (MEP_MODE) setMEP(false); } catch (e) { }
   if (_annPrev === null) _annPrev = JSON.stringify(ANNOT.items);          /* l'historique de BPO ne connaît pas l'état d'avant la première annotation : sans lui, le premier trait ne s'annulerait pas */
-  OUV = true; BOITE.hidden = false; R.classList.add('td-ouverte'); G.clear(); LIBRE = null; espace = false; T.gomme = false; T.bloc = null; T.n = T.r = 0; W = 1; CONV = null; el('Conv').hidden = true; if (D.getElementById('tdAvis')) D.getElementById('tdAvis').hidden = true; FAM = null; el('Blocs').hidden = true; cible(null); dit('');
-  el('Vue').hidden = MODE === 'quadripod'; niveaux(); taillePlanche(); lis(); source(); centre(); rangeOutils(); ecrisEchelle(); etats(); demandePhoto(30); image(); BOITE.focus({ preventScroll: true });
+  OUV = true; BOITE.hidden = false; R.classList.add('td-ouverte'); G.clear(); LIBRE = null; espace = false; T.gomme = T.poche = false; T.bloc = null; T.n = T.r = 0; W = 1; CONV = null; el('Conv').hidden = true; if (D.getElementById('tdAvis')) D.getElementById('tdAvis').hidden = true; FAM = null; el('Blocs').hidden = true; cible(null); dit('');
+  el('Vue').hidden = MODE === 'quadripod'; niveaux(); if (PAS && PAS.etage === T.etage && PAS.items === JSON.stringify(ANNOT.items)) { T.n = PAS.n; T.r = PAS.r; } taillePlanche(); lis(); source(); centre(); rangeOutils(); ecrisEchelle(); etats(); demandePhoto(30); image(); BOITE.focus({ preventScroll: true });
 }
 function ferme() {
-  if (!OUV) return; G.forEach(g => g.annule()); G.clear(); cible(null); garde(); OUV = false; CONV = null; clearTimeout(tPhoto); clearTimeout(tConv); BOITE.hidden = true; R.classList.remove('td-ouverte'); SRC = FOTO = null; mTous = mPts = null;
+  if (!OUV) return; G.forEach(g => g.annule()); G.clear(); cible(null); garde(); PAS = { n: T.n, r: T.r, etage: T.etage, items: JSON.stringify(ANNOT.items) }; OUV = false; CONV = null; clearTimeout(tPhoto); clearTimeout(tConv); BOITE.hidden = true; R.classList.remove('td-ouverte'); SRC = FOTO = null; mTous = mPts = null;
   try { DIRTY = true; annotBar(); if (WGL.gActive || WGL.txActive) WGL.render(); } catch (e) { }
 }
 /* la vue en plan de BPO, au niveau qu'on vient de dessiner */

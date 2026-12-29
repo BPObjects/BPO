@@ -5205,5 +5205,13 @@ BPO_I18N_PLUS("hu",{
 "Posez la menuiserie sur un trait ou sur un mur.":"Helyezze a nyílászárót egy vonalra vagy falra.",
 "vers le haut":"felfelé",
 "vers le bas":"lefelé",
-"Rétablir (Ctrl+Y)":"Újra (Ctrl+Y)"
+"Rétablir (Ctrl+Y)":"Újra (Ctrl+Y)",
+"Pocher":"Kitöltés",
+"Remplir une zone fermée":"Zárt terület kitöltése",
+"Cliquez dans une zone fermée pour la remplir : entre les deux traits d'un mur, ou dans une pièce. Cliquez de nouveau pour la vider.":"Kattintson egy zárt területre a kitöltéséhez: egy fal két vonala közé vagy egy helyiségbe. Újabb kattintás kiüríti.",
+"Tous les murs":"Minden fal",
+"Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Ez a terület nem zárt. Hosszabbítsa meg a vonalakat, amíg összeérnek.",
+"Aucun mur à deux traits à pocher.":"Nincs kitölthető, két vonallal rajzolt fal.",
+"Murs pochés":"Kitöltött falak",
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"A „Kitöltés” egy zárt területet tölt ki. A kitöltött falból azonos vastagságú fal lesz."
 });

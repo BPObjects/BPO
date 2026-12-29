@@ -5156,5 +5156,13 @@ BPO_I18N_PLUS("pt",{
 "Posez la menuiserie sur un trait ou sur un mur.":"Coloque a caixilharia sobre um traço ou uma parede.",
 "vers le haut":"para cima",
 "vers le bas":"para baixo",
-"Rétablir (Ctrl+Y)":"Refazer (Ctrl+Y)"
+"Rétablir (Ctrl+Y)":"Refazer (Ctrl+Y)",
+"Pocher":"Preencher",
+"Remplir une zone fermée":"Preencher uma zona fechada",
+"Cliquez dans une zone fermée pour la remplir : entre les deux traits d'un mur, ou dans une pièce. Cliquez de nouveau pour la vider.":"Clique numa zona fechada para a preencher: entre os dois traços de uma parede ou numa divisão. Clique de novo para a esvaziar.",
+"Tous les murs":"Todas as paredes",
+"Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Esta zona não está fechada. Prolongue os traços até se tocarem.",
+"Aucun mur à deux traits à pocher.":"Nenhuma parede de dois traços para preencher.",
+"Murs pochés":"Paredes preenchidas",
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«Preencher» enche uma zona fechada. Uma parede preenchida converte-se numa parede com a mesma espessura."
 });

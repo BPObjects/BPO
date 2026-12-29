@@ -5155,5 +5155,13 @@ BPO_I18N_PLUS("ja",{
 "Posez la menuiserie sur un trait ou sur un mur.":"建具は線または壁の上に置いてください。",
 "vers le haut":"上へ",
 "vers le bas":"下へ",
-"Rétablir (Ctrl+Y)":"やり直す (Ctrl+Y)"
+"Rétablir (Ctrl+Y)":"やり直す (Ctrl+Y)",
+"Pocher":"塗りつぶし",
+"Remplir une zone fermée":"閉じた領域を塗りつぶす",
+"Cliquez dans une zone fermée pour la remplir : entre les deux traits d'un mur, ou dans une pièce. Cliquez de nouveau pour la vider.":"閉じた領域をクリックすると塗りつぶします。壁の2本の線の間、または部屋の中です。もう一度クリックすると消えます。",
+"Tous les murs":"すべての壁",
+"Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"この領域は閉じていません。線が接するまで延ばしてください。",
+"Aucun mur à deux traits à pocher.":"塗りつぶせる2本線の壁がありません。",
+"Murs pochés":"塗りつぶした壁",
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"「塗りつぶし」は閉じた領域を塗ります。塗りつぶした壁は同じ厚さの壁に変換されます。"
 });

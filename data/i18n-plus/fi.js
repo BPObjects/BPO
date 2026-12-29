@@ -5338,5 +5338,13 @@ BPO_I18N_PLUS("fi",{
 "Posez la menuiserie sur un trait ou sur un mur.":"Sijoita ovi tai ikkuna viivalle tai seinälle.",
 "vers le haut":"ylöspäin",
 "vers le bas":"alaspäin",
-"Rétablir (Ctrl+Y)":"Tee uudelleen (Ctrl+Y)"
+"Rétablir (Ctrl+Y)":"Tee uudelleen (Ctrl+Y)",
+"Pocher":"Täytä",
+"Remplir une zone fermée":"Täytä suljettu alue",
+"Cliquez dans une zone fermée pour la remplir : entre les deux traits d'un mur, ou dans une pièce. Cliquez de nouveau pour la vider.":"Täytä suljettu alue napsauttamalla sitä: seinän kahden viivan välistä tai huoneesta. Tyhjennä napsauttamalla uudelleen.",
+"Tous les murs":"Kaikki seinät",
+"Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Tämä alue ei ole suljettu. Jatka viivoja, kunnes ne kohtaavat.",
+"Aucun mur à deux traits à pocher.":"Ei täytettävää kahden viivan seinää.",
+"Murs pochés":"Täytetyt seinät",
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"”Täytä” täyttää suljetun alueen. Täytetystä seinästä tulee saman paksuinen seinä."
 });

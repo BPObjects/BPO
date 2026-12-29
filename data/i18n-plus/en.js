@@ -5003,5 +5003,13 @@ BPO_I18N_PLUS("en",{
 "Posez la menuiserie sur un trait ou sur un mur.":"Place the joinery on a line or on a wall.",
 "vers le haut":"upwards",
 "vers le bas":"downwards",
-"Rétablir (Ctrl+Y)":"Redo (Ctrl+Y)"
+"Rétablir (Ctrl+Y)":"Redo (Ctrl+Y)",
+"Pocher":"Fill",
+"Remplir une zone fermée":"Fill a closed area",
+"Cliquez dans une zone fermée pour la remplir : entre les deux traits d'un mur, ou dans une pièce. Cliquez de nouveau pour la vider.":"Click inside a closed area to fill it: between the two lines of a wall, or in a room. Click again to clear it.",
+"Tous les murs":"All walls",
+"Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"This area is not closed. Extend the lines until they meet.",
+"Aucun mur à deux traits à pocher.":"No double-line wall to fill.",
+"Murs pochés":"Filled walls",
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"“Fill” fills a closed area. A filled wall converts to a wall of the same thickness."
 });

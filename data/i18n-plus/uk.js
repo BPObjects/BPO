@@ -5215,5 +5215,13 @@ BPO_I18N_PLUS("uk",{
 "Posez la menuiserie sur un trait ou sur un mur.":"Поставте двері або вікно на лінію чи стіну.",
 "vers le haut":"вгору",
 "vers le bas":"вниз",
-"Rétablir (Ctrl+Y)":"Повторити (Ctrl+Y)"
+"Rétablir (Ctrl+Y)":"Повторити (Ctrl+Y)",
+"Pocher":"Залити",
+"Remplir une zone fermée":"Залити замкнену область",
+"Cliquez dans une zone fermée pour la remplir : entre les deux traits d'un mur, ou dans une pièce. Cliquez de nouveau pour la vider.":"Клацніть усередині замкненої області, щоб залити її: між двома лініями стіни або в приміщенні. Клацніть ще раз, щоб очистити.",
+"Tous les murs":"Усі стіни",
+"Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Ця область не замкнена. Продовжте лінії, доки вони не з’єднаються.",
+"Aucun mur à deux traits à pocher.":"Немає стін із двох ліній для заливки.",
+"Murs pochés":"Залиті стіни",
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"«Залити» заповнює замкнену область. Залита стіна перетворюється на стіну такої самої товщини."
 });

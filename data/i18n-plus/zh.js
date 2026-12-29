@@ -5191,5 +5191,13 @@ BPO_I18N_PLUS("zh",{
 "Posez la menuiserie sur un trait ou sur un mur.":"请将门窗放在线条或墙上。",
 "vers le haut":"向上",
 "vers le bas":"向下",
-"Rétablir (Ctrl+Y)":"重做 (Ctrl+Y)"
+"Rétablir (Ctrl+Y)":"重做 (Ctrl+Y)",
+"Pocher":"填充",
+"Remplir une zone fermée":"填充闭合区域",
+"Cliquez dans une zone fermée pour la remplir : entre les deux traits d'un mur, ou dans une pièce. Cliquez de nouveau pour la vider.":"点击闭合区域即可填充：墙体的两条线之间，或房间内。再次点击可清除。",
+"Tous les murs":"所有墙体",
+"Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"该区域未闭合。请延长线条直至相接。",
+"Aucun mur à deux traits à pocher.":"没有可填充的双线墙体。",
+"Murs pochés":"已填充墙体",
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"“填充”用于填充闭合区域。已填充的墙体会转换为相同厚度的墙体。"
 });

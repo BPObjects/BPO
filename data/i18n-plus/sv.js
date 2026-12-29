@@ -5280,5 +5280,13 @@ BPO_I18N_PLUS("sv",{
 "Posez la menuiserie sur un trait ou sur un mur.":"Placera dörren eller fönstret på en linje eller en vägg.",
 "vers le haut":"uppåt",
 "vers le bas":"nedåt",
-"Rétablir (Ctrl+Y)":"Gör om (Ctrl+Y)"
+"Rétablir (Ctrl+Y)":"Gör om (Ctrl+Y)",
+"Pocher":"Fyll",
+"Remplir une zone fermée":"Fyll ett slutet område",
+"Cliquez dans une zone fermée pour la remplir : entre les deux traits d'un mur, ou dans une pièce. Cliquez de nouveau pour la vider.":"Klicka i ett slutet område för att fylla det: mellan en väggs två linjer eller i ett rum. Klicka igen för att tömma det.",
+"Tous les murs":"Alla väggar",
+"Cette zone n'est pas fermée. Prolongez les traits jusqu'à ce qu'ils se touchent.":"Området är inte slutet. Förläng linjerna tills de möts.",
+"Aucun mur à deux traits à pocher.":"Ingen vägg med två linjer att fylla.",
+"Murs pochés":"Fyllda väggar",
+"« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.":"”Fyll” fyller ett slutet område. En fylld vägg omvandlas till en vägg med samma tjocklek."
 });

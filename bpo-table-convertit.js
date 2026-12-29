@@ -4,6 +4,7 @@
    CE QUI EST UN MUR
    - un trait droit ou un arc, en trait continu : c'est l'AXE du mur ; deux traits parallèles à moins de 50 cm : ce sont ses deux FACES,
      et leur écart donne l'épaisseur ;
+   - une bande pochée est un mur, sans rien deviner : les bords de la zone remplie sont ses deux faces ; une pièce remplie n'en est pas un ;
    - le plus grand tour fermé fait les façades, ce qui est dedans fait les cloisons ;
    - restent de côté : tiretés, main levée, flèches, hachures, textes, volées de parallèles (escalier), et ce qui est hors du contour.
    Les portes et les fenêtres sont les blocs posés sur la table : {t:'line', pts, bulge, bloc:{m, p:[A, C, A2, C2], b}} ; p donne le rang des
@@ -23,14 +24,24 @@ function dedans(p, P) { let d = false; for (let i = 0, j = P.length - 1; i < P.l
 function bloc(it) { const b = it.bloc, q = b.p.map(i => it.pts[i]), a = mil(q[0], q[2]), c = mil(q[1], q[3]), n = b.b == null ? null : [it.pts[b.b][0] - q[0][0], it.pts[b.b][1] - q[0][1]]; return { it, m: b.m, a, c, o: mil(a, c), w: hyp(a, c), ep: hyp(q[0], q[2]), n }; }   /* a : côté des gonds ; n : vers où s'ouvre le vantail */
 
 /* ---------- 1. les traits ---------- */
+/* les morceaux d'un même arc, d'au plus 90 degrés dans une annotation, n'en font qu'un */
+function coule(L, ferme) {
+  const un = (p, q) => p && q && p.r && q.r && p.dt * q.dt > 0 && Math.abs(p.r - q.r) < 2e-3 && hyp([p.cx, p.cz], [q.cx, q.cz]) < 2e-3 && Math.abs(p.dt + q.dt) < 2 * Math.PI + 1e-3, R = [];
+  L.forEach(p => { const d = R[R.length - 1]; if (un(d, p)) d.dt += p.dt; else R.push({ ...p }); }); if (ferme && R.length > 1 && un(R[R.length - 1], R[0])) { R[0].t0 -= R[R.length - 1].dt; R[0].dt += R.pop().dt; } return R;
+}
+/* un arc en cordes de 15 degrés, coupées aux mêmes angles pour tous : deux arcs de même centre donnent des cordes parallèles */
+function cordes(p) {
+  if (Math.abs(p.dt) > 2 * Math.PI - 1e-4) p = { ...p, t0: 0, dt: 2 * Math.PI * Math.sign(p.dt) }; const q = Math.PI / 12, t1 = p.t0 + p.dt, g = Math.sign(p.dt), T1 = [p.t0], pt = t => [p.cx + p.r * Math.cos(t), p.cz + p.r * Math.sin(t)]; for (let k = g > 0 ? Math.ceil(p.t0 / q) : Math.floor(p.t0 / q); (t1 - k * q) * g > 0; k += g) if (Math.abs(k * q - p.t0) > .3 * q && Math.abs(t1 - k * q) > .3 * q) T1.push(k * q);
+  if (T1.length < 2) T1.push((p.t0 + t1) / 2); T1.push(t1); return T1.slice(1).map((t, i) => [pt(T1[i]), pt(t)]);
+}
 function segments(items, o) {
   const S = [], ec = { tiret: 0, main: 0, autre: 0 }, prims = T._.prims;
   items.forEach(it => {
     if (it.bloc || it.t === 'text') return; if (it.ls && it.ls !== 'plain') { ec.tiret++; return; } if (it.main) { ec.main++; return; }
     if (it.arr || it.hf || (it.t !== 'line' && it.t !== 'circle') || (it.t === 'circle' && it.r < .8)) { ec.autre++; return; } if (o.lw && (it.lw || 2) < o.lw - .02) { ec.autre++; return; }
-    prims(it).forEach(p => {
+    coule(prims(it), it.closed).forEach(p => {
       if (!p.r) { S.push({ a: [p.x1, p.z1], b: [p.x2, p.z2], it }); return; }
-      const n = Math.max(2, Math.ceil(Math.abs(p.dt) / (Math.PI / 12) - 1e-6)), at = i => { const t = p.t0 + p.dt * i / n; return [p.cx + p.r * Math.cos(t), p.cz + p.r * Math.sin(t)]; }; for (let i = 0; i < n; i++) S.push({ a: at(i), b: at(i + 1), it, c: 1 });
+      cordes(p).forEach(([a, b]) => S.push({ a, b, it, c: 1, o: p }));
     });
   });
   return { S: S.filter(s => hyp(s.a, s.b) > .02), ec };
@@ -95,7 +106,8 @@ function redresse(P, ferme) { const Q = P.slice(); for (let i = ferme ? 0 : 1; i
 
 /* ---------- 4. du dessin au plan ---------- */
 function lire(items, o) {
-  o = o || {}; const { S, ec } = segments(items, o); let W = murs(S, ec); const B = items.filter(i => i.bloc && i.t === 'line').map(bloc);
+  o = o || {}; const B = items.filter(i => i.bloc && i.t === 'line').map(bloc), Z = items.filter(i => i.t === 'line' && i.closed && i.hf && estMur(nappe(i), B)), { S, ec } = segments(items.filter(i => Z.indexOf(i) < 0), o); ec.poches = Z.length;
+  let W = Z.flatMap(i => mursPoches(nappe(i), B)); W = W.concat(murs(Z.length ? horsPoche(S, Z.flatMap(i => nappe(i).E)) : S, ec));
   B.forEach(b => {                                                         /* sous un bloc, le trait est interrompu : le mur, lui, continue */
     const u = dir(b.a, b.c), t = W.filter(w => !w.c && Math.abs(croix(dir(w.a, w.b), u)) < .03 && [b.a, b.c].some(m => ecart(m, w.a, w.b) < .04)); b.trait = t.length > 0; if (t.length) W.push({ a: b.a, b: b.c, ep: t[0].ep });
   });
@@ -163,5 +175,98 @@ function applique(plan, o) {
 /* sans contour dessiné, une façade du bâtiment ouvert passe avant une cloison si elle est plus proche */
 function porteCloisonPossible(M, b) { if (!M.battant) return false; const f = IM_EDGES.reduce((d, e) => Math.min(d, Math.abs(croix(dir(e.a, e.b), dir(b.a, b.c))) < .05 ? ecart(b.o, e.a, e.b) : 9), 9); return f > .2; }
 
-Object.assign(T, { lire, applique, bloc });
+/* ---------- 6. pocher : la zone fermée autour d'un point ----------
+   Un pochage est une annotation de BPO comme une autre : {t:'line', closed:1, pts, bulge, holes, holeBulge, hf (le motif), poche:1}.
+   Tous les traits bornent une zone, main levée et tiretés compris ; d'une menuiserie, seuls comptent les quatre bords de son ouverture. */
+const JEU = .003, MINCE = .8, PAS_ARC = Math.PI / 36;                       /* deux points à moins de JEU n'en font qu'un ; un mur poché fait moins de MINCE */
+function bornes(items) {
+  const S = [], O = [], add = (a, b, arc, main) => { if (hyp(a, b) > 1e-4) S.push({ a, b, arc, main }); };
+  items.forEach(it => {
+    if (it.bloc) { const q = it.bloc.p.map(i => it.pts[i]); O.push([q[0], q[1], q[3], q[2]]); [[0, 1], [2, 3], [0, 2], [1, 3]].forEach(([i, j]) => add(q[i], q[j])); return; }
+    if (it.t === 'text' || it.poche) return;
+    T._.prims(it).forEach(p => { if (!p.r) return add([p.x1, p.z1], [p.x2, p.z2], null, it.main); const n = Math.max(2, Math.ceil(Math.abs(p.dt) / PAS_ARC - 1e-6)), at = i => { const t = p.t0 + p.dt * i / n; return [p.cx + p.r * Math.cos(t), p.cz + p.r * Math.sin(t)]; }, arc = { c: [p.cx, p.cz], r: p.r }; for (let i = 0; i < n; i++) add(at(i), at(i + 1), arc); });
+  });
+  return { S, O };
+}
+/* points confondus à JEU près */
+function semis() { const P = [], H = new Map(), k = v => Math.floor(v / JEU); return { P, trouve(m) { const x = k(m[0]), y = k(m[1]); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const n of H.get((x + i) + ':' + (y + j)) || []) if (hyp(P[n], m) < JEU) return n; return -1; }, met(m) { let n = this.trouve(m); if (n < 0) { n = P.push(m.slice()) - 1; const c = k(m[0]) + ':' + k(m[1]); if (H.has(c)) H.get(c).push(n); else H.set(c, [n]); } return n; } }; }
+/* un petit jeu n'ouvre pas une zone : un bout libre se prolonge jusqu'au trait voisin, ou rejoint un autre bout libre */
+function bouche(S, tol, tolMain) {
+  const N = semis(), nb = [], E = []; S.forEach(s => [s.a, s.b].forEach(m => { const n = N.met(m); nb[n] = (nb[n] || 0) + 1; }));
+  S.forEach((s, i) => [[s.a, s.b], [s.b, s.a]].forEach(([m, q]) => { if (nb[N.trouve(m)] === 1 && !S.some((o, j) => j !== i && ecart(m, o.a, o.b) < JEU)) E.push({ m, d: dir(q, m), i, tol: s.main ? tolMain : tol }); }));
+  const plus = []; E.forEach(e => {
+    let k = e.tol, b = null; S.forEach((o, j) => { if (j === e.i) return; const v = dir(o.a, o.b), c = croix(e.d, v); if (Math.abs(c) < .05) return; const w = [o.a[0] - e.m[0], o.a[1] - e.m[1]], t = croix(w, v) / c, s = croix(w, e.d) / c; if (t > 0 && t < k && s > -JEU && s < hyp(o.a, o.b) + JEU) { k = t; b = va(e.m, e.d, t); } });
+    E.forEach(f => { const d = hyp(e.m, f.m); if (f !== e && d < k) { k = d; b = f.m; } }); if (b) plus.push({ a: e.m, b });
+  }); S.push(...plus);
+}
+/* le dessin découpé en zones ; tol : le jeu toléré, en mètres */
+function graphe(items, tol, tolMain) {
+  const { S, O } = bornes(items); bouche(S, tol || 0, tolMain || tol || 0); const N = semis(), X = S.map(s => [0, hyp(s.a, s.b)]), U = S.map(s => dir(s.a, s.b)), B = S.map(s => [Math.min(s.a[0], s.b[0]) - JEU, Math.max(s.a[0], s.b[0]) + JEU, Math.min(s.a[1], s.b[1]) - JEU, Math.max(s.a[1], s.b[1]) + JEU]), R = S.map((s, i) => i).sort((i, j) => B[i][0] - B[j][0]);
+  S.forEach(s => { N.met(s.a); N.met(s.b); });
+  R.forEach((i, r) => { for (let n = r + 1; n < R.length; n++) { const j = R[n]; if (B[j][0] > B[i][1]) break; if (B[j][2] > B[i][3] || B[j][3] < B[i][2]) continue;
+    const p = S[i], q = S[j], u = U[i], v = U[j], c = croix(u, v), o = [q.a[0] - p.a[0], q.a[1] - p.a[1]]; if (Math.abs(c) > 1e-3) { const t = croix(o, v) / c, s = croix(o, u) / c; if (t > -JEU && t < X[i][1] + JEU && s > -JEU && s < X[j][1] + JEU) { X[i].push(t); X[j].push(s); } }
+    [[i, q], [j, p]].forEach(([k, z]) => [z.a, z.b].forEach(m => { const w = [m[0] - S[k].a[0], m[1] - S[k].a[1]], t = sca(w, U[k]); if (Math.abs(croix(U[k], w)) < JEU && t > 0 && t < X[k][1]) X[k].push(t); })); } });
+  let A = []; const vu = new Set(), P = N.P; S.forEach((s, i) => { const L = X[i][1]; let p = -1; X[i].map(t => Math.max(0, Math.min(L, t))).sort((a, b) => a - b).forEach(t => { const n = N.met(t === 0 ? s.a : t === L ? s.b : va(s.a, U[i], t)); if (p >= 0 && n !== p) { const c = Math.min(p, n) + '-' + Math.max(p, n); if (!vu.has(c)) { vu.add(c); A.push({ i: p, j: n, arc: s.arc }); } } p = n; }); });
+  /* bras morts, puis passerelles : même zone des deux côtés */
+  const nb = P.map(() => 0), V = P.map(() => []), mort = new Set(); A.forEach(e => { nb[e.i]++; nb[e.j]++; V[e.i].push(e); V[e.j].push(e); }); const Q = P.map((p, i) => i).filter(i => nb[i] === 1); while (Q.length) { const n = Q.pop(), e = V[n].find(x => !mort.has(x)); if (!e) continue; mort.add(e); [e.i, e.j].forEach(m => { if (--nb[m] === 1) Q.push(m); }); } A = A.filter(e => !mort.has(e));
+  let F; for (;;) { const r = faces(P, A), pont = new Set(); for (let n = 0; n < r.H.length; n += 2) if (r.H[n].f === r.H[n + 1].f) pont.add(r.H[n].k); F = r.F; if (!pont.size) break; A = A.filter((e, k) => !pont.has(k)); }
+  const pere = P.map((p, i) => i), chef = i => { while (pere[i] !== i) i = pere[i] = pere[pere[i]]; return i; }; A.forEach(e => { pere[chef(e.i)] = chef(e.j); });
+  const L = F.map((f, n) => { const pts = f.map(h => P[h.i]); return { n, f, pts, s: aire(pts), lot: chef(f[0].i) }; }), iles = L.filter(b => b.s < -1e-4);
+  return { P, A, O, L, pleines: L.filter(b => b.s > 1e-4), iles };
+}
+/* une zone : son tour et les îlots posés dedans */
+function zone(g, b) { if (b.z) return b.z; const D = g.iles.filter(i => i.lot !== b.lot && dedans(i.pts[0], b.pts)), trous = D.filter(i => !D.some(k => k !== i && k.lot !== i.lot && dedans(i.pts[0], k.pts))); return b.z = { b, trous, pts: b.pts, s: trous.reduce((s, t) => s + t.s, b.s), per: [b, ...trous].reduce((s, t) => s + tourDe(t.pts), 0), dans: p => dedans(p, b.pts) && !trous.some(t => dedans(p, t.pts)) }; }
+const tourDe = Q => Q.reduce((s, p, i) => s + hyp(p, Q[(i + 1) % Q.length]), 0);
+function zoneAu(g, p) { if (g.O.some(o => dedans(p, o))) return null; let b = null; g.pleines.forEach(x => { if ((!b || x.s < b.s) && dedans(p, x.pts)) b = x; }); return b ? zone(g, b) : null; }
+/* un point franchement dans la zone */
+function coeur(z) { const L = z.pts.map((p, i) => [p, z.pts[(i + 1) % z.pts.length]]).sort((a, b) => hyp(...b) - hyp(...a)); for (const h of [.03, .01, .002]) for (const [a, b] of L.slice(0, 12)) { const u = dir(a, b), m = mil(a, b), q = [m[0] - u[1] * h, m[1] + u[0] * h]; if (z.dans(q)) return q; } return null; }
+/* tour d'une zone au format des annotations : cordes d'un même arc refondues en arcs d'au plus 90 degrés, points alignés fondus */
+function contour(g, b) {
+  const C = b.f.map(h => ({ a: g.P[h.i], b: g.P[h.j], arc: g.A[h.k].arc })), suite = (x, y) => x.arc || y.arc ? x.arc === y.arc : Math.abs(croix(dir(x.a, x.b), dir(y.a, y.b))) < 2e-3 && sca(dir(x.a, x.b), dir(y.a, y.b)) > 0; let k = C.findIndex((c, i) => !suite(C[(i + C.length - 1) % C.length], c)); if (k < 0) k = 0;
+  const G = []; for (let i = 0; i < C.length; i++) { const c = C[(k + i) % C.length], d = G[G.length - 1]; if (d && suite(d[d.length - 1], c)) d.push(c); else G.push([c]); }
+  const pts = [], bulge = [], r5 = p => [+p[0].toFixed(5), +p[1].toFixed(5)]; G.forEach(d => { const a = d[0].a, arc = d[0].arc; if (!arc) { pts.push(r5(a)); bulge.push(0); return; }
+    const an = m => Math.atan2(m[1] - arc.c[1], m[0] - arc.c[0]), dt = d.reduce((s, c) => { let e = an(c.b) - an(c.a); while (e > Math.PI) e -= 2 * Math.PI; while (e < -Math.PI) e += 2 * Math.PI; return s + e; }, 0), n = Math.max(1, Math.ceil(Math.abs(dt) / (Math.PI / 2) - 1e-6)), t0 = an(a); for (let i = 0; i < n; i++) { const t = t0 + dt * i / n; pts.push(r5(i ? [arc.c[0] + arc.r * Math.cos(t), arc.c[1] + arc.r * Math.sin(t)] : a)); bulge.push(-Math.tan(dt / n / 4)); } });
+  return { pts, bulge: bulge.some(v => v) ? bulge : null };
+}
+function remplit(g, z, base) { const c = contour(g, z.b), it = { t: 'line', closed: 1, pts: c.pts, ...base, poche: 1 }; if (c.bulge) it.bulge = c.bulge; if (z.trous.length) { const H = z.trous.map(t => contour(g, t)); it.holes = H.map(h => h.pts); if (H.some(h => h.bulge)) it.holeBulge = H.map(h => h.bulge); } return it; }
+/* relire une surface remplie, d'ici ou de la vue en plan : ses bords en segments, trous compris */
+const nappes = new WeakMap();
+function nappe(it) {
+  let n = nappes.get(it); if (n) return n; const T1 = [it].concat((it.holes || []).map((h, i) => ({ t: 'line', closed: 1, pts: h, bulge: it.holeBulge && it.holeBulge[i] || null }))), E = [], B = T1.map(x => { const Q = []; coule(T._.prims(x), true).forEach(p => (p.r ? cordes(p) : [[[p.x1, p.z1], [p.x2, p.z2]]]).forEach(([a, b]) => { Q.push(a); E.push({ a, b, it, c: p.r ? 1 : 0, o: p }); })); return Q; });
+  n = { E, s: B.reduce((s, Q, i) => s + (i ? -1 : 1) * Math.abs(aire(Q)), 0), per: B.reduce((s, Q) => s + tourDe(Q), 0), dans: p => dedans(p, B[0]) && !B.slice(1).some(Q => dedans(p, Q)) }; nappes.set(it, n); return n;
+}
+const dansPoche = (it, p) => !!it.hf && nappe(it).dans(p);
+/* une bande longue et mince est un mur : sa surface et son tour donnent sa longueur et son épaisseur */
+function bande(z) { const h = z.per / 2, d = h * h - 4 * z.s, r = Math.sqrt(Math.max(0, d)); return { L: (h + r) / 2, e: (h - r) / 2 }; }
+function estMur(z, B) { const { L, e } = bande(z); return e > .03 && e < MINCE && (L > 1.6 * e || (B || []).some(b => z.E && z.E.some(s => jambage(s, b)))); }
+/* le bord de l'ouverture d'une menuiserie : un bout de mur, jamais une face */
+function jambage(s, b) { const u = dir(b.a, b.c), t = b.ep / 2 + .03; return b.ep > 0 && Math.abs(sca(dir(s.a, s.b), u)) < .1 && [b.a, b.c].some(m => hyp(mil(s.a, s.b), m) < t && Math.abs(sca([s.a[0] - m[0], s.a[1] - m[1]], u)) < .03); }
+/* toutes les zones qui sont des murs ; des bandes côte à côte sur leur longueur (marches, lames) n'en sont pas */
+function zonesMurs(g) {
+  const M = g.pleines.map(b => zone(g, b)).filter(z => { const { L, e } = bande(z); if (!(e > .03 && e < .62 && L > .1)) return false; const c = coeur(z); return c && !g.O.some(o => dedans(c, o)); }), rang = new Map(); M.forEach((z, i) => [z.b, ...z.trous].forEach(t => rang.set(t.n, i)));
+  const commun = M.map(() => new Map()); M.forEach((z, i) => [z.b, ...z.trous].forEach(t => t.f.forEach(h => { const j = rang.get(h.r.f); if (j != null && j !== i) commun[i].set(j, (commun[i].get(j) || 0) + hyp(g.P[h.i], g.P[h.j])); })));
+  return M.filter((z, i) => ![...commun[i]].some(([j, l]) => l > .5 * Math.min(bande(z).L, bande(M[j]).L) && l > 1.2 * bande(z).e));
+}
+/* une menuiserie posée ouvre le pochage de son mur ; ôtée, elle le referme. o : le milieu de l'ouverture */
+function repoche(items, o, ote) {
+  const V = items.filter(i => i.poche); if (!V.length) return items; const g = graphe(items, .01), base = q => { const { col, lw, ls, arr, floor, hf } = q; return { col, lw, ls, arr, floor, hf }; };
+  if (!ote) return items.flatMap(q => { if (!q.poche || !dansPoche(q, o)) return [q]; const s = nappe(q).s, vide = g.O.reduce((x, r) => x + (dedans(o, r) ? Math.abs(aire(r)) : 0), 0), Z = g.pleines.map(b => zone(g, b)).filter(z => { const c = coeur(z); return c && dansPoche(q, c) && !g.O.some(r => dedans(c, r)); }), t = Z.reduce((x, z) => x + z.s, 0); return Z.length && t < s + .02 && t > s - 1.3 * vide - .02 ? Z.map(z => remplit(g, z, base(q))) : [q]; });
+  const z = zoneAu(g, o); if (!z) return items; const L = V.filter(q => { const c = nappe(q).E.some(e => { const u = dir(e.a, e.b), m = mil(e.a, e.b); return z.dans([m[0] - u[1] * .004, m[1] + u[0] * .004]) && dansPoche(q, [m[0] - u[1] * .004, m[1] + u[0] * .004]) || z.dans([m[0] + u[1] * .004, m[1] - u[0] * .004]) && dansPoche(q, [m[0] + u[1] * .004, m[1] - u[0] * .004]); }); return c; });
+  if (!L.length || L.reduce((s, q) => s + nappe(q).s, 0) < .5 * z.s) return items; let mis = false; return items.flatMap(q => { if (L.indexOf(q) < 0) return [q]; if (mis) return []; mis = true; return [remplit(g, z, base(q))]; });
+}
+/* ---------- 7. un mur poché, lu sans deviner : les bords de la zone sont ses deux faces ---------- */
+function mursPoches(n, B) {
+  const S = n.E, W = [], pris = S.map(() => []), libre = (i, a, b) => pris[i].every(p => Math.min(b, p[1]) - Math.max(a, p[0]) < .3 * (b - a)), C = [], bout = S.map(s => B.some(b => jambage(s, b)));
+  for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) { if (bout[i] || bout[j]) continue; const r = parallele(S[i], S[j]); if (!r) continue; const e = Math.abs(r.d), o = r.r1 - r.r0; if (e < .03 || e > MINCE || o < (S[i].c && S[j].c ? .5 * Math.min(r.L, r.s1 - r.s0) : Math.min(.8 * e, .04))) continue; const m = va(S[i].a, r.u, (r.r0 + r.r1) / 2), c = f => [m[0] - r.u[1] * r.d * f, m[1] + r.u[0] * r.d * f]; if (o < .8 * e && !bout.some(Boolean) || ![.1, .5, .9].every(f => n.dans(c(f)))) continue; C.push({ i, j, e, r }); }
+  C.sort((a, b) => a.e - b.e).forEach(({ i, j, e, r }) => { const p = S[i], q = S[j], u = r.u, rev = parallele(q, p); if (!libre(i, r.r0, r.r1) || !libre(j, rev.r0, rev.r1)) return; pris[i].push([r.r0, r.r1]); pris[j].push([rev.r0, rev.r1]);
+    const g = 1.7 * e, s0 = Math.abs(r.s0) < g ? r.s0 / 2 : r.r0, s1 = Math.abs(r.s1 - r.L) < g ? (r.s1 + r.L) / 2 : r.r1, m = [-u[1] * r.d / 2, u[0] * r.d / 2], at = s => { const x = va(p.a, u, s); return [x[0] + m[0], x[1] + m[1]]; }; W.push({ a: at(s0), b: at(s1), ep: e, c: p.c && q.c }); });
+  return W;
+}
+/* les traits qui bordent un pochage sont déjà lus : on ne garde que ce qui en dépasse */
+function horsPoche(S, E) {
+  const suit = (s, e) => e.c && Math.abs(e.o.r - s.o.r) < .02 && hyp([e.o.cx, e.o.cz], [s.o.cx, s.o.cz]) < .02 && ecart(mil(s.a, s.b), e.a, e.b) < .06 + .012 * s.o.r;
+  return S.flatMap(s => { if (s.c) return E.some(e => suit(s, e)) ? [] : [s]; const L = hyp(s.a, s.b), u = dir(s.a, s.b), I = []; E.forEach(e => { const r = parallele(s, e); if (r && Math.abs(r.d) < .02 && r.r1 > r.r0) I.push([r.r0, r.r1]); }); if (!I.length) return [s]; const R = []; let t = 0; I.sort((a, b) => a[0] - b[0]).concat([[L, L]]).forEach(([a, b]) => { if (a - t > .3) R.push({ ...s, a: va(s.a, u, t), b: va(s.a, u, a) }); t = Math.max(t, b); }); return R; });
+}
+
+Object.assign(T, { lire, applique, bloc, graphe, zoneAu, zonesMurs, coeur, remplit, repoche, dansPoche });
 })();
