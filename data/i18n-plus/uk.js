@@ -5296,5 +5296,6 @@ BPO_I18N_PLUS("uk",{
 "Importez d'abord un dessin.":"Спочатку імпортуйте креслення.",
 "Cette distance ne convient pas. Vérifiez les deux points.":"Ця відстань не підходить. Перевірте обидві точки.",
 "Ce fichier ne se lit pas. Choisissez une image ou un PDF.":"Цей файл не читається. Виберіть зображення або PDF.",
-"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"Модуль читання PDF не завантажився. Імпортуйте зображення JPG або PNG."
+"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"Модуль читання PDF не завантажився. Імпортуйте зображення JPG або PNG.",
+"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Стрілки: йти, із Shift — удвічі швидше. Перетягування мишею: дивитися. Пробіл: злетіти. Esc: вийти."
 });

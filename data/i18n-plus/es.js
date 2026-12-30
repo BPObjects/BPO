@@ -5171,5 +5171,6 @@ BPO_I18N_PLUS("es",{
 "Importez d'abord un dessin.":"Importe primero un dibujo.",
 "Cette distance ne convient pas. Vérifiez les deux points.":"Esta distancia no es válida. Compruebe los dos puntos.",
 "Ce fichier ne se lit pas. Choisissez une image ou un PDF.":"Este archivo no se puede leer. Elija una imagen o un PDF.",
-"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"El lector de PDF no se ha cargado. Importe mejor una imagen JPG o PNG."
+"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"El lector de PDF no se ha cargado. Importe mejor una imagen JPG o PNG.",
+"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Flechas: caminar, el doble de rápido con Mayús. Arrastrar el ratón: mirar. Espacio: volar. Esc: salir."
 });

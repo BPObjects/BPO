@@ -5243,5 +5243,6 @@ BPO_I18N_PLUS("ru",{
 "Importez d'abord un dessin.":"Сначала импортируйте чертёж.",
 "Cette distance ne convient pas. Vérifiez les deux points.":"Это расстояние не подходит. Проверьте обе точки.",
 "Ce fichier ne se lit pas. Choisissez une image ou un PDF.":"Этот файл не читается. Выберите изображение или PDF.",
-"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"Модуль чтения PDF не загрузился. Импортируйте изображение JPG или PNG."
+"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"Модуль чтения PDF не загрузился. Импортируйте изображение JPG или PNG.",
+"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Стрелки: идти, с Shift — вдвое быстрее. Перетаскивание мышью: смотреть. Пробел: взлететь. Esc: выйти."
 });

@@ -5236,5 +5236,6 @@ BPO_I18N_PLUS("ja",{
 "Importez d'abord un dessin.":"先に図面をインポートしてください。",
 "Cette distance ne convient pas. Vérifiez les deux points.":"この距離は使えません。2 点を確認してください。",
 "Ce fichier ne se lit pas. Choisissez une image ou un PDF.":"このファイルは読み込めません。画像または PDF を選んでください。",
-"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"PDF リーダーを読み込めませんでした。JPG または PNG 画像をインポートしてください。"
+"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"PDF リーダーを読み込めませんでした。JPG または PNG 画像をインポートしてください。",
+"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"矢印キー：歩く（Shift で2倍の速さ）。ドラッグ：見回す。スペース：飛ぶ。Esc：終了。"
 });

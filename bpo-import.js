@@ -1308,7 +1308,7 @@
   function bindWalk() {
     var vp = doc.getElementById('vp'); if (!vp || doc.getElementById('bpoWalkBtn')) return;
     var btn = doc.createElement('button'); btn.id = 'bpoWalkBtn'; btn.className = 'vp-btn'; btn.textContent = 'Se déplacer';
-    btn.title = 'Flèches : marcher. Souris glissée : regarder. Espace : s\'envoler. Échap : quitter.';
+    btn.title = 'Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s\'envoler. Échap : quitter.';
     btn.style.cssText = 'left:14px;bottom:14px;top:auto;right:auto;width:auto;padding:0 10px;';
     btn.onclick = function () { if (glob.BPO_mobile && glob.BPO_mobile.marche) glob.BPO_mobile.marche(); }; vp.appendChild(btn);
   }

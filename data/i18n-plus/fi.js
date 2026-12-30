@@ -5419,5 +5419,6 @@ BPO_I18N_PLUS("fi",{
 "Importez d'abord un dessin.":"Tuo ensin piirros.",
 "Cette distance ne convient pas. Vérifiez les deux points.":"Tämä etäisyys ei käy. Tarkista molemmat pisteet.",
 "Ce fichier ne se lit pas. Choisissez une image ou un PDF.":"Tiedostoa ei voi lukea. Valitse kuva tai PDF.",
-"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"PDF-lukija ei latautunut. Tuo sen sijaan JPG- tai PNG-kuva."
+"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"PDF-lukija ei latautunut. Tuo sen sijaan JPG- tai PNG-kuva.",
+"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Nuolinäppäimet: kävele, Vaihto pohjassa kaksi kertaa nopeammin. Vedä hiirellä: katsele. Välilyönti: lennä. Esc: lopeta."
 });

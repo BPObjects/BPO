@@ -5302,5 +5302,6 @@ BPO_I18N_PLUS("ar",{
 "Importez d'abord un dessin.":"استورد رسمًا أولًا.",
 "Cette distance ne convient pas. Vérifiez les deux points.":"هذه المسافة غير مناسبة. تحقق من النقطتين.",
 "Ce fichier ne se lit pas. Choisissez une image ou un PDF.":"تعذّرت قراءة هذا الملف. اختر صورة أو ملف PDF.",
-"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"لم يتم تحميل قارئ PDF. استورد صورة JPG أو PNG بدلًا من ذلك."
+"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"لم يتم تحميل قارئ PDF. استورد صورة JPG أو PNG بدلًا من ذلك.",
+"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"الأسهم: المشي، وبضعف السرعة مع Shift. سحب الفأرة: النظر. المسافة: التحليق. Esc: الخروج."
 });

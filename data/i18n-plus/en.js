@@ -5089,5 +5089,6 @@ BPO_I18N_PLUS("en",{
 "Importez d'abord un dessin.":"Import a drawing first.",
 "Cette distance ne convient pas. Vérifiez les deux points.":"This distance does not work. Check the two points.",
 "Ce fichier ne se lit pas. Choisissez une image ou un PDF.":"This file cannot be read. Choose an image or a PDF.",
-"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"The PDF reader did not load. Import a JPG or PNG image instead."
+"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"The PDF reader did not load. Import a JPG or PNG image instead.",
+"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Arrow keys: walk, twice as fast with Shift. Drag the mouse: look around. Space: fly. Esc: exit."
 });

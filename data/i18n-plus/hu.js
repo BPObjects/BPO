@@ -5286,5 +5286,6 @@ BPO_I18N_PLUS("hu",{
 "Importez d'abord un dessin.":"Először importáljon egy rajzot.",
 "Cette distance ne convient pas. Vérifiez les deux points.":"Ez a távolság nem megfelelő. Ellenőrizze a két pontot.",
 "Ce fichier ne se lit pas. Choisissez une image ou un PDF.":"Ez a fájl nem olvasható. Válasszon képet vagy PDF-et.",
-"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"A PDF-olvasó nem töltődött be. Importáljon inkább JPG- vagy PNG-képet."
+"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"A PDF-olvasó nem töltődött be. Importáljon inkább JPG- vagy PNG-képet.",
+"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Nyilak: séta, Shifttel kétszer gyorsabban. Egér húzása: körülnézés. Szóköz: repülés. Esc: kilépés."
 });

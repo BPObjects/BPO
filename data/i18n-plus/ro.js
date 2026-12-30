@@ -5365,5 +5365,6 @@ BPO_I18N_PLUS("ro",{
 "Importez d'abord un dessin.":"Importați mai întâi un desen.",
 "Cette distance ne convient pas. Vérifiez les deux points.":"Distanța nu se potrivește. Verificați cele două puncte.",
 "Ce fichier ne se lit pas. Choisissez une image ou un PDF.":"Acest fișier nu poate fi citit. Alegeți o imagine sau un PDF.",
-"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"Cititorul de PDF nu s-a încărcat. Importați mai degrabă o imagine JPG sau PNG."
+"Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"Cititorul de PDF nu s-a încărcat. Importați mai degrabă o imagine JPG sau PNG.",
+"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Săgeți: mers, de două ori mai repede cu Maj. Trage cu mouse-ul: privește. Spațiu: zbor. Esc: ieșire."
 });
