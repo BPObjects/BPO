@@ -13,21 +13,21 @@ if (typeof window === 'undefined' || window.BPO_parcours) return;
 var A = window.BPO_hanim, R = window.BPO_roule, M = window.BPO_hmarche, prise = null, bar = null, MIN = .12, vuC = { k: '' };
 if (!A || !A.rayon || !M) { console.warn('[parcours] personnages absents'); return; }
 function tel() { return document.documentElement.classList.contains('tel'); }
-function modifiable(it) { var a = it && !it.group && it.anim; if (!a || !a.trace || a.trace.length < 2) return false; return it.mode === 'humain' || !!R && R.genre(it) === 'trace'; }
+function modifiable(it) { var a = it && !it.group && it.anim; if (!a || !a.trace || a.trace.length < 2) return false; return /^(humain|animalvif)$/.test(it.mode) || !!R && R.genre(it) === 'trace'; }
 function etat() { var e = typeof SCN_PEDIT !== 'undefined' && SCN_PEDIT; return e && e.parcours ? e : null; }
 function objet() { var e = etat(), it = e && MODE === 'scene' && WGL.gActive && SCENE.sel === e.ix && scnSel().length === 1 && !A.dessin() && !A._J.on ? SCENE.instances[e.ix] : null; return modifiable(it) ? it : null; }
 function hyp(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
-function vole(it) { return !!(R && it.mode !== 'humain' && R.vole(it)); }
+function vole(it) { return !!(R && !/^(humain|animalvif)$/.test(it.mode) && R.vole(it)); }
 function pied(x, z, y) { try { return BPO_mobile.pied(x, z, y); } catch (e) { return y; } }
 
 /* ==================== lecture : points et courbe, en metres dans la scene ==================== */
 /* un personnage porte par un vehicule ou un meuble marche a plat : meme regle que porte() de bpo-humains-anim.js */
 function porte(it) { var y = (it.y || 0) / 100, x = (it.x || 0) / 100, z = (it.z || 0) / 100; if (y - pied(x, z, y) < .3 || y < .3) return false; return SCENE.instances.some(function (o) { if (!o || o === it || !/^(vehicule|furn|meuble|cuisine|fabprod)$/.test(o.mode)) return false; try { var b = scnBBox(o); return x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1; } catch (e) { return false; } }); }
-function suit(it) { if (it.anim.plat || !window.BPO_mobile || !BPO_mobile.pied) return false; if (it.mode === 'humain') return !porte(it); var J = R.trajet(it); return !!(J && J.suit); }
+function suit(it) { if (it.anim.plat || !window.BPO_mobile || !BPO_mobile.pied) return false; if (/^(humain|animalvif)$/.test(it.mode)) return !porte(it); var J = R.trajet(it); return !!(J && J.suit); }
 function points(it) { var X = (it.x || 0) / 100, Z = (it.z || 0) / 100; return it.anim.trace.map(function (p) { return [X + p[0] / 100, Z + p[1] / 100]; }); }
 /* la courbe suivie, [x, z, y] : celle que le module d'animation dessine */
 function courbe(it) {
-  if (it.mode !== 'humain') return R.trace(it) || [];
+  if (!/^(humain|animalvif)$/.test(it.mode)) return R.trace(it) || [];
   var a = it.anim, k = [it.x, it.y, it.z, a.boucle, a.plat, A.cleSol(), JSON.stringify(a.trace)].join(); if (vuC.k === k) return vuC.C;
   var C = M.chemin(points(it), !!a.boucle), P = [], s = suit(it), y = (it.y || 0) / 100, X = (it.x || 0) / 100, Z = (it.z || 0) / 100, m = 1e9, k0 = 0, i, d, p;
   if (C) { P = C.filter(function (_, i) { return i % 6 === 0; }).map(function (p) { return [p[0], p[1], y]; }); if (s) { for (i = 0; i < P.length; i++) { d = Math.hypot(P[i][0] - X, P[i][1] - Z); if (d < m) { m = d; k0 = i; } } for (i = 0; i < P.length; i++) { p = P[(k0 + i) % P.length]; p[2] = y = pied(p[0], p[1], y); } } }
@@ -43,21 +43,21 @@ function lit(it) { var a = it.anim, P = points(it), n = P.length, C = courbe(it)
 
 /* ==================== ecriture ==================== */
 function photo(it) { return { anim: it.anim, x: it.x, y: it.y, z: it.z, rotY: it.rotY }; }
-function remet(it, f) { it.anim = f.anim; it.x = f.x; it.y = f.y; it.z = f.z; it.rotY = f.rotY; if (it.mode !== 'humain') R.refait(it); }
-function ecrit(it, T, o) { it.anim = Object.assign({}, it.anim, { trace: T }); if (o && o.ouvre) { if (it.mode === 'humain') delete it.anim.boucle; else it.anim.boucle = 0; } if (it.mode !== 'humain') R.refait(it); }
+function remet(it, f) { it.anim = f.anim; it.x = f.x; it.y = f.y; it.z = f.z; it.rotY = f.rotY; if (!/^(humain|animalvif)$/.test(it.mode)) R.refait(it); }
+function ecrit(it, T, o) { it.anim = Object.assign({}, it.anim, { trace: T }); if (o && o.ouvre) { if (/^(humain|animalvif)$/.test(it.mode)) delete it.anim.boucle; else it.anim.boucle = 0; } if (!/^(humain|animalvif)$/.test(it.mode)) R.refait(it); }
 /* l'objet change de depart (dx, dz en cm, dh en hauteur de vol) : les autres points gardent leur place dans la scene */
 function depart(it, T, dx, dz, dh) { it.x = (it.x || 0) + dx; it.z = (it.z || 0) + dz; if (dh) it.y = (it.y || 0) + dh; return T.map(function (p) { var q = [p[0] - dx, p[1] - dz]; if (p.length > 2) q.push(p[2] - (dh || 0)); return q; }); }
 /* point k amene en w (metres, scene). Faux si deux points se toucheraient : une etape de longueur nulle n'a pas de direction */
 function amene(it, k, w) { var T = it.anim.trace, n = T.length, P = points(it), f = it.anim.boucle && n > 2, v = [k > 0 ? k - 1 : f ? n - 1 : -1, k < n - 1 ? k + 1 : f ? 0 : -1], dx, dz; if (v.some(function (j) { return j >= 0 && hyp(P[j], w) < MIN; })) return false; dx = Math.round((w[0] - P[k][0]) * 100); dz = Math.round((w[1] - P[k][1]) * 100); if (!dx && !dz) return true;
   if (k) T = T.map(function (p, j) { return j === k ? [p[0] + dx, p[1] + dz].concat(p.slice(2)) : p; }); else { T = depart(it, T, dx, dz); T[0] = it.anim.trace[0]; }
-  ecrit(it, T); if (!k && suit(it)) it.y = Math.round(pied((it.x || 0) / 100, (it.z || 0) / 100, (it.y || 0) / 100) * 100); if (it.mode !== 'humain') R.refait(it); return true; }
+  ecrit(it, T); if (!k && suit(it)) it.y = Math.round(pied((it.x || 0) / 100, (it.z || 0) / 100, (it.y || 0) / 100) * 100); if (!/^(humain|animalvif)$/.test(it.mode)) R.refait(it); return true; }
 /* un point de plus au milieu de l'etape k, sur la courbe : elle ne bouge presque pas */
 function ajoute(it, h) { var T = it.anim.trace.slice(), q = [Math.round(h.p[0] * 100 - (it.x || 0)), Math.round(h.p[1] * 100 - (it.z || 0))]; if (h.l < 2 * MIN) return -1; if (vole(it)) q.push(Math.round(h.p[2] * 100 - (it.y || 0))); T.splice(h.k + 1, 0, q); ecrit(it, T); return h.k + 1; }
 function ote(it, k) { var T = it.anim.trace, n = T.length, a, b; if (n < 3 || k < 0 || k >= n) return false; if (k) T = T.filter(function (_, j) { return j !== k; }); else { a = T[0]; b = T[1]; T = depart(it, T.slice(1), b[0] - a[0], b[1] - a[1], (b[2] || 0) - (a[2] || 0)); }
   ecrit(it, T, { ouvre: n - 1 < 3 }); if (!k && suit(it)) it.y = Math.round(pied((it.x || 0) / 100, (it.z || 0) / 100, (it.y || 0) / 100) * 100); return true; }
 /* au relacher : un vehicule se remet dans l'axe de son depart, puis l'application note le changement */
 function fini(it) {
-  if (it.mode !== 'humain') { R.refait(it); var T = R.trajet(it), H = R._E.get(it), q, e; if (T && H) { q = R._k.lit(T, H.u0); e = R._k.euler(q.cap, 0, 0, T.G.av)[1]; it.rotY = Math.round(((e % 360) + 360) % 360 * 10) % 3600 / 10; if (T.suit) it.y = Math.round(q.y * 100); R.refait(it); } }
+  if (!/^(humain|animalvif)$/.test(it.mode)) { R.refait(it); var T = R.trajet(it), H = R._E.get(it), q, e; if (T && H) { q = R._k.lit(T, H.u0); e = R._k.euler(q.cap, 0, 0, T.G.av)[1]; it.rotY = Math.round(((e % 360) + 360) % 360 * 10) % 3600 / 10; if (T.suit) it.y = Math.round(q.y * 100); R.refait(it); } }
   try { undoSchedule(); } catch (x) {} try { bpoAutoSaveSoon(); } catch (x) {} try { BPO_ambiance.relit(); } catch (x) {} try { DIRTY = true; buildSceneUI(); scnRenderRAF(); drawGizov(); } catch (x) {} }
 
 /* ==================== la vue ==================== */
@@ -107,7 +107,7 @@ function barre() { var it = objet(), E = etat(); if (!it) { if (bar) { bar.remov
   /* sans la palette de l'heure, « Animer » est en bas de la vue : la barre se pose au-dessus */
   var h = document.getElementById('bpo-hanim'), V = bar.parentNode.getBoundingClientRect(), bas = tel() ? 84 : 100, q = h && h.offsetHeight ? h.getBoundingClientRect() : null; if (q) bas = Math.max(bas, Math.round(V.bottom - q.top) + 8); if (bar.bas !== bas) { bar.bas = bas; bar.style.bottom = bas + 'px'; }
   var non = !(E.parcours.sel >= 0 && it.anim.trace.length > 2); if (bar.sup.disabled !== non) { bar.sup.disabled = non; bar.sup.style.opacity = non ? .45 : 1; bar.sup.style.cursor = non ? 'default' : 'pointer'; } }
-function carte() { var ix = SCENE.sel, it = ix >= 0 ? SCENE.instances[ix] : null, d = document.getElementById(it && it.mode === 'humain' ? 'hanimUI' : 'rouleUI'); if (!d || !modifiable(it) || scnSel().length !== 1 || !WGL.gActive || A.dessin()) return; var on = !!objet() && etat().ix === ix, b = document.createElement('button'), r = d.querySelector('button.tex-none');
+function carte() { var ix = SCENE.sel, it = ix >= 0 ? SCENE.instances[ix] : null, d = document.getElementById(it && /^(humain|animalvif)$/.test(it.mode) ? 'hanimUI' : 'rouleUI'); if (!d || !modifiable(it) || scnSel().length !== 1 || !WGL.gActive || A.dessin()) return; var on = !!objet() && etat().ix === ix, b = document.createElement('button'), r = d.querySelector('button.tex-none');
   b.id = 'parcoursModif'; b.type = 'button'; b.className = 'tex-none' + (on ? ' on' : ''); b.style.cssText = 'width:100%;font-size:11px;padding:6px;'; b.textContent = on ? 'Terminer' : 'Modifier le tracé dans la vue'; b.onclick = function () { if (on) fin(); else debut(ix); }; if (r) r.parentNode.insertBefore(b, r); else d.appendChild(b);
   if (on) { var n = document.createElement('div'); n.style.cssText = 'font-size:11px;color:var(--dm);line-height:1.45;'; n.textContent = 'Tirez un point pour le déplacer, + pour en ajouter un'; b.parentNode.insertBefore(n, b.nextSibling); } }
 

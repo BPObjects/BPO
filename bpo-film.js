@@ -85,7 +85,7 @@ function occupe() { return !!(A || FAB); }
 function amb() { var c = $('ambcv'); return !!c && c.style.display !== 'none'; }
 function doigt() { return matchMedia('(pointer:coarse)').matches; }
 /* personnages, et vehicules qui suivent un trajet (bpo-roule.js) */
-function suivable(i) { return !!i && !i.group && (i.mode === 'humain' || !!(window.BPO_roule && BPO_roule.genre(i))); }
+function suivable(i) { return !!i && !i.group && (/^(humain|animalvif)$/.test(i.mode) || !!(window.BPO_roule && BPO_roule.genre(i))); }
 function suivi() { if (!enScene()) return null; for (var i = 0; i < SCENE.instances.length; i++) if (SCENE.instances[i] && SCENE.instances[i].suivi && suivable(SCENE.instances[i])) return SCENE.instances[i]; return null; }
 function vise() { var i = suivi(); return i ? HA.ou(i) : null; }
 function applique(q) { var c = G.WGL.cam, d = [-Math.sin(q.ph) * Math.sin(q.th), -Math.cos(q.ph), -Math.sin(q.ph) * Math.cos(q.th)]; c.r = q.r; c.th = q.th; c.ph = q.ph; c.tx = q.x + d[0] * q.r; c.ty = q.y + d[1] * q.r; c.tz = q.z + d[2] * q.r; }
