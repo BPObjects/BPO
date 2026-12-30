@@ -1,5 +1,8 @@
 /* BPO - PETITE INTRO DE L'ARRIVEE (30/12/2026, demande d'AL) : sur la scene vide du bord de mer, des objets se dessinent au trait et
    changent de cotes, et une ligne de repere orange les relie aux vrais boutons (catalogue, reglages, heure, oeil). Une quinzaine de secondes.
+   PUIS (demande d'AL, 30/12) « Ma bibliotheque » se deplie a sa place, une fleche y prend une table et la glisse dans la scene ; huit secondes.
+   Au telephone, ou l'on ne glisse pas, un doigt touche « Ajouter a la scene ». Le volet et ses fiches sont dessines : la vraie bibliotheque
+   ne s'ouvre pas, et celle d'un nouveau venu est vide.
    REGLES
    - a chaque arrivee par bpo-arrivee.js (demande d'AL, 30/12) ; apres le film et apres les portes de l'accueil, jamais par-dessus.
      On la revoit par Tutoriels, « Revoir l'intro » ;
@@ -23,9 +26,9 @@ function langue() { var l = typeof W.LANG === 'string' ? W.LANG : 'fr'; return l
 function textes() {
   var l = langue(); if (l === 'fr') { TX = null; lgTX = 'fr'; return Promise.resolve(); }
   if (l === lgTX) return Promise.resolve();
-  return fetch('data/visite/textes.json?v=20261230a').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (T) { TX = T[l] || T.en; lgTX = T[l] ? l : 'en'; }, function () { TX = null; lgTX = 'fr'; });
+  return fetch('data/visite/textes.json?v=20261230b').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (T) { TX = T[l] || T.en; lgTX = T[l] ? l : 'en'; }, function () { TX = null; lgTX = 'fr'; });
 }
-function t(k) { var s = TX && TX[k]; return s || k.replace(/'/g, '\u2019').replace(/ ([:?!])/g, '\u00a0$1'); }
+function t(k) { var s = TX && TX[k]; return s || k.replace(/'/g, '\u2019').replace(/-(?=(le|en)\b)/g, '-\u2060').replace(/ ([:?!])/g, '\u00a0$1'); }
 
 /* ---- etapes : texte, dessin, bouton sur ordinateur, bouton au telephone ---- */
 var ETAPES = [
@@ -33,8 +36,14 @@ var ETAPES = [
   ["Escalier, fenêtre, mur : réglez chaque cote.", escalier, '#ckR-construction', '#telOng [data-o=reg]'],
   ['Meublez : tables, armoires, cuisines.', table, '#ckR-mobilier', '#telOng [data-o=cat]'],
   ["Changez l'heure, le temps et le décor.", null, '#amb-h', '#amb-h'],
-  ["L'œil : une photo, un film, ou une question à BPO.", photo, '#ckOeil', '#ctOeil']
+  ["L'œil : une photo, un film, ou une question à BPO.", photo, '#ckOeil', '#ctOeil'],
+  ['Ma bibliothèque garde vos objets.', biblio, '#ckR-biblio', '#telOng [data-o=lib]', [8600, 6200]]
 ];
+/* les textes suivants de la derniere etape : a partir de quelle part du temps (ordinateur, telephone), puis le texte de chacun */
+var SUITE = [[[.36, .19], 'Prenez-en un, glissez-le dans la scène.', "Touchez « {b} » : l'objet s'y pose."], [[.76, 1], 'Lâchez : il est posé.', '']];
+function app(s) { try { return typeof W.trI18N === 'function' ? W.trI18N(s) : s; } catch (e) { return s; } }   /* un mot de l'app, dans sa langue */
+function ajouter() { return app('\u2795 Ajouter à la scène').replace(/^\u2795\s*/, ''); }
+function dit(q, v) { var s = t(q.e[0]); if (q.e[1] === biblio) SUITE.forEach(function (x) { var k = x[tel() ? 2 : 1]; if (k && v >= x[0][+tel()]) s = t(k).replace('{b}', ajouter()); }); return s; }
 function cadre(e) { var r = e && e.getBoundingClientRect(); return r && r.width > 4 && r.height > 4 ? r : null; }
 function vise(e) {   /* le bouton de l'etape, s'il est la et que rien ne le couvre */
   var b = D.querySelector(e[tel() ? 3 : 2]), r = cadre(b), x, y, p;
@@ -62,7 +71,7 @@ function Trait(g, k, ox, oy) {   /* k : pixels par metre ; (ox, oy) : ou tombe l
       T.face([[x + w, y, z], [x + w, y, z + d], [x + w, y + h, z + d], [x + w, y + h, z]], f);
       T.face([[x, y + h, z], [x + w, y + h, z], [x + w, y + h, z + d], [x, y + h, z + d]], f);
     },
-    cote: function (a, b, dec, txt) {   /* cote orange : a, b ; dec : decalage vers l'exterieur */
+    cote: function (a, b, dec, txt) { if (g.sansCote) return;   /* cote orange : a, b ; dec : decalage vers l'exterieur */
       var p = P([a[0] + dec[0], a[1] + dec[1], a[2] + dec[2]]), q = P([b[0] + dec[0], b[1] + dec[1], b[2] + dec[2]]), dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, m, w;
       g.strokeStyle = OR; g.lineWidth = 1.5; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]);
       [p, q].forEach(function (c) { var u = 5; g.moveTo(c[0] - u * .7, c[1] + u * .7); g.lineTo(c[0] + u * .7, c[1] - u * .7); }); g.stroke();
@@ -106,13 +115,13 @@ function escalier(g, w, h, v) {
 function table(g, w, h, v) {
   var l = 1.2 + entre(v, .12, .72) * 1.6, p = .9, k = Math.min(w / 5.2, h / 3.9), T = Trait(g, k, w * .54 - (l - p) * C * k / 2, h * .56 - (l + p) * S * k / 2), n = 4, i;
   function chaise(x, z, av, a) {
-    if (a <= 0) return; g.globalAlpha = a; var c = .42, y = .45, d = (1 - a) * .25;
+    if (a <= 0) return; var a0 = g.globalAlpha; g.globalAlpha = a0 * a; var c = .42, y = .45, d = (1 - a) * .25;
     z += av ? d : -d;
     [[x, z], [x + c - .04, z], [x, z + c - .04], [x + c - .04, z + c - .04]].forEach(function (q) { T.boite(q[0], 0, q[1], .04, y, .04, .5); });
     if (!av) T.boite(x, y, z, c, .45, .04, .6);
     T.boite(x, y, z, c, .05, c, .75);
     if (av) T.boite(x, y + .05, z + c - .04, c, .42, .04, .6);
-    g.globalAlpha = 1;
+    g.globalAlpha = a0;
   }
   function place(i) { return .14 + i * .68; }
   function venue(i) { return borne((l - place(i) - .5) / .16); }
@@ -129,6 +138,63 @@ function photo(g, w, h, v, repos) {
   g.strokeStyle = 'rgba(16,17,20,.55)'; g.lineWidth = 5; coins(); g.strokeStyle = IV; g.lineWidth = 2; coins();
   g.strokeStyle = OR; g.beginPath(); g.arc(w / 2, h / 2, 13 - 4 * a, 0, 7); g.stroke();
   function coins() { g.beginPath(); [[m, m, 1, 1], [x1, m, -1, 1], [m, y1, 1, -1], [x1, y1, -1, -1]].forEach(function (c) { g.moveTo(c[0] + u * c[2], c[1]); g.lineTo(c[0], c[1]); g.lineTo(c[0], c[1] + u * c[3]); }); g.stroke(); }
+}
+
+/* ---- de la bibliotheque a la scene ---- */
+function maison(g, w, h) {
+  var T = Trait(g, Math.min(w / 9.4, h / 8.6), w * .47, h * .42), l = 5.6, d = 5, b = 2.8, f = 2;
+  T.boite(0, 0, 0, l, b, d); T.face([[l, b, 0], [l, b, d], [l, b + f, d / 2]]); T.face([[0, b, d], [l, b, d], [l, b + f, d / 2], [0, b + f, d / 2]], .72);
+}
+function objet(g, i, x, y, w, h) {   /* sans cotes, centre en (x, y) */
+  g.save(); g.translate(x - w / 2, y - h / 2); g.sansCote = 1; if (i === 0) escalier(g, w, h, .6); else if (i === 1) { g.translate(-.283 * w, -.2 * h); table(g, w * 1.45, h * 1.45, 0); } else maison(g, w, h); g.sansCote = 0; g.restore();
+}
+function arrondi(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function mot(g, s, x, y, f, c, max, au) {   /* un texte de l'app, serre s'il est long */
+  var k = 13, rtl = lgTX === 'ar'; g.font = f.replace('$', k); while (k > 9 && g.measureText(s).width > max) g.font = f.replace('$', --k);
+  g.direction = rtl ? 'rtl' : 'ltr'; g.fillStyle = c; g.textBaseline = 'middle'; g.textAlign = au ? 'center' : rtl ? 'right' : 'left'; g.fillText(s, au || !rtl ? x : x + max, y, max); g.direction = 'ltr';
+}
+var GRAS = '600 $px system-ui,"Segoe UI",sans-serif';
+function fiche(g, i, x, y, w, on) {   /* une fiche : vignette, nom, « Ajouter a la scene » ; 84 de haut */
+  arrondi(g, x, y, w, 84, 7); g.fillStyle = '#1b1d21'; g.fill(); g.strokeStyle = on ? OR : 'rgba(255,255,255,.17)'; g.lineWidth = on ? 2 : 1; g.stroke();
+  objet(g, i, x + 46, y + 42, 76, 66); mot(g, app(['Escalier', 'Table', 'Maison'][i]), x + 94, y + 23, GRAS, IV, w - 106);
+  arrondi(g, x + 94, y + 42, w - 104, 30, 5); g.strokeStyle = OR; g.lineWidth = 1; g.stroke(); mot(g, ajouter(), x + 94 + (w - 104) / 2, y + 57.5, GRAS, OR, w - 120, 1);
+}
+function fleche(g, x, y, tient) {   /* la souris ; tient : bouton enfonce */
+  if (tient > 0) { g.beginPath(); g.arc(x, y, 15, 0, 7); g.fillStyle = 'rgba(255,138,61,' + .4 * tient + ')'; g.fill(); }
+  g.beginPath(); [[0, 0], [0, 21], [5, 16.4], [8.6, 24], [12.2, 22.4], [8.7, 15], [15.3, 14.6]].forEach(function (p, i) { if (i) g.lineTo(x + p[0], y + p[1]); else g.moveTo(x, y); }); g.closePath();
+  g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#101114'; g.lineWidth = 1.5; g.stroke();
+}
+function onde(g, x, y, r, a) { if (a <= 0 || a >= 1) return; g.beginPath(); g.ellipse(x, y, r * (.5 + .6 * a), r * (.5 + .6 * a) * .5, 0, 0, 7); g.strokeStyle = OR; g.lineWidth = 2; g.globalAlpha = 1 - a; g.stroke(); g.globalAlpha = 1; }
+function biblio(g, w, h, v, repos) {
+  var q = J, Z = q.zone, V = q.volet, i, a; if (!V) { doigt(g, w, h, v, repos); return; }
+  /* le volet se deplie depuis le rail */
+  a = entre(v, .01, .11); g.save(); g.beginPath(); g.rect(V.x, V.y, V.w, V.h); g.clip(); g.translate((V.sens < 0 ? 1 : -1) * (1 - a) * V.w, 0);
+  g.fillStyle = '#101114'; g.fillRect(V.x, V.y, V.w, V.h); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(V.x, V.y + 38, V.w, 1); g.fillRect(V.sens < 0 ? V.x : V.x + V.w - 1, V.y, 1, V.h);
+  mot(g, app('Ma bibliothèque'), V.x + 12, V.y + 20, GRAS, IV, V.w - 24);
+  for (i = 0; i < V.n; i++) { a = entre(v, .09 + i * .035, .17 + i * .035); g.globalAlpha = a; fiche(g, i, V.x + 10, V.y + 50 + i * 92 + (1 - a) * 12, V.w - 20, i === 1 && v > .41 && v < .77 && !repos); g.globalAlpha = 1; }
+  g.restore();
+  /* la fleche vient, prend la table, l'emmene et la lache */
+  var A = [V.x + 56, V.y + 184], B = [Z.x + Z.w / 2, Z.y + Z.h * .52], D0 = [Z.x + Z.w * .3, Z.y + Z.h * .85], va = entre(v, .24, .39), m = repos ? 1 : entre(v, .46, .74), tenu = entre(v, .41, .44) * (1 - entre(v, .765, .79)), c = [(A[0] + B[0]) / 2, Math.min(A[1], B[1]) - Math.min(70, Z.h * .22)], p, k, n = 0;
+  function sur(u) { var o = 1 - u; return [o * o * A[0] + 2 * o * u * c[0] + u * u * B[0], o * o * A[1] + 2 * o * u * c[1] + u * u * B[1]]; }
+  p = m > 0 ? sur(m) : [D0[0] + (A[0] - D0[0]) * va, D0[1] + (A[1] - D0[1]) * va];
+  if (m > 0) {
+    a = repos ? 1 : 1 - entre(v, .8, .92); if (a > 0) { g.beginPath(); for (i = 0; i <= 40; i++) { k = sur(m * i / 40); if (i) g.lineTo(k[0], k[1]); else g.moveTo(k[0], k[1]); } g.setLineDash([7, 7]); g.globalAlpha = a; g.strokeStyle = 'rgba(16,17,20,.55)'; g.lineWidth = 5; g.stroke(); g.strokeStyle = OR; g.lineWidth = 2; g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+    n = entre(m, .12, .85); a = repos ? 1 : entre(v, .765, .8); onde(g, B[0], B[1] + Z.h * .16, Z.w * .42, repos ? 0 : (v - .775) / .13);
+    g.globalAlpha = .78 + .22 * a; objet(g, 1, p[0], p[1] - 9 * (1 - a) * n, 76 + (Z.w - 76) * n, 66 + (Z.h - 66) * n); g.globalAlpha = 1;
+  }
+  k = entre(v, .8, .9); a = repos ? 0 : entre(v, .23, .27); g.globalAlpha = a; if (a) fleche(g, p[0] + k * Z.w * .3, p[1] + k * Z.h * .34, tenu); g.globalAlpha = 1;
+}
+function doigt(g, w, h, v, repos) {   /* au telephone : la fiche, le doigt sur le bouton, la table dans la scene */
+  var l = Math.min(300, w - 8), x = (w - l) / 2, a = entre(v, .03, .13), b = [x + 94 + (l - 104) * .62, 62], u = entre(v, .22, .36), p = repos ? 1 : entre(v, .4, .43) * (1 - entre(v, .47, .5)), m = repos ? 1 : entre(v, .47, .62), H = h - 96;
+  g.globalAlpha = a; fiche(g, 1, x, 2 + (1 - a) * 14, l, p > 0 && !repos); g.globalAlpha = 1;
+  if (m > 0 && H > 60) { onde(g, w / 2, 92 + H * .68, w * .36, repos ? 0 : (v - .6) / .15); g.globalAlpha = m; objet(g, 1, w / 2, 92 + H * .52 - (1 - m) * 34, w, H); g.globalAlpha = 1; }
+  a = repos ? 1 : entre(v, .2, .26) * (1 - entre(v, .56, .64)); if (a <= 0) return;
+  g.globalAlpha = a; g.beginPath(); g.arc(b[0] + (1 - (repos ? 1 : u)) * 60, b[1] + (1 - (repos ? 1 : u)) * 120, 19 - 5 * p, 0, 7); g.fillStyle = 'rgba(255,255,255,' + (.35 + .3 * p) + ')'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.globalAlpha = 1;
+}
+function voletDe(s) {   /* ou s'ouvre la vraie bibliotheque : a la place du volet ouvert, sinon contre le rail */
+  var r = cadre(el('libPanel')) || cadre(el('sidebar')), v = cadre(el('vp')) || { left: s.x, right: s.x + s.w, top: s.y, height: s.h }, b = cadre(el('ckR-biblio')), d = !!b && b.left > innerWidth / 2, w;
+  if (r) return { x: r.left, y: r.top, w: r.width, h: r.height, sens: d ? -1 : 1, n: 3 };
+  w = Math.min(296, (v.right - v.left) * .46); return { x: d ? v.right - w : v.left, y: v.top, w: w, h: v.height, sens: d ? -1 : 1, n: 3, dessus: 1 };
 }
 
 /* ---- mise en place ---- */
@@ -169,8 +235,17 @@ function place() {   /* le texte en bas, le dessin au-dessus ; telephone couche 
     y = s.y + s.h - bas - hm; d = { w: Math.min(360, s.w - 16), h: Math.min(330, y - s.y - (fin ? 68 : haut ? 110 : 20)) }; d.x = s.x + (s.w - d.w) / 2; d.y = y - 12 - d.h;
   }
   m.style.left = Math.round(x) + 'px'; m.style.top = Math.round(y) + 'px'; d.petit = d.h < 90; d.h = Math.max(1, d.h); q.dess = d; q.dpr = dpr;
+  q.volet = null; q.zone = { x: 0, y: 0, w: d.w, h: d.h }; var z = d;
+  if (q.e && q.e[1] === biblio && !T) {   /* un seul dessin, du volet a la scene */
+    var V = voletDe(s), x0, y0;
+    if (V.dessus) { V.h = Math.min(V.h, y - 12 - V.y); l = V.sens < 0 ? d.x : Math.max(d.x, V.x + V.w + 12); d.w = (V.sens < 0 ? Math.min(d.x + d.w, V.x - 12) : d.x + d.w) - l; d.x = l; if (d.w < 150) d.petit = true; }
+    V.n = Math.max(2, Math.min(3, Math.floor((V.h - 50) / 92))); if (V.h < 240) d.petit = true;
+    x0 = Math.min(V.x, d.x); y0 = Math.min(V.y, d.y); z = { x: d.x, y: d.y, w: d.w, h: d.h };
+    q.zone = { x: d.x - x0, y: d.y - y0, w: d.w, h: d.h }; d = { x: x0, y: y0, w: Math.max(V.x + V.w, z.x + z.w) - x0, h: Math.max(V.y + V.h, z.y + z.h) - y0, petit: d.petit };
+    V.x -= x0; V.y -= y0; q.volet = V; q.dess = d;
+  }
   q.cv.style.cssText = 'left:' + d.x + 'px;top:' + d.y + 'px;width:' + d.w + 'px;height:' + d.h + 'px;opacity:' + (q.cv.style.opacity || 0); q.cv.width = Math.round(d.w * dpr); q.cv.height = Math.round(d.h * dpr);
-  q.ombre.style.left = d.x - d.w * .16 + 'px'; q.ombre.style.top = d.y - d.h * .1 + 'px'; q.ombre.style.width = d.w * 1.32 + 'px'; q.ombre.style.height = d.h * 1.25 + 'px';
+  q.ombre.style.left = z.x - z.w * .16 + 'px'; q.ombre.style.top = z.y - z.h * .1 + 'px'; q.ombre.style.width = z.w * 1.32 + 'px'; q.ombre.style.height = z.h * 1.25 + 'px';
 }
 function relie(b) {   /* l'anneau autour du bouton, et la ligne de repere, coudee, depuis le texte */
   var q = J, r = cadre(b), s = b.id === 'amb-h' ? cadre(el(tel() ? 'bpo-amb' : 'amb-s')) : null, g = s && tel() ? 0 : 4, m = q.mot.getBoundingClientRect(), x0, y0, x1, y1, a, c, bx, by, dx, dy, d, e;
@@ -198,12 +273,12 @@ function relie(b) {   /* l'anneau autour du bouton, et la ligne de repere, coude
 }
 
 /* ---- deroulement ---- */
-function joue() {
+function joue(k) {   /* k : a partir de quelle etape (bancs) */
   if (J) return true;
   var L = ETAPES.filter(vise), h, r, i, A = W.BPO_ambiance; if (L.length < 3) return false;
   h = D.createElement('div'); h.id = 'bpoVisite'; r = h.attachShadow({ mode: 'open' });
   r.innerHTML = '<style>' + CSS + '</style><div class="ombre"></div><canvas aria-hidden="true"></canvas><svg aria-hidden="true"><g></g></svg><div class="anneau"></div><div class="mot"><p role="status"></p><div class="bas"><span class="pas" aria-hidden="true"></span><button type="button"></button></div></div>';
-  J = { L: L, h: h, n: -1, t: 0, av: 0, repos: calme(), heure: A ? A.etat.h : 0, tH: 0, cv: r.querySelector('canvas'), ombre: r.querySelector('.ombre'), tr: r.querySelector('g'), an: r.querySelector('.anneau'), mot: r.querySelector('.mot'), p: r.querySelector('p'), pas: r.querySelector('.pas'), b: r.querySelector('button') };
+  J = { L: L, h: h, n: Math.min(k > 0 ? k : 0, L.length - 1) - 1, neuf: 1, t: 0, av: 0, repos: calme(), heure: A ? A.etat.h : 0, tH: 0, cv: r.querySelector('canvas'), ombre: r.querySelector('.ombre'), tr: r.querySelector('g'), an: r.querySelector('.anneau'), mot: r.querySelector('.mot'), p: r.querySelector('p'), pas: r.querySelector('.pas'), b: r.querySelector('button') };
   J.b.textContent = t('Passer'); J.b.onclick = function () { ferme(); }; J.mot.lang = lgTX; J.mot.dir = lgTX === 'ar' ? 'rtl' : 'ltr';
   for (i = 0; i < L.length; i++) J.pas.appendChild(D.createElement('i'));
   J.p.textContent = t(L[0][0]); D.body.appendChild(h);
@@ -211,14 +286,18 @@ function joue() {
   J.raf = requestAnimationFrame(image); return true;
 }
 function geste(e) { if (!J || e.target === J.h || /^(Shift|Control|Alt|Meta|Tab)$/.test(e.key || '')) return; ferme(); }
-function cale(e) { if (!J || J.n < 0) return; if (e) { clearTimeout(J.cale); J.cale = setTimeout(cale, 350); }   /* et une fois la page remise en place */
-  place(); var b = vise(J.L[J.n]); if (b) relie(b); else J.t = DUREE; }
+function cale(e) { if (!J || J.neuf) return; if (e) { clearTimeout(J.cale); J.cale = setTimeout(cale, 350); }   /* et une fois la page remise en place */
+  place(); var b = vise(J.L[J.n]); if (b) relie(b); else J.t = 1e9; }
 function etape() {
   var q = J, e, b, i; heureRend();
   do { q.n++; e = q.L[q.n]; b = e && vise(e); } while (e && !b);
   if (!e) { ferme(); return; }
-  q.t = 0; q.e = e; q.p.textContent = t(e[0]); q.p.style.opacity = 1; for (i = 0; i < q.pas.children.length; i++) q.pas.children[i].className = i <= q.n ? 'fait' : '';
+  q.t = 0; q.e = e; q.d = e[4] ? e[4][+tel()] : DUREE; q.p.style.minHeight = ''; reserve(q); q.p.textContent = q.dit = dit(q, 0); q.p.style.opacity = 1; for (i = 0; i < q.pas.children.length; i++) q.pas.children[i].className = i <= q.n ? 'fait' : '';
   q.cv.style.opacity = 0; place(); relie(b); q.cv.style.opacity = e[1] && !q.dess.petit ? 1 : 0; q.ombre.style.opacity = e[1] && e[1] !== photo && !q.dess.petit ? 1 : 0;
+}
+function reserve(q) {   /* la place du plus long des textes de l'etape : la boite ne bouge pas quand il change */
+  if (q.e[1] !== biblio) return; var h = 0, w = q.mot.style.width; q.p.style.minHeight = ''; if (!w) place();
+  [0].concat(SUITE.map(function (x) { return x[0][+tel()]; })).forEach(function (v) { q.p.textContent = dit(q, v); h = Math.max(h, q.p.offsetHeight); }); q.p.style.minHeight = h + 'px';
 }
 function heure(v) {   /* l'heure de la scene va et revient, en memoire seulement */
   var q = J, A = W.BPO_ambiance; if (!A || q.repos) return;
@@ -228,10 +307,11 @@ function heureRend() { var A = W.BPO_ambiance; if (J.bouge && A) { A.etat.h = J.
 function image(ms) {
   if (!J) return; var q = J, g, v; q.raf = requestAnimationFrame(image);
   if (!hors(q)) { ferme(); return; }
-  if (q.n < 0) { etape(); q.av = ms; return; }
-  q.t += Math.min(100, ms - q.av); q.av = ms; v = q.t / DUREE;
-  if (q.t >= DUREE) { etape(); return; }
-  if (v > .92) { q.p.style.opacity = 0; q.cv.style.opacity = 0; }
+  if (q.neuf) { q.neuf = 0; etape(); q.av = ms; return; }
+  q.t += Math.min(100, ms - q.av); q.av = ms; v = q.t / q.d;
+  if (q.t >= q.d) { etape(); return; }
+  if (q.dit !== dit(q, borne(v / .86))) { q.dit = dit(q, borne(v / .86)); q.p.textContent = q.dit; }
+  if (v > 1 - 250 / q.d) { q.p.style.opacity = 0; q.cv.style.opacity = 0; }
   if (!q.e[1]) { heure(v); return; }
   if (q.dess.petit) return;
   g = q.cv.getContext('2d'); g.setTransform(q.dpr, 0, 0, q.dpr, 0, 0); g.clearRect(0, 0, q.dess.w, q.dess.h); g.lineJoin = 'round'; g.lineCap = 'round'; g.globalAlpha = 1;
@@ -256,13 +336,13 @@ function guette() {
     if (devant || D.hidden) { bon = 0; return; }
     t0 = t0 || Date.now(); pret = hors() && A && (!A.etat.on || A.film.etat() === 'pret') && !R.classList.contains('ck-menu') && ETAPES.filter(vise).length >= 3;
     if (!pret) { bon = 0; return; }
-    if (++bon === 5) { fin(); textes().then(joue); }
+    if (++bon === 5) { fin(); textes().then(function () { joue(); }); }
   }, 250);
   function fin() { clearInterval(veille); veille = 0; D.removeEventListener('pointerdown', main, true); }
 }
 function revoit(e) {
   e.preventDefault(); if (W.BPO_flash) W.BPO_flash.ferme(); if (W.MODE !== 'scene') { var b = el('pt-scene'); if (b) b.click(); }
-  textes().then(function () { setTimeout(joue, 500); });
+  textes().then(function () { setTimeout(function () { joue(); }, 500); });
 }
 function lien() {   /* dans Tutoriels, au-dessus de « Toutes les videos » */
   var p = el('tutoPanel'), a; if (!p || el('visiteLien')) return;
@@ -272,6 +352,6 @@ function lien() {   /* dans Tutoriels, au-dessus de « Toutes les videos » */
   function nom() { textes().then(function () { a.textContent = t("Revoir l'intro"); }); }
 }
 function part() { lien(); if (W.BPO_ARRIVEE) guette(); }
-W.BPO_visite = { joue: function () { return textes().then(joue); }, ferme: ferme, enCours: function () { return J ? J.n : -1; }, attend: function () { return !!veille; } };   /* attend : elle va peut-etre se jouer (bpo-flash.js passe apres) */
+W.BPO_visite = { joue: function (k) { return textes().then(function () { return joue(k); }); }, ferme: ferme, enCours: function () { return J ? J.n : -1; }, attend: function () { return !!veille; } };   /* attend : elle va peut-etre se jouer (bpo-flash.js passe apres) */
 if (D.readyState === 'complete') part(); else W.addEventListener('load', part);
 })();
