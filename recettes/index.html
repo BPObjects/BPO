@@ -101,6 +101,10 @@ details[open]>.lg::before{transform:rotate(90deg);border-left-color:var(--am)}
 .pas b{font:400 20px/1.15 var(--ti);color:var(--am)}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;margin:0;user-select:all}
 .note{color:var(--dm);font-size:13px;margin-bottom:8px;user-select:none}
+/* publication d'origine, affichée par Instagram ; le dessin reste tant qu'elle n'a pas répondu */
+#film:not(.pret){height:0;overflow:hidden;border:0;opacity:0}
+#film iframe{display:block;width:100%;max-width:480px;margin:0 auto 14px;border:0;border-radius:9px;background:#fff}
+#recette:has(#film.pret[open])>.vg{display:none}
 .pied{color:var(--dm);font-size:12.5px;border-top:1px solid var(--ln);padding-top:12px;margin-top:4px}
 
 /* tableau de bord et œil */
@@ -184,7 +188,7 @@ body[data-v=recette] #haut{padding-bottom:0}
       <label class="lg"><i>Avec les étapes</i><small id="nfull"></small><input type="checkbox" role="switch" id="full"></label>
       <label class="lg"><i>30 minutes ou moins</i><small id="nfast"></small><input type="checkbox" role="switch" id="fast"></label>
       <details open><summary class="lg"><i>Cuisine d'origine</i><output id="oriNom">Toutes</output></summary><div class="corps" id="ori"></div></details>
-      <p class="pied">Chaque fiche résume la publication d'origine, dont l'auteur est cité et le lien conservé. Les vignettes sont des dessins, pas des photos du plat. Fiches rédigées automatiquement : en cas de doute sur une quantité, la publication fait foi.</p>
+      <p class="pied">Chaque fiche résume la publication d'origine, dont l'auteur est cité et le lien conservé. Les vignettes sont des dessins ; la vraie image, dans chaque fiche, vient d'Instagram. Fiches rédigées automatiquement : en cas de doute sur une quantité, la publication fait foi.</p>
     </section>
     <article id="recette" hidden></article>
   </aside>
@@ -228,7 +232,7 @@ const IC={
 const CATS=Object.keys(IC).slice(1),PAGE=48;
 const F={hasard:'M4 7.500A3.500 3.500 0 0 1 7.500 4h9A3.500 3.500 0 0 1 20 7.500v9a3.500 3.500 0 0 1-3.500 3.500h-9A3.500 3.500 0 0 1 4 16.500zM9 9h.01M15 15h.01M15 9h.01M9 15h.01',veg:'M12 20C5 18 4 10 5 4c8 0 14 3 14 9 0 5-4 6-7 5M5 4c3 5 6 9 7 16',chercher:'M17.500 11a6.500 6.500 0 1 1-13 0 6.500 6.500 0 0 1 13 0zM16 16l4.500 4.500',full:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',tout:'M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500',
 sms:'M4 5h16v11H11l-4.500 4v-4H4zM8 10.500h.01M12 10.500h.01M16 10.500h.01',wa:'M4 20l1.300-4A8 8 0 1 1 8.500 19zM9.500 8.500c-.5 3 3 6.500 6 6l.5-2-2-1-1 1c-1-.4-1.600-1-2-2l1-1-1-2z',mail:'M3.500 6h17v12h-17zM3.500 7l8.500 6 8.500-6',copier:'M9 8h10v12H9zM15 8V4H5v12h4',insta:'M4 8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM12 15.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM16.500 7.500h.01'};
-let R=[],H=[],max=PAGE,ouvert=null,retour=null,S={q:'',c:'',o:'',veg:false,fast:false,full:false,ck:'',ticks:{}};
+let R=[],H=[],max=PAGE,ouvert=null,retour=null,S={q:'',c:'',o:'',veg:false,fast:false,full:false,film:true,ck:'',ticks:{}};
 
 const dur=d=>d<60?d+' min':Math.floor(d/60)+' h'+(d%60?' '+String(d%60).padStart(2,'0'):'');
 const pub=r=>r.u.startsWith('/p/')?'publication':'vidéo';
@@ -285,11 +289,20 @@ function fiche(r){
   $('recette').innerHTML=`<div class="tete"><h2 tabindex="-1">${esc(r.t)}</h2><button class="rond" type="button" data-f="fermer" aria-label="Fermer la recette"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <p class="info">${esc(['@'+r.a,r.o,r.p,r.d&&dur(r.d),r.v&&'végétarien'].filter(Boolean).join(' · '))}</p>${vg(r)}
   <div class="rang"><button class="bt or" type="button" data-f="envoyer">Envoyer</button><a class="bt" href="${esc(url(r))}" target="_blank" rel="noopener">Voir la ${pub(r)}</a></div>
+  <details id="film"${S.film?' open':' class="pret"'}><summary class="lg"><i>La ${pub(r)}</i><output>Instagram</output></summary><iframe ${S.film?'':'data-'}src="${esc(url(r))}embed/" title="La ${pub(r)} de @${esc(r.a)} sur Instagram" height="600" scrolling="no" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe></details>
   <details open><summary class="lg"><i>Ingrédients</i><output>${nIng(r)||''}</output></summary><div class="corps ing">${ing||(vid?'La légende ne les écrit pas : ils sont dans la vidéo.':'Ils sont à lire sur Instagram.')}</div></details>
   <details open><summary class="lg"><i>Préparation</i><output>${r.s.length?r.s.length+(r.s.length>1?' étapes':' étape'):''}</output></summary><div class="corps">${r.s.length?`<ol class="pas">${r.s.map((s,i)=>`<li><b>${i+1}</b><span>${esc(s)}</span></li>`).join('')}</ol>`:vid?'La légende ne décrit pas les étapes : elles sont dans la vidéo.':'Les étapes sont à lire sur Instagram.'}</div></details>
   ${r.n?`<details open><summary class="lg"><i>Astuce</i></summary><div class="corps">${esc(r.n)}</div></details>`:''}
   <details id="mess"><summary class="lg"><i>Message envoyé</i></summary><div class="corps">${note?`<p class="note">${note}</p>`:''}<pre id="msg">${esc(texte(r))}</pre></div></details>`;
+  $('film').ontoggle=e=>{if(!e.target.classList.contains('pret'))return;S.film=e.target.open;const c=e.target.querySelector('iframe');if(S.film&&c.dataset.src){c.src=c.dataset.src;delete c.dataset.src}try{localStorage.setItem('recettes-film',S.film?'1':'0')}catch{}};
 }
+
+/* Instagram annonce la hauteur de sa publication : c'est aussi la preuve qu'elle s'affiche */
+addEventListener('message',e=>{
+  const f=$('film'),c=f?.querySelector('iframe');if(!c||e.source!==c.contentWindow||e.origin!=='https://www.instagram.com')return;
+  let m;try{m=typeof e.data==='string'?JSON.parse(e.data):e.data}catch{return}
+  const h=m?.type==='MEASURE'&&+m.details?.height;if(h>100){c.style.height=Math.min(h,1600)+'px';f.classList.add('pret')}
+});
 
 /* œil et éventail */
 const dit=(t,h)=>{clearTimeout(dit.t);$('dit').className=h?'haut':'';$('dit').textContent=t;if(t&&!h)dit.t=setTimeout(()=>$('dit').textContent='',6000)};
@@ -326,7 +339,7 @@ function route(){
   document.querySelector('.card[aria-current]')?.removeAttribute('aria-current');
   $('recette').hidden=!r;$('reglages').hidden=!!r;eventail(false);
   if(r){fiche(r);document.querySelector(`.card[data-i="${r.i}"]`)?.setAttribute('aria-current','true');vueTel('recette');$('volet').scrollTop=0;$('recette').querySelector('h2').focus({preventScroll:true})}
-  else if(avant){if(document.body.dataset.v==='recette')vueTel('');document.querySelector(`.card[data-i="${avant.i}"]`)?.focus({preventScroll:etroit()})}
+  else if(avant){$('recette').innerHTML='';if(document.body.dataset.v==='recette')vueTel('');document.querySelector(`.card[data-i="${avant.i}"]`)?.focus({preventScroll:etroit()})}
   cadrans();
 }
 function change(){$('q').value=S.q;for(const k of['veg','fast','full'])$(k).checked=S[k];rail();liste();$('vue').scrollTop=0}
@@ -351,6 +364,7 @@ new MutationObserver(theme).observe(root,{attributes:true,attributeFilter:['data
 
 async function start(saved){
   if(saved&&typeof saved.q==='string')Object.assign(S,saved);
+  try{S.film=localStorage.getItem('recettes-film')!=='0'}catch{}
   if(!S.ck)try{S.ck=localStorage.getItem('recettes-habit')||''}catch{}
   theme();vueTel('');
   try{
