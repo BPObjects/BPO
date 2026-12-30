@@ -971,7 +971,13 @@ export function startSync(sb){
       try{
         const autre = document.getElementById("bpo-sync-avis"), el = document.createElement("div"), x = document.createElement("button"), t = document.createElement("div");
         el.id = "bpo-sync-place"; el.setAttribute("role", "status");
-        el.style.cssText = "position:fixed;right:12px;bottom:" + (12 + (autre ? (autre.offsetHeight || 0) + 8 : 0)) + "px;z-index:2147483000;max-width:min(440px,calc(100vw - 24px));box-sizing:border-box;" +
+        /* (30/12) téléphone (html.tel, bpo-mobile.js) : au-dessus de la barre du bas et de l'œil, à droite des boutons ronds */
+        const st = document.createElement("style"); st.textContent = "html.tel #bpo-sync-place{left:60px!important;margin-left:auto;bottom:calc(var(--ong,0px) + var(--occ,0px) + 26px + var(--pile,0px))!important}" +
+          "html.tel.dem #bpo-sync-place{bottom:calc(var(--ong,0px) + var(--occ,0px) + 66px + var(--pile,0px))!important}" +
+          "@media(orientation:landscape){html.tel #bpo-sync-place{left:auto!important;max-width:min(440px,calc(100vw - 140px))!important;bottom:calc(92px + var(--pile,0px))!important}html.tel.dem #bpo-sync-place{bottom:124px!important}}";
+        el.appendChild(st);
+        const pile = autre ? (autre.offsetHeight || 0) + 8 : 0;
+        el.style.cssText = "--pile:" + pile + "px;position:fixed;right:12px;bottom:" + (12 + pile) + "px;z-index:2147483000;max-width:min(440px,calc(100vw - 24px));box-sizing:border-box;" +
           "font:13px/1.45 system-ui,sans-serif;color:#f4e7d0;background:rgba(30,23,14,.97);border:1px solid #d08a2c;border-radius:10px;padding:10px 46px 10px 12px;box-shadow:0 6px 22px rgba(0,0,0,.5);";
         x.textContent = "×"; x.title = "Fermer"; x.setAttribute("aria-label", "Fermer");
         x.style.cssText = "position:absolute;top:0;right:0;width:44px;height:44px;border:0;background:none;color:#f4e7d0;font:22px/1 system-ui,sans-serif;cursor:pointer;";
