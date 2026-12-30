@@ -92,15 +92,15 @@
     return Object.assign({}, t || {}, { c: c, g: g, bb: [b[0], b[1], L, P] });
   }
   /* lots du décor ; mats reçoit les matières (mode = numéro lu par le shader), couche0 = première couche des tuiles de feuillage */
-  function lotsDecor(D, mats, couche0) {
+  function lotsDecor(D, mats, couche0, natL) {   /* natL : première couche des écorces et roches + 1, 0 si elles manquent */
     var B = [], g = 4242, rnd = function () { g = (g * 1664525 + 1013904223) >>> 0; return g / 4294967296; };
     var mat = function (mode, opt) { mats.push(Object.assign({ albedo: [0.2, 0.2, 0.2], metal: 0, rough: 0.9, alpha: 1, ior: 1.5, emissive: [0, 0, 0], mode: mode }, opt || {})); return mats.length - 1; };
     /* maillages du décor : 11 flottants par sommet (position, normale, couleur, matière, occlusion) */
     var MODE = { 5: 8, 6: 9, 7: 10, 8: 11, 9: 12 }, idM = {};
     D.mailles.forEach(function (d) {
-      var par = {}, i; for (i = 0; i + 32 < d.length; i += 33) { var u9 = Math.round(d[i + 9]), m = MODE[u9] || 12; if (u9 === 8 || u9 === 9) m = Math.round((m + Math.max(0, d[i + 9] - u9)) * 100) / 100; (par[m] = par[m] || []).push(i); }
+      var par = {}, i; for (i = 0; i + 32 < d.length; i += 33) { var u9 = Math.round(d[i + 9]), m = MODE[u9] || 12; if (u9 === 8 || u9 === 9) m = Math.round((m + Math.max(0, d[i + 9] - u9)) * 100) / 100; else if (u9 === 6) m = Math.round((m + Math.max(0, d[i + 9] - u9)) * 1000) / 1000; (par[m] = par[m] || []).push(i); }
       Object.keys(par).forEach(function (m) {
-        if (idM[m] == null) idM[m] = mat(+m, +m === 8 ? { alpha: 0.9 } : null); /* le relief ne porte pas d'ombre, comme dans la vue */ var L = par[m], b = lot(L.length, idM[m], { vn: 1, col: 1 });
+        if (idM[m] == null) idM[m] = mat(+m, +m === 8 ? { alpha: 0.9 } : natL && (+m >= 9 && +m < 9.5 || +m === 12.45) ? { leafLayer: natL } : null); /* le relief ne porte pas d'ombre, comme dans la vue */ var L = par[m], b = lot(L.length, idM[m], { vn: 1, col: 1 });
         L.forEach(function (o, t) { for (var v = 0; v < 3; v++) for (var k = 0; k < 3; k++) { b.p[t * 9 + v * 3 + k] = d[o + v * 11 + k]; b.vn[t * 9 + v * 3 + k] = d[o + v * 11 + 3 + k]; } b.col.set(lin3(d[o + 6], d[o + 7], d[o + 8]), t * 3); });
         B.push(b);
       });
@@ -117,8 +117,10 @@
       tot += P.cartes.length * q; nT += P.tronc.length / 33; L2.push([P, a, q]); }); });
     var part = Math.min(1, MAX / Math.max(1, tot)), nF = D.feu.length / 12, nC = nF;
     L2.forEach(function (e) { e[2] = e[0].entier === 2 ? 1 : Math.max(e[0].entier ? 0.3 : 0.02, e[2] * part); e[3] = Math.max(1, Math.round(e[0].cartes.length * e[2])); nC += e[3]; });
-    if (idM[9] == null) idM[9] = mat(9);
-    var bt = lot(nT, idM[9], { vn: 1, col: 1 }), it = 0, par = []; for (var t0 = 0; t0 < 8; t0++) par.push([]);
+    /* troncs : un lot par écorce (6 à 6,3) */
+    var nG = {}, bts = {}, its = {}; D.plantes.forEach(function (P) { if (P.tronc.length && !(P.oyat && brinsV)) { var g9 = Math.round((3 + P.tronc[9]) * 1000) / 1000; nG[g9] = (nG[g9] || 0) + P.tronc.length / 33 * P.l.length; } });
+    Object.keys(nG).forEach(function (g9) { if (idM[g9] == null) idM[g9] = mat(+g9, natL ? { leafLayer: natL } : null); bts[g9] = lot(nG[g9], idM[g9], { vn: 1, col: 1 }); its[g9] = 0; });
+    var par = []; for (var t0 = 0; t0 < 8; t0++) par.push([]);
     /* une carte : centre, demi-taille, normale d'ensemble, rotation, couleur, type. Tournée à moitié vers l'œil, à moitié au hasard. */
     function carte(x, y, z, t, nx, ny, nz, r, cr, cg, cb, ty) {
       var fx, fy, fz;
@@ -134,16 +136,17 @@
       par[ty].push(x, y, z, ux * c + vx * s2, vy * s2, uz * c + vz * s2, vx * c - ux * s2, vy * c, vz * c - uz * s2, nx, ny, nz, cr, cg, cb);
     }
     L2.forEach(function (e) {
-      var P = e[0], a = e[1], n = e[3], k = Math.abs(a[3]), c = a[4], s2 = a[5], G = Math.pow(e[2], -0.42), T = P.tronc, i, v;
+      var P = e[0], a = e[1], n = e[3], k = Math.abs(a[3]), c = a[4], s2 = a[5], G = Math.pow(e[2], -0.42), T = P.tronc, i, v, g9 = T.length ? Math.round((3 + T[9]) * 1000) / 1000 : 0, bt = bts[g9], it = its[g9] || 0;
       for (i = 0; i < n; i++) { var q = P.cartes[i], x = q[0] * k, z = q[2] * k, ty = Math.floor(q[11]), w = Math.pow(q[8], 2.2), w1 = Math.pow(q[9], 2.2), w2 = Math.pow(q[10], 2.2);
         carte(a[0] + c * x + s2 * z, a[1] + q[1] * k, a[2] - s2 * x + c * z, q[3] * k * G, c * q[4] + s2 * q[6], q[5], -s2 * q[4] + c * q[6], q[7], w, w1, w2, ty); }
       for (i = 0; i + 32 < T.length; i += 33, it++) { for (v = 0; v < 3; v++) { var h = i + v * 11, j = it * 9 + v * 3;
           bt.p[j] = (c * T[h] + s2 * T[h + 2]) * k + a[0]; bt.p[j + 1] = T[h + 1] * k + a[1]; bt.p[j + 2] = (-s2 * T[h] + c * T[h + 2]) * k + a[2];
           bt.vn[j] = c * T[h + 3] + s2 * T[h + 5]; bt.vn[j + 1] = T[h + 4]; bt.vn[j + 2] = -s2 * T[h + 3] + c * T[h + 5]; }
         bt.col.set(lin3(T[i + 6], T[i + 7], T[i + 8]), it * 3); }
+      if (bt) its[g9] = it;
     });
     for (var f = 0; f < nF; f++) { var F = D.feu, h2 = f * 12, cc = lin3(F[h2 + 8], F[h2 + 9], F[h2 + 10]); carte(F[h2], F[h2 + 1], F[h2 + 2], F[h2 + 3], F[h2 + 4], F[h2 + 5], F[h2 + 6], F[h2 + 7], cc[0], cc[1], cc[2], F[h2 + 11] < 1 ? 0 : 2); }
-    if (it) { bt.n = it; B.push(bt); }
+    Object.keys(bts).forEach(function (g9) { if (its[g9]) { bts[g9].n = its[g9]; B.push(bts[g9]); } });
     var UV = [0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0], CO = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]];
     par.forEach(function (d, ty) { var n = d.length / 15; if (!n) return; var b = lot(n * 2, mat(6, { leafLayer: couche0 + ty + 1, rough: ty === 7 ? 0.5 : 0.9 }), { vn: 1, uv: 1, col: 1 });
       for (var i = 0; i < n; i++) { var q = i * 15, w = i * 18; for (var v = 0; v < 6; v++) for (var k = 0; k < 3; k++) { b.p[w + v * 3 + k] = d[q + k] + CO[v][0] * d[q + 3 + k] + CO[v][1] * d[q + 6 + k]; b.vn[w + v * 3 + k] = d[q + 9 + k]; }
@@ -317,7 +320,7 @@
   function rangeMasques(mats, veg, M) {
     var S = 512, mx = 0, r = { M: M };
     try { veg.forEach(function (n) { var T = n.indexOf('__decor') === 0 ? tuilesVeg()[+n.slice(7)] : (window.TEX_IMAGES && TEX_IMAGES[n]); if (T && T.data && T.w > mx) mx = T.w; }); } catch (e) {}
-    if (veg.length <= 6 && (mx >= 1024 || !veg.length)) S = 1024;
+    var nV = veg.filter(function (n) { return n.indexOf('__nature') !== 0; }).length; if (nV <= 6 && (mx >= 1024 || !nV)) S = 1024;
     r.S = S; if (!M.length) return r;
     r.nx = Math.max(1, Math.round(M[0].w / S)); r.ny = Math.max(1, Math.round(M[0].h / S));
     mats.forEach(function (m) { if (m.leafLayer <= -2) m.leafLayer = -(veg.length + (-2 - m.leafLayer) * r.nx * r.ny + 2); });
@@ -610,7 +613,9 @@
     if (DECOR) {
       if (VO) DECOR = Object.assign({}, DECOR, { trou: VO });   /* même masque que les bassins, qu'il reprend */
       if (DECOR.prairie && DECOR.acc && !DECOR.perso) DECOR = Object.assign({}, DECOR, { trou: verdit(DECOR.trou, DECOR.acc) });
-      var lots = lotsDecor(DECOR, mats, 0), nb = 0; lots.forEach(function (b) { nb += b.n; });
+      /* écorces et roches de la vue : dix couches à la suite des autres tuiles, sans peser sur le choix de leur taille */
+      var nLeg = vegList.length, natT = BPO_ambiance.nature && BPO_ambiance.nature(), natL = 0; if (natT) { natL = nLeg + 1; natT.forEach(function (t, i) { pbrT['__nature' + i] = t; vegList.push('__nature' + i); }); }
+      var lots = lotsDecor(DECOR, mats, 0, natL), nb = 0; lots.forEach(function (b) { nb += b.n; });
       if (bb[0] > bb[3]) bb = [-1, 0, -1, 1, 1, 1];
       try { window.__RTSCENE = { nTris: tris.length, nMats: mats.length, bulk: nb, vegTiles: vegList.slice() }; } catch (_e) {}
       return { triangles: tris, materials: mats, bb: bb, vegTiles: vegList, masques: rangeMasques(mats, vegList, masques), pbrT: pbrT, bulk: lots, total: tris.length + nb };
@@ -1018,6 +1023,7 @@
       var _T0 = performance.now(), _TL = [];
       function _tick(nom) { var t = performance.now(); _TL.push(nom + ' ' + Math.round(t - _T0) + 'ms'); _T0 = t; }
       try { await ensureMeshesDecoded(); } catch (e) {}
+      try { if (window.BPO_ambiance && BPO_ambiance.natureCharge && BPO_ambiance.rendu && BPO_ambiance.etat.on !== false) await Promise.race([BPO_ambiance.natureCharge(), new Promise(function (r) { setTimeout(r, 6000); })]); } catch (e) {}   /* écorces et roches */
       _tick('decodage');
       CRED_PRISE = true; CRED_FACES = null;   /* crédits des données : extractScene note les faces qu'elle rend (IM4) */
       var sc = extractScene();

@@ -26,7 +26,9 @@ function fabrique(ess, graine, saison, h, lon) {
   const C = [], T = [], base = VERTS[ess] || VERTS.chene, aut = saison === 'automne' && AUTOMNE[ess], ton = rr(.9, 1.12);
   const teinte = () => { const c = aut ? aut[rnd()*aut.length|0] : base, g = ton*rr(.90, 1.10), j = rr(-.015, .025); return [Math.max(0, c[0]+j)*g, c[1]*g, c[2]*g*rr(.75, 1.1)]; };
   const carte = (p, t, n, col, type, ao, rot) => C.push([p[0], p[1], p[2], t, n[0], n[1], n[2], rot == null ? rnd()*TAU : rot, col[0], col[1], col[2], type+Math.min(.98, Math.max(.02, ao))]);
-  const tri = (a, na, b, nb, c, nc, col) => { for (const [p, n] of [[a,na],[b,nb],[c,nc]]) T.push(p[0],p[1],p[2],n[0],n[1],n[2],col[0],col[1],col[2],6,.8); };
+  /* écorce : 6 à sillons, 6,1 à écailles, 6,2 lisse, 6,3 bouleau (lu par bpo-ambiance.js et bpo-raytrace.js) */
+  const genre = /^(pin|parasol|alep|epicea|sapin)$/.test(ess) ? 6.1 : /^(hetre|gaulis|platane|fruitier)$/.test(ess) ? 6.2 : /^bouleau/.test(ess) ? 6.3 : 6;
+  const tri = (a, na, b, nb, c, nc, col) => { for (const [p, n] of [[a,na],[b,nb],[c,nc]]) T.push(p[0],p[1],p[2],n[0],n[1],n[2],col[0],col[1],col[2],genre,.8); };
   const tube = (pts, ray, col, seg) => { const R = pts.map((p, i) => { const a = pts[Math.max(0, i-1)], b = pts[Math.min(pts.length-1, i+1)], d = norm([b[0]-a[0], b[1]-a[1], b[2]-a[2]]), u = norm(cross(d, Math.abs(d[1]) > .9 ? [1,0,0] : [0,1,0])), v = cross(d, u);
       return Array.from({ length: seg+1 }, (_, j) => { const g = j/seg*TAU, n = [0,1,2].map(k => u[k]*Math.cos(g)+v[k]*Math.sin(g)); return [[0,1,2].map(k => p[k]+n[k]*ray[i]), n]; }); });
     for (let i = 0; i+1 < R.length; i++) for (let j = 0; j < seg; j++) { const [A, B, D, E] = [R[i][j], R[i][j+1], R[i+1][j+1], R[i+1][j]]; tri(...A, ...B, ...D, col); tri(...A, ...D, ...E, col); } };

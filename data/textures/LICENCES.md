@@ -31,3 +31,13 @@ Ramenées à 1024 px ; relief, creux, poli, métal et hauteur regroupés dans `p
 | `pbr_paves_enherbes` | https://polyhaven.com/a/cobblestone_floor_04 | Rob Tuytel | 1,5 m |
 | `pbr_paves_chevrons` | https://polyhaven.com/a/herringbone_pavement | Charlotte Baglioni | 2 m |
 | `pbr_paves_hexagonaux` | https://polyhaven.com/a/hexagonal_concrete_paving | Stephan Seeliger | 1,6 m |
+
+Rochers et troncs des décors de scène (`nature/`) : même source, même licence CC0. Couleur ramenée à une moyenne commune ; relief et rugosité regroupés dans `<id>_n.jpg`.
+
+| id | source | auteurs | taille réelle |
+|---|---|---|---|
+| `nature/bloc` | https://polyhaven.com/a/rock_boulder_dry | Dimitrios Savva, Rico Cilliers | 1,8 m |
+| `nature/faille` | https://polyhaven.com/a/rock_face_03 | Dario Barresi, Rico Cilliers | 2,7 m |
+| `nature/sillons` | https://polyhaven.com/a/bark_brown_02 | Rob Tuytel | 1 m |
+| `nature/ecailles` | https://polyhaven.com/a/pine_bark | Dimitrios Savva | 2 m |
+| `nature/lisse` | https://polyhaven.com/a/japanese_zelkova_bark | Charlotte Baglioni | 1,8 m |
