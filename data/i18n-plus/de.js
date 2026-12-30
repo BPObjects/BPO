@@ -5121,5 +5121,13 @@ BPO_I18N_PLUS("de",{
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"Der PDF-Leser wurde nicht geladen. Importieren Sie stattdessen ein JPG- oder PNG-Bild.",
 "Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Pfeiltasten: gehen, mit Umschalt doppelt so schnell. Maus ziehen: umsehen. Leertaste: fliegen. Esc: beenden.",
 "Pilote":"Fahrer",
-"Casque":"Helm"
+"Casque":"Helm",
+"Avion à banderole":"Flugzeug mit Werbebanner",
+"Fuselage et ailes":"Rumpf und Tragflächen",
+"Filets peints":"Lackierte Zierstreifen",
+"Haubans et train":"Flügelstreben und Fahrwerk",
+"Pales d'hélice":"Propellerblätter",
+"Câble de remorquage":"Schleppseil",
+"Toile de la banderole":"Bannerstoff",
+"Lettres de la banderole":"Bannerschrift"
 });

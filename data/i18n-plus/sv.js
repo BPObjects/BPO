@@ -5373,5 +5373,13 @@ BPO_I18N_PLUS("sv",{
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"PDF-läsaren laddades inte. Importera en JPG- eller PNG-bild i stället.",
 "Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Piltangenter: gå, dubbelt så fort med Skift. Dra med musen: titta runt. Blanksteg: flyg. Esc: avsluta.",
 "Pilote":"Förare",
-"Casque":"Hjälm"
+"Casque":"Hjälm",
+"Avion à banderole":"Flygplan med banderoll",
+"Fuselage et ailes":"Flygkropp och vingar",
+"Filets peints":"Målade ränder",
+"Haubans et train":"Vingstöttor och landningsställ",
+"Pales d'hélice":"Propellerblad",
+"Câble de remorquage":"Bogserlina",
+"Toile de la banderole":"Banderollens duk",
+"Lettres de la banderole":"Banderollens bokstäver"
 });

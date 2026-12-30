@@ -5387,5 +5387,13 @@ BPO_I18N_PLUS("no",{
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"PDF-leseren ble ikke lastet inn. Importer heller et JPG- eller PNG-bilde.",
 "Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Piltaster: gå, dobbelt så fort med Skift. Dra med musen: se deg rundt. Mellomrom: fly. Esc: avslutt.",
 "Pilote":"Fører",
-"Casque":"Hjelm"
+"Casque":"Hjelm",
+"Avion à banderole":"Fly med banner",
+"Fuselage et ailes":"Flykropp og vinger",
+"Filets peints":"Malte striper",
+"Haubans et train":"Vingestag og landingsunderstell",
+"Pales d'hélice":"Propellblader",
+"Câble de remorquage":"Slepekabel",
+"Toile de la banderole":"Bannerduk",
+"Lettres de la banderole":"Bannerbokstaver"
 });

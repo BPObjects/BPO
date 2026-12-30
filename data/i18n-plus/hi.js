@@ -5288,5 +5288,13 @@ BPO_I18N_PLUS("hi",{
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"PDF रीडर लोड नहीं हुआ। इसके बजाय JPG या PNG छवि आयात करें।",
 "Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"तीर कुंजियाँ: चलें, Shift के साथ दोगुनी गति से। माउस खींचें: देखें। स्पेस: उड़ें। Esc: बाहर निकलें।",
 "Pilote":"सवार",
-"Casque":"हेलमेट"
+"Casque":"हेलमेट",
+"Avion à banderole":"बैनर वाला विमान",
+"Fuselage et ailes":"धड़ और पंख",
+"Filets peints":"पेंट की हुई धारियाँ",
+"Haubans et train":"पंख के स्ट्रट और लैंडिंग गियर",
+"Pales d'hélice":"प्रोपेलर की पंखुड़ियाँ",
+"Câble de remorquage":"खींचने वाली केबल",
+"Toile de la banderole":"बैनर का कपड़ा",
+"Lettres de la banderole":"बैनर के अक्षर"
 });

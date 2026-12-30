@@ -5430,5 +5430,13 @@ BPO_I18N_PLUS("fi",{
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"PDF-lukija ei latautunut. Tuo sen sijaan JPG- tai PNG-kuva.",
 "Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Nuolinäppäimet: kävele, Vaihto pohjassa kaksi kertaa nopeammin. Vedä hiirellä: katsele. Välilyönti: lennä. Esc: lopeta.",
 "Pilote":"Ajaja",
-"Casque":"Kypärä"
+"Casque":"Kypärä",
+"Avion à banderole":"Mainoslentokone",
+"Fuselage et ailes":"Runko ja siivet",
+"Filets peints":"Maalatut raidat",
+"Haubans et train":"Siipituet ja laskuteline",
+"Pales d'hélice":"Potkurin lavat",
+"Câble de remorquage":"Hinausvaijeri",
+"Toile de la banderole":"Banderollin kangas",
+"Lettres de la banderole":"Banderollin kirjaimet"
 });

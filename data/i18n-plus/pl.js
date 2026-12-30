@@ -5315,5 +5315,13 @@ BPO_I18N_PLUS("pl",{
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"Czytnik PDF się nie wczytał. Zaimportuj obraz JPG lub PNG.",
 "Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Strzałki: chodzenie, z Shift dwa razy szybciej. Przeciąganie myszą: rozglądanie się. Spacja: lot. Esc: wyjście.",
 "Pilote":"Motocyklista",
-"Casque":"Kask"
+"Casque":"Kask",
+"Avion à banderole":"Samolot z banerem",
+"Fuselage et ailes":"Kadłub i skrzydła",
+"Filets peints":"Malowane pasy",
+"Haubans et train":"Zastrzały i podwozie",
+"Pales d'hélice":"Łopaty śmigła",
+"Câble de remorquage":"Lina holownicza",
+"Toile de la banderole":"Tkanina banera",
+"Lettres de la banderole":"Litery banera"
 });

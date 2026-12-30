@@ -5249,5 +5249,13 @@ BPO_I18N_PLUS("pt",{
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"O leitor de PDF não carregou. Importe antes uma imagem JPG ou PNG.",
 "Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Setas: andar, duas vezes mais depressa com Shift. Arrastar o rato: olhar. Espaço: voar. Esc: sair.",
 "Pilote":"Motociclista",
-"Casque":"Capacete"
+"Casque":"Capacete",
+"Avion à banderole":"Avião com faixa",
+"Fuselage et ailes":"Fuselagem e asas",
+"Filets peints":"Riscas pintadas",
+"Haubans et train":"Montantes e trem de aterragem",
+"Pales d'hélice":"Pás da hélice",
+"Câble de remorquage":"Cabo de reboque",
+"Toile de la banderole":"Tecido da faixa",
+"Lettres de la banderole":"Letras da faixa"
 });

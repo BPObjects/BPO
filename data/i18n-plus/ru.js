@@ -5254,5 +5254,13 @@ BPO_I18N_PLUS("ru",{
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"Модуль чтения PDF не загрузился. Импортируйте изображение JPG или PNG.",
 "Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Стрелки: идти, с Shift — вдвое быстрее. Перетаскивание мышью: смотреть. Пробел: взлететь. Esc: выйти.",
 "Pilote":"Мотоциклист",
-"Casque":"Шлем"
+"Casque":"Шлем",
+"Avion à banderole":"Самолёт с баннером",
+"Fuselage et ailes":"Фюзеляж и крылья",
+"Filets peints":"Окрашенные полосы",
+"Haubans et train":"Подкосы крыла и шасси",
+"Pales d'hélice":"Лопасти винта",
+"Câble de remorquage":"Буксировочный трос",
+"Toile de la banderole":"Ткань баннера",
+"Lettres de la banderole":"Буквы баннера"
 });

@@ -5297,5 +5297,13 @@ BPO_I18N_PLUS("hu",{
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"A PDF-olvasó nem töltődött be. Importáljon inkább JPG- vagy PNG-képet.",
 "Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Nyilak: séta, Shifttel kétszer gyorsabban. Egér húzása: körülnézés. Szóköz: repülés. Esc: kilépés.",
 "Pilote":"Motoros",
-"Casque":"Sisak"
+"Casque":"Sisak",
+"Avion à banderole":"Transzparenst húzó repülőgép",
+"Fuselage et ailes":"Törzs és szárnyak",
+"Filets peints":"Festett csíkok",
+"Haubans et train":"Szárnymerevítők és futómű",
+"Pales d'hélice":"Légcsavarlapátok",
+"Câble de remorquage":"Vontatókábel",
+"Toile de la banderole":"A transzparens vászna",
+"Lettres de la banderole":"A transzparens betűi"
 });

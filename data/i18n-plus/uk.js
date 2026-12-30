@@ -5307,5 +5307,13 @@ BPO_I18N_PLUS("uk",{
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"Модуль читання PDF не завантажився. Імпортуйте зображення JPG або PNG.",
 "Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Стрілки: йти, із Shift — удвічі швидше. Перетягування мишею: дивитися. Пробіл: злетіти. Esc: вийти.",
 "Pilote":"Мотоцикліст",
-"Casque":"Шолом"
+"Casque":"Шолом",
+"Avion à banderole":"Літак із банером",
+"Fuselage et ailes":"Фюзеляж і крила",
+"Filets peints":"Фарбовані смуги",
+"Haubans et train":"Підкоси крила та шасі",
+"Pales d'hélice":"Лопаті гвинта",
+"Câble de remorquage":"Буксирувальний трос",
+"Toile de la banderole":"Тканина банера",
+"Lettres de la banderole":"Літери банера"
 });

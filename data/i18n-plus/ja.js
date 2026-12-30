@@ -5247,5 +5247,13 @@ BPO_I18N_PLUS("ja",{
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"PDF リーダーを読み込めませんでした。JPG または PNG 画像をインポートしてください。",
 "Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"矢印キー：歩く（Shift で2倍の速さ）。ドラッグ：見回す。スペース：飛ぶ。Esc：終了。",
 "Pilote":"ライダー",
-"Casque":"ヘルメット"
+"Casque":"ヘルメット",
+"Avion à banderole":"横断幕をひく飛行機",
+"Fuselage et ailes":"胴体と主翼",
+"Filets peints":"塗装ストライプ",
+"Haubans et train":"翼支柱と着陸装置",
+"Pales d'hélice":"プロペラブレード",
+"Câble de remorquage":"曳航ケーブル",
+"Toile de la banderole":"横断幕の布",
+"Lettres de la banderole":"横断幕の文字"
 });

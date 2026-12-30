@@ -5128,5 +5128,13 @@ BPO_I18N_PLUS("it",{
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"Il lettore PDF non si è caricato. Importa piuttosto un'immagine JPG o PNG.",
 "Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Frecce: cammina, due volte più veloce con Maiusc. Trascina il mouse: guarda. Spazio: vola. Esc: esci.",
 "Pilote":"Motociclista",
-"Casque":"Casco"
+"Casque":"Casco",
+"Avion à banderole":"Aereo con striscione",
+"Fuselage et ailes":"Fusoliera e ali",
+"Filets peints":"Strisce verniciate",
+"Haubans et train":"Montanti e carrello",
+"Pales d'hélice":"Pale dell'elica",
+"Câble de remorquage":"Cavo di traino",
+"Toile de la banderole":"Tela dello striscione",
+"Lettres de la banderole":"Lettere dello striscione"
 });

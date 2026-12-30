@@ -5100,5 +5100,13 @@ BPO_I18N_PLUS("en",{
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"The PDF reader did not load. Import a JPG or PNG image instead.",
 "Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Arrow keys: walk, twice as fast with Shift. Drag the mouse: look around. Space: fly. Esc: exit.",
 "Pilote":"Rider",
-"Casque":"Helmet"
+"Casque":"Helmet",
+"Avion à banderole":"Banner-towing plane",
+"Fuselage et ailes":"Fuselage and wings",
+"Filets peints":"Painted stripes",
+"Haubans et train":"Wing struts and landing gear",
+"Pales d'hélice":"Propeller blades",
+"Câble de remorquage":"Tow cable",
+"Toile de la banderole":"Banner fabric",
+"Lettres de la banderole":"Banner lettering"
 });

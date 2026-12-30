@@ -5376,5 +5376,13 @@ BPO_I18N_PLUS("ro",{
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"Cititorul de PDF nu s-a încărcat. Importați mai degrabă o imagine JPG sau PNG.",
 "Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Săgeți: mers, de două ori mai repede cu Maj. Trage cu mouse-ul: privește. Spațiu: zbor. Esc: ieșire.",
 "Pilote":"Motociclist",
-"Casque":"Cască"
+"Casque":"Cască",
+"Avion à banderole":"Avion cu banner",
+"Fuselage et ailes":"Fuselaj și aripi",
+"Filets peints":"Dungi vopsite",
+"Haubans et train":"Montanți și tren de aterizare",
+"Pales d'hélice":"Palele elicei",
+"Câble de remorquage":"Cablu de remorcare",
+"Toile de la banderole":"Pânza bannerului",
+"Lettres de la banderole":"Literele bannerului"
 });

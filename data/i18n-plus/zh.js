@@ -5283,5 +5283,13 @@ BPO_I18N_PLUS("zh",{
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"PDF 阅读器未能加载。请改为导入 JPG 或 PNG 图片。",
 "Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"方向键：行走，按住 Shift 速度加倍。拖动鼠标：环顾。空格键：飞行。Esc：退出。",
 "Pilote":"骑手",
-"Casque":"头盔"
+"Casque":"头盔",
+"Avion à banderole":"横幅拖曳飞机",
+"Fuselage et ailes":"机身和机翼",
+"Filets peints":"涂装条纹",
+"Haubans et train":"机翼支柱和起落架",
+"Pales d'hélice":"螺旋桨叶片",
+"Câble de remorquage":"拖曳缆绳",
+"Toile de la banderole":"横幅布料",
+"Lettres de la banderole":"横幅文字"
 });
