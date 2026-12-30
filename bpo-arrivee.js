@@ -22,7 +22,7 @@ function arrive() {
   var moteur = W.ENGINE, cadre, choisit;
   W.enterSceneMode();
   if (!W.WGL.gActive) { W.selectCat('immeuble'); W.buildCatList(); W.refreshView(); return; }
-  A.arrivee();
+  A.arrivee(); W.BPO_ARRIVEE = 1;   /* bpo-visite.js : la petite intro ne se joue que d'ici */
   cadre = W.scnCadreOuverte;   /* toute scene ouverte passe par la */
   W.scnCadreOuverte = function () { A.decorHabituel(); return cadre.apply(this, arguments); };
   choisit = W.selectCat;
