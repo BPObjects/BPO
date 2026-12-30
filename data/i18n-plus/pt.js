@@ -2589,6 +2589,7 @@ BPO_I18N_PLUS("pt",{
 "Ouvert (sans vitrage)":"Aberto (sem vidros)",
 "Ouvert (série)":"Aberta (série)",
 "Ouverte (pare-brise, toit, lunette)":"Aberta (para-brisas, teto, óculo traseiro)",
+"Ouvertes":"Abertas",
 "Ouvertes à 110°":"Abertas a 110°",
 "Ouvertes à 180° (dans le plan de la façade)":"Abertas a 180° (no plano da fachada)",
 "Ouverture arrière (passage de mur, second poste)":"Abertura traseira (atravessamento de parede, segundo posto)",

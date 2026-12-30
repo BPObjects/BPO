@@ -2658,6 +2658,7 @@ BPO_I18N_PLUS("fi",{
 "Ouvert (sans vitrage)":"Avoin (ei lasitusta)",
 "Ouvert (série)":"Avoin (vakio)",
 "Ouverte (pare-brise, toit, lunette)":"Avoin (tuulilasi, katto, takalasi)",
+"Ouvertes":"Auki",
 "Ouvertes à 110°":"Avattu 110°",
 "Ouvertes à 180° (dans le plan de la façade)":"Avattu 180° (julkisivun tasossa)",
 "Ouverture arrière (passage de mur, second poste)":"Takaaukko (seinäläpivienti, toinen työasema)",

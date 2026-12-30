@@ -2618,6 +2618,7 @@ BPO_I18N_PLUS("pl",{
 "Ouvert (sans vitrage)":"Otwarta (bez szyb)",
 "Ouvert (série)":"Otwarte (seria)",
 "Ouverte (pare-brise, toit, lunette)":"Otwarta (szyba czołowa, dach, szyba tylna)",
+"Ouvertes":"Otwarte",
 "Ouvertes à 110°":"Otwarte na 110°",
 "Ouvertes à 180° (dans le plan de la façade)":"Otwarte na 180° (w płaszczyźnie frontu)",
 "Ouverture arrière (passage de mur, second poste)":"Otwór tylny (przejście przez ścianę, drugie stanowisko)",

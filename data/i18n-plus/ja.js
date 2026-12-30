@@ -2576,6 +2576,7 @@ BPO_I18N_PLUS("ja",{
 "Ouvert (série)":"開放（標準）",
 "Ouverte":"開放",
 "Ouverte (pare-brise, toit, lunette)":"オープン（フロントガラス、ルーフ、リアウィンドウ）",
+"Ouvertes":"開",
 "Ouvertes à 110°":"110° 開き",
 "Ouvertes à 180° (dans le plan de la façade)":"180° 開き（ファサード面内）",
 "Ouverture arrière (passage de mur, second poste)":"背面開口（壁貫通、2 つ目の取り出し口）",

@@ -2476,6 +2476,7 @@ BPO_I18N_PLUS("en",{
 "Ouvert (sans vitrage)":"Open (unglazed)",
 "Ouvert (série)":"Open (standard)",
 "Ouverte (pare-brise, toit, lunette)":"Open (windscreen, roof, rear window)",
+"Ouvertes":"Open",
 "Ouvertes à 110°":"Open at 110°",
 "Ouvertes à 180° (dans le plan de la façade)":"Open at 180° (in the plane of the front)",
 "Ouverture arrière (passage de mur, second poste)":"Rear opening (wall passage, second station)",

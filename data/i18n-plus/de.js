@@ -2488,6 +2488,7 @@ BPO_I18N_PLUS("de",{
 "Ouvert (sans vitrage)":"Offen (unverglast)",
 "Ouvert (série)":"Offen (Serie)",
 "Ouverte (pare-brise, toit, lunette)":"Offen (Windschutzscheibe, Dach, Heckscheibe)",
+"Ouvertes":"Offen",
 "Ouvertes à 110°":"Auf 110° geöffnet",
 "Ouvertes à 180° (dans le plan de la façade)":"Auf 180° geöffnet (in der Frontebene)",
 "Ouverture arrière (passage de mur, second poste)":"Rückseitige Öffnung (Wanddurchbruch, zweiter Arbeitsplatz)",

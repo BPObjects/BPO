@@ -2638,6 +2638,7 @@ BPO_I18N_PLUS("da",{
 "Ouvert (sans vitrage)":"Åben (uden glas)",
 "Ouvert (série)":"Åben (standard)",
 "Ouverte (pare-brise, toit, lunette)":"Åben (forrude, tag, bagrude)",
+"Ouvertes":"Åbne",
 "Ouvertes à 110°":"Åbne til 110°",
 "Ouvertes à 180° (dans le plan de la façade)":"Åbne til 180° (i facadens plan)",
 "Ouverture arrière (passage de mur, second poste)":"Åbning bagtil (vægudskæring, anden betjeningsplads)",

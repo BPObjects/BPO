@@ -2589,6 +2589,7 @@ BPO_I18N_PLUS("zh",{
 "Ouvert (sans vitrage)":"敞开式（无玻璃）",
 "Ouvert (série)":"敞开式（标准款）",
 "Ouverte (pare-brise, toit, lunette)":"敞开式（挡风玻璃、车顶、后窗）",
+"Ouvertes":"打开",
 "Ouvertes à 110°":"开启 110°",
 "Ouvertes à 180° (dans le plan de la façade)":"开启 180°（贴合立面平面）",
 "Ouverture arrière (passage de mur, second poste)":"后部开口（穿墙、第二工位）",

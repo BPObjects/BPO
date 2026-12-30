@@ -2623,6 +2623,7 @@ BPO_I18N_PLUS("ro",{
 "Ouvert (sans vitrage)":"Deschis (fără geamuri)",
 "Ouvert (série)":"Deschis (serie)",
 "Ouverte (pare-brise, toit, lunette)":"Deschisă (parbriz, plafon, lunetă)",
+"Ouvertes":"Deschise",
 "Ouvertes à 110°":"Deschise la 110°",
 "Ouvertes à 180° (dans le plan de la façade)":"Deschise la 180° (în planul fațadei)",
 "Ouverture abattant":"Deschidere capac WC",

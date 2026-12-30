@@ -2608,6 +2608,7 @@ BPO_I18N_PLUS("ar",{
 "Ouvert (sans vitrage)":"مفتوحة (بدون زجاج)",
 "Ouvert (série)":"مفتوحة (قياسي)",
 "Ouverte (pare-brise, toit, lunette)":"مفتوحة (زجاج أمامي، سقف، زجاج خلفي)",
+"Ouvertes":"مفتوحة",
 "Ouvertes à 110°":"مفتوحة بزاوية 110°",
 "Ouvertes à 180° (dans le plan de la façade)":"مفتوحة بزاوية 180° (في مستوى الواجهة)",
 "Ouverture arrière (passage de mur, second poste)":"فتحة خلفية (عبور جدار، محطة ثانية)",

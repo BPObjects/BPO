@@ -2583,6 +2583,7 @@ BPO_I18N_PLUS("ru",{
 "Ouvert (sans vitrage)":"Открытая (без остекления)",
 "Ouvert (série)":"Открытый (серия)",
 "Ouverte (pare-brise, toit, lunette)":"Открытая (лобовое стекло, крыша, заднее стекло)",
+"Ouvertes":"Открыты",
 "Ouvertes à 110°":"Открыты на 110°",
 "Ouvertes à 180° (dans le plan de la façade)":"Открыты на 180° (в плоскости фасада)",
 "Ouverture arrière (passage de mur, second poste)":"Задний проём (проход через стену, второй пост)",

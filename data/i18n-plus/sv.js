@@ -2629,6 +2629,7 @@ BPO_I18N_PLUS("sv",{
 "Ouvert (sans vitrage)":"Öppen (utan glas)",
 "Ouvert (série)":"Öppen (standard)",
 "Ouverte (pare-brise, toit, lunette)":"Öppen (vindruta, tak, bakruta)",
+"Ouvertes":"Öppna",
 "Ouvertes à 110°":"Öppnade till 110°",
 "Ouvertes à 180° (dans le plan de la façade)":"Öppnade till 180° (i fasadens plan)",
 "Ouverture arrière (passage de mur, second poste)":"Bakre öppning (vägggenomföring, andra station)",

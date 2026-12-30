@@ -2599,6 +2599,7 @@ BPO_I18N_PLUS("hu",{
 "Ouvert (sans vitrage)":"Nyitott (üvegezés nélkül)",
 "Ouvert (série)":"Nyitott (sorozat)",
 "Ouverte (pare-brise, toit, lunette)":"Nyitott (szélvédő, tető, hátsó ablak)",
+"Ouvertes":"Nyitva",
 "Ouvertes à 110°":"110°-ban nyitva",
 "Ouvertes à 180° (dans le plan de la façade)":"180°-ban nyitva (az előlap síkjában)",
 "Ouverture arrière (passage de mur, second poste)":"Hátsó nyílás (falátvezetés, második munkahely)",

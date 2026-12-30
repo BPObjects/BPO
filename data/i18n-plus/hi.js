@@ -2590,6 +2590,7 @@ BPO_I18N_PLUS("hi",{
 "Ouvert (sans vitrage)":"खुला (बिना काँच)",
 "Ouvert (série)":"खुला (मानक)",
 "Ouverte (pare-brise, toit, lunette)":"खुली (विंडशील्ड, छत, पिछली खिड़की)",
+"Ouvertes":"खुले",
 "Ouvertes à 110°":"110° पर खुले",
 "Ouvertes à 180° (dans le plan de la façade)":"180° पर खुले (अग्रभाग के तल में)",
 "Ouverture arrière (passage de mur, second poste)":"पिछला खुलाव (दीवार पार मार्ग, दूसरा स्टेशन)",
