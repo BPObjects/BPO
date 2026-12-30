@@ -84,6 +84,12 @@ Fichiers concernés : `mh-*.js` et `tx/mh-*.webp`.
 | mh-homme-14 | Homme, barbe | male_casualsuit01 | hm-adulte-01 |
 | mh-homme-15 | Homme, tenue de chantier | male_worksuit01 | hm-homme-04 |
 | mh-homme-16 | Homme âgé, chemise | male_casualsuit03 (haut), male_casualsuit02 (bas) | hm-homme-07 |
+| mh-homme-17 | Homme, short turquoise | maillot de bain BPO, sans pièce du pack (voir dessous) | hm-homme-09 |
+| mh-homme-18 | Homme, short corail | maillot de bain BPO, sans pièce du pack (voir dessous) | hm-adulte-01 |
+| mh-homme-19 | Homme, short à motifs | maillot de bain BPO, sans pièce du pack (voir dessous) | hm-adulte-01 |
+| mh-homme-20 | Homme, short noir | maillot de bain BPO, sans pièce du pack (voir dessous) | hm-adulte-01 |
+| mh-homme-21 | Homme mûr, short bordeaux | maillot de bain BPO, sans pièce du pack (voir dessous) | hm-adulte-01 |
+| mh-homme-22 | Homme âgé, short rayé | maillot de bain BPO, sans pièce du pack (voir dessous) | hm-homme-07 |
 | mh-femme-01 | Femme, chemisier | female_elegantsuit01 (haut), female_casualsuit01 (bas) | hm-femme-01 |
 | mh-femme-02 | Femme âgée, pull | male_casualsuit02 (haut), female_elegantsuit01 (bas) | hm-femme-06 |
 | mh-femme-03 | Femme, pull ocre | male_casualsuit02 (haut), female_casualsuit01 (bas) | hm-femme-01 |
@@ -97,6 +103,12 @@ Fichiers concernés : `mh-*.js` et `tx/mh-*.webp`.
 | mh-femme-11 | Femme, queue de cheval | female_elegantsuit01 (haut), female_casualsuit01 (bas) | hm-femme-01 |
 | mh-femme-12 | Femme, veste | male_casualsuit05 | hm-femme-04 |
 | mh-femme-13 | Femme, jupe | female_elegantsuit01 | hm-femme-01 |
+| mh-femme-14 | Femme, maillot bleu | maillot de bain BPO, sans pièce du pack (voir dessous) | hm-femme-01 |
+| mh-femme-15 | Femme, maillot rouge | maillot de bain BPO, sans pièce du pack (voir dessous) | hm-femme-01 |
+| mh-femme-16 | Femme, maillot jaune | maillot de bain BPO, sans pièce du pack (voir dessous) | hm-femme-01 |
+| mh-femme-17 | Femme, maillot noir | maillot de bain BPO, sans pièce du pack (voir dessous) | hm-femme-04 |
+| mh-femme-18 | Femme mûre, maillot vert | maillot de bain BPO, sans pièce du pack (voir dessous) | hm-femme-01 |
+| mh-femme-19 | Femme âgée, maillot rayé | maillot de bain BPO, sans pièce du pack (voir dessous) | hm-femme-06 |
 
 - **Corps, visage, yeux, cils, cheveux, barbe** : dérivés de personnages **MetaHuman** fournis avec Unreal® Engine 5.9
   (Epic Games, Inc.), réduits et convertis au format BPO_HMPACK. Ils ne sont **pas** libres de droits et ne relèvent
@@ -105,6 +117,8 @@ Fichiers concernés : `mh-*.js` et `tx/mh-*.webp`.
   de les réutiliser ou de les redistribuer.
 - **Vêtements** : pack officiel MakeHuman, **CC0 1.0** ; ajustés et recolorés.
 - **Chaussures** : images de `shoes01` et `shoes02`, **CC0 1.0**, recolorées.
+- **Maillots de bain** : coupe, dessin et tissu de BPO ; leur forme est tirée de la surface du corps **MetaHuman** et reste
+  donc soumise, comme lui, au contrat de licence d'Epic.
 
 BPO n'écrit aucun de ces personnages dans un fichier exporté (OBJ, DAE, IFC, GSM) : un personnage `hm-*` prend sa place.
 
