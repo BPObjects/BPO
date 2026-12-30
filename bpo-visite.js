@@ -238,7 +238,7 @@ function image(ms) {
   q.e[1](g, q.dess.w, q.dess.h, q.repos ? 1 : borne(v / .86), q.repos);
 }
 /* elle s'efface devant tout ce qui s'ouvre : rendu photo, marche, mise en page, objet */
-function hors() { return W.MODE === 'scene' && !W.MEP_MODE && !W.BPO_RENDU_OUVERT && !R.classList.contains('marche') && !el('made-with') && !el('bpoAccueil'); }
+function hors() { return W.MODE === 'scene' && !W.MEP_MODE && !W.BPO_RENDU_OUVERT && !R.classList.contains('marche') && !el('made-with') && !el('bpoAccueil') && !el('bpoFlash'); }
 function ferme() {
   if (!J) return; var q = J; heureRend(); cancelAnimationFrame(q.raf); J = null;
   ['pointerdown', 'wheel', 'keydown'].forEach(function (n) { W.removeEventListener(n, geste, { capture: true }); }); W.removeEventListener('resize', cale);
@@ -258,10 +258,10 @@ function guette() {
     if (!pret) { bon = 0; return; }
     if (++bon === 5) { fin(); textes().then(joue); }
   }, 250);
-  function fin() { clearInterval(veille); D.removeEventListener('pointerdown', main, true); }
+  function fin() { clearInterval(veille); veille = 0; D.removeEventListener('pointerdown', main, true); }
 }
 function revoit(e) {
-  e.preventDefault(); if (W.MODE !== 'scene') { var b = el('pt-scene'); if (b) b.click(); }
+  e.preventDefault(); if (W.BPO_flash) W.BPO_flash.ferme(); if (W.MODE !== 'scene') { var b = el('pt-scene'); if (b) b.click(); }
   textes().then(function () { setTimeout(joue, 500); });
 }
 function lien() {   /* dans Tutoriels, au-dessus de « Toutes les videos » */
@@ -272,6 +272,6 @@ function lien() {   /* dans Tutoriels, au-dessus de « Toutes les videos » */
   function nom() { textes().then(function () { a.textContent = t("Revoir l'intro"); }); }
 }
 function part() { lien(); if (W.BPO_ARRIVEE) guette(); }
-W.BPO_visite = { joue: function () { return textes().then(joue); }, ferme: ferme, enCours: function () { return J ? J.n : -1; } };
+W.BPO_visite = { joue: function () { return textes().then(joue); }, ferme: ferme, enCours: function () { return J ? J.n : -1; }, attend: function () { return !!veille; } };   /* attend : elle va peut-etre se jouer (bpo-flash.js passe apres) */
 if (D.readyState === 'complete') part(); else W.addEventListener('load', part);
 })();
