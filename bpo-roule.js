@@ -412,7 +412,8 @@ function pied(x, z, y) { return BPO_mobile.pied(x, z, y); }
 function horsSol(it) { if (!estVehicule(it)) return false; if (type(it) === 'bateau') return true; var y = (it.y || 0) / 100; try { return y - pied((it.x || 0) / 100, (it.z || 0) / 100, y) > .6; } catch (e) { return true; } }
 
 /* un appareil dont le trace porte des hauteurs : trace[k][2], en cm au-dessus de it.y. Sans elles, il vole a plat ou suit le sol, comme avant */
-function vole(it) { var a = it && it.anim; return estVehicule(it) && /^(avion|helico)$/.test(type(it)) && genre(it) === 'trace' && a.trace.some(function (p) { return p.length > 2; }); }
+function kite(it) { return !!(window.BPO_kitesurf && BPO_kitesurf.est(it)); }   /* il saute : meme regle, hauteur nulle sur l'eau */
+function vole(it) { var a = it && it.anim; return estVehicule(it) && (/^(avion|helico)$/.test(type(it)) || kite(it)) && genre(it) === 'trace' && a.trace.some(function (p) { return p.length > 2; }); }
 
 /* ---- les routes de la scene. L'axe est celui que l'application dessine : on lui prete les parametres de l'objet le temps du calcul ---- */
 var res = { k: null, R: null };
@@ -433,7 +434,7 @@ function prepare(it, H) {
   var X = (it.x || 0) / 100, Z = (it.z || 0) / 100, Y = (it.y || 0) / 100, t = type(it), G = gabarit(it), o = { av: G.av, a: G.a, b: G.b, v: G.v, y0: Y, vit: a.v || libre(it)[1] / 3.6, penche: !G.v, roues: G.g }, C = null;
   if (t === 'camion' || t === 'bus') o.lat = 1.5; if (g === 'route') { var R = reseau(); if (!R.voies.length) return null; var p = enfile(R, X, Z, (it.rotY || 0) * RAD + (G.av < 0 ? Math.PI : 0), { gauche: !!a.gauche, bord: t === 'velo' }); if (!p) return null; C = lisse(p.P, false, 6, true); o.reprise = p.reprise; o.large = Math.abs(G.a - G.b) > 4; /* la chaussee commande : hors d'elle (trou a la jonction d'un anneau, trottoir, accotement sous une roue qui coupe) la hauteur est celle de son bord */
     o.haut = a.plat ? function (x, z, y) { return y; } : function (x, z, y) { var p = pied(x, z, y + .05); return p > y + .05 || p < y - R.dv - .04 ? y - R.dv : p; }; }
-  else { C = lisse(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), !!a.boucle, libre(it)[0]); if (vole(it)) { C = altitudes(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), a.trace.map(function (q) { return Y + (q[2] || 0) / 100; }), !!a.boucle, libre(it)[0]); o.vole = t === 'avion' ? .35 : 0; } o.arret = !(C && C.ferme); o.haut = o.vole != null || a.plat || horsSol(it) ? null : pied; }
+  else { C = lisse(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), !!a.boucle, libre(it)[0]); if (vole(it)) { C = altitudes(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), a.trace.map(function (q) { return Y + (q[2] || 0) / 100; }), !!a.boucle, libre(it)[0]); o.vole = t === 'avion' ? .35 : t === 'bateau' ? .28 : 0; } o.arret = !(C && C.ferme); o.haut = o.vole != null || a.plat || horsSol(it) ? null : pied; }
   if (!C) return null; o.C = C; var T = trajet(o); C = T.C; T.G = G; T.haut = o.haut; T.suit = !!o.haut; T.vole = o.vole != null; T.arret = o.arret;
   /* depart la ou le vehicule est pose */
   H.u0 = 0; H.i0 = 0; if (!o.arret) { var m = 1e9, i0 = 0; for (var i = 0; i < T.n; i++) { var d = Math.hypot(C[i][0] - X, C[i][1] - Z); if (d < m) { m = d; i0 = i; } } H.u0 = T.T[i0]; H.i0 = i0; } H.T = T; return T; }
@@ -455,10 +456,13 @@ function circule() { if (!CIR) CIR = { n: 0, id: 0, M: [], mem: {}, par: {}, vu:
     if (H) { m = mobil(it, H); if (M.indexOf(m) < 0) M.push(m); par[H.k] = m; if (genre(it) === 'route') routier = true; return; }
     /* gare */ var c = VH_CACHE[modele(it)], D = c && c.dims, W = scnModel(it); if (D) F.push({ x: W[12], z: W[14], y: W[13], c: W[0], s: W[2], L: D[0], l: D[2], fixe: 1 }); });
   CIR.M = M; CIR.par = par; CIR.ronds = routier ? reseau().ronds : null; if (J.t / PAS - CIR.n > 9000) CIR.n = Math.floor(J.t / PAS) - 9000; while (CIR.n * PAS < J.t) pasTrafic(CIR, F, CIR.gens.length ? pietons : null); }
+/* hauteur du trajet, en metres dans la scene, d secondes avant maintenant (embruns du kitesurf) ; null : rien ne varie */
+function passe(it, d) { var H = etat(it), T = H && H.T, t, u; if (!T || !T.vole || auSol(it)) return null; t = Math.max(0, J.t - H.t0 - d); return lit(T, instant(it, H, T, t)).y; }
+function instant(it, H, T, t) { var u; if (T.arret) { u = it.anim.fin ? t - .5 : t % (T.D + 2.5) - .5; return Math.max(0, Math.min(T.D, u)); } u = H.u0 + (t < 2.5 ? t * t / 5 : t - 1.25); if (!T.repete) u %= T.D; return u; }
 /* la place du moment, en metres et en degres */
 function pose(it) { var H = etat(it); if (!H) return null; if (H.fige || H.der === J.t && H.p) return H.p; H.der = J.t; var T = H.T, t = Math.max(0, J.t - H.t0), u, q;
   if (auSol(it)) { if (!CIR || CIR.vu !== J.n || !H.m) { if (CIR) CIR.vu = -1; circule(); t = Math.max(0, J.t - H.t0); } u = entre(CIR, H.m, J.t, {}); var l = lieu(T, u.s), pv = T.v[l.i]; q = litS(T, l.i, l.f, l.k, {}); q.v = u.v; if (!T.G.v && pv > .1) q.rol *= Math.min(1, u.v * u.v / pv / pv); /* un deux-roues ne penche qu'a proportion de sa vitesse */ }
-  else { if (T.arret) { u = it.anim.fin ? t - .5 : t % (T.D + 2.5) - .5; u = Math.max(0, Math.min(T.D, u)); } else { u = H.u0 + (t < 2.5 ? t * t / 5 : t - 1.25); if (!T.repete) u %= T.D; } q = lit(T, u); }
+  else q = lit(T, instant(it, H, T, t));
   var e = euler(q.cap, q.pit, q.rol, T.G.av), f = Math.min(1, t / .8); q.rx = e[0]; q.ry = e[1]; q.rz = e[2];
   if (f < 1) { f = f * f * (3 - 2 * f); var X = (it.x || 0) / 100, Y = (it.y || 0) / 100, Z = (it.z || 0) / 100, r = it.rotY || 0; q.x = X + (q.x - X) * f; q.y = Y + (q.y - Y) * f; q.z = Z + (q.z - Z) * f; q.ry = r + (((q.ry - r) % 360 + 540) % 360 - 180) * f; q.rx = (it.rotX || 0) + (q.rx - (it.rotX || 0)) * f; q.rz = (it.rotZ || 0) + (q.rz - (it.rotZ || 0)) * f; q.bra *= f; }
   if (window.BPO_kitesurf && BPO_kitesurf.est(it)) BPO_kitesurf.allure(q, t);
@@ -549,7 +553,7 @@ function panneau() {
   if (g) { var r = li(tx('Vitesse')), q = document.createElement('input'), w = document.createElement('span'), M = { velo: 40, bateau: 60, avion: 300, helico: 250 }[t] || 130; q.type = 'range'; q.min = 5; q.max = M; q.step = M > 150 ? 5 : 1; q.value = Math.round((a.v || libre(it)[1] / 3.6) * 3.6); q.style.cssText = 'flex:1;min-width:0;'; w.style.cssText = 'width:58px;text-align:right;font-variant-numeric:tabular-nums;'; var ecrit = function () { w.textContent = q.value + ' km/h'; }; ecrit(); q.oninput = function () { it.anim.v = Math.round(q.value / .036) / 100; ecrit(); note(); }; r.appendChild(q); r.appendChild(w); }
   d.appendChild(B); }
 
-window.BPO_roule = { vole: vole, type: type, refait: function (it) { var H = fiche(it); H.k = null; H.mort = false; H.tr = null; }, trajet: function (it) { try { return genre(it) ? prepare(it, fiche(it)) : null; } catch (e) { return null; } }, nombre: function () { return enScene() ? SCENE.instances.filter(genre).length : 0; }, genre: genre, actif: function (it) { return !!etat(it); }, horsSol: horsSol, pose: pose,
+window.BPO_roule = { vole: vole, passe: passe, type: type, refait: function (it) { var H = fiche(it); H.k = null; H.mort = false; H.tr = null; }, trajet: function (it) { try { return genre(it) ? prepare(it, fiche(it)) : null; } catch (e) { return null; } }, nombre: function () { return enScene() ? SCENE.instances.filter(genre).length : 0; }, genre: genre, actif: function (it) { return !!etat(it); }, horsSol: horsSol, pose: pose,
   depart: function () { CIR = null; if (enScene()) SCENE.instances.forEach(function (it) { var H = E.get(it); if (!H) return; H.t0 = 0; H.mort = false; H.der = null; H.m = null; if (H.cl) { H.cl = null; it._sglsig = null; } }); /* la liste des pieces suivies reste : au depart d'un film, le decor garde les pieces deja dessinees ; verse() oublie seul les mortes */ },
   /* point que vise la camera d'un film qui suit un vehicule */
   ou: function (it) { if (window.BPO_kitesurf && BPO_kitesurf.est(it)) return BPO_kitesurf.vise(it); var M = scnModel(it), c = VH_CACHE[modele(it)], h = (c && c.dims ? c.dims[1] : 1.5) * .6; return [M[12], M[13] + h, M[14]]; },
