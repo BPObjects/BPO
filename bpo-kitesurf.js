@@ -50,19 +50,24 @@ function allure(q, t) { q.rx = (q.rx || 0) + 3.2 * Math.sin(t * .83) + 1.6 * Mat
 
 /* ---- sillage et embruns : tout se deduit de l'horloge, un film refait donne les memes images. M : place du moment, houle comprise ; eau(x, z) : hauteur de la mer ;
    m : la maille du moteur d'ambiance (place, normale, couleur, uv, metal et poli). L'ecume reste ou le surfeur l'a laissee, les gouttes retombent ---- */
-var NE = 260, NG = 200, HEX = [0, 1, 2, 3, 4, 5].map(function (i) { return [Math.cos(i * Math.PI / 3), Math.sin(i * Math.PI / 3)]; }), OCT = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [0, -1, 0], [0, 0, -1]], FAC = [[0, 1, 2], [2, 1, 3], [3, 1, 5], [5, 1, 0], [2, 4, 0], [3, 4, 2], [5, 4, 3], [0, 4, 5]];
+var NE = 380, NG = 1700, NA = 760, NB = 1180, /* gouttes : gerbe jusqu'a NA, rideau jusqu'a NB, brume ensuite */ HEX = [0, 1, 2, 3, 4, 5].map(function (i) { return [Math.cos(i * Math.PI / 3), Math.sin(i * Math.PI / 3)]; }), OCT = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [0, -1, 0], [0, 0, -1]], FAC = [[0, 1, 2], [2, 1, 3], [3, 1, 5], [5, 1, 0], [2, 4, 0], [3, 4, 2], [5, 4, 3], [0, 4, 5]], TET = [[.94, -.33, 0], [-.47, -.33, .82], [-.47, -.33, -.82], [0, 1, 0]], FAT = [[0, 3, 1], [1, 3, 2], [2, 3, 0], [0, 1, 2]];
 var HAS = (function () { var s = 20270101, a = new Float32Array(4 * (NE + NG)); for (var i = 0; i < a.length; i++) { s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x6d2b79f5 | 0; a[i] = ((s ^ s >>> 14) >>> 0) / 4294967296; } return a; })();
-var tab = new Float32Array((NE * 18 + NG * 24) * 13);
+var tab = new Float32Array((NE * 18 + (NG + NA) * 12) * 13);
 function ecume(it, M, eau, m) {
   var A = G.BPO_hanim, q = null, k = 0, i, j; if (A && (A.joue() || A.etat().t > 0) && G.BPO_roule) q = BPO_roule.pose(it); var v = q ? q.v || 0 : 0, t = A ? A._J.t : 0; if (v < .6) { m.n = 0; return; }
   var F = Math.min(1, v / 6), mi = it.params.miroir ? -1 : 1, bas = function (x, z, h) { return (h - M[13] - M[1] * x - M[9] * z) / M[5]; }, haut = function (x, z) { return eau(M[0] * x + M[8] * z + M[12], M[2] * x + M[10] * z + M[14]); };
   var pt = function (x, y, z, a, b, c, g) { tab[k] = x; tab[k + 1] = y; tab[k + 2] = z; tab[k + 3] = a; tab[k + 4] = b; tab[k + 5] = c; tab[k + 6] = g * .96; tab[k + 7] = g * .99; tab[k + 8] = g; tab[k + 9] = tab[k + 10] = tab[k + 11] = 0; tab[k + 12] = .85; k += 13; };
   for (i = 0; i < NE; i++) { var a = HAS[4 * i], b = HAS[4 * i + 1], c = HAS[4 * i + 2], d = HAS[4 * i + 3], L = .7 + 1.3 * a, u = (t / L + b) % 1, T = u * L; if (T > t) continue; /* rien derriere lui avant qu'il soit passe */
-    var s = i % 3 ? (i & 1 ? 1 : -1) : 0, x = .1 - v * T - .5 * c, z = s * (.10 + .30 * Math.pow(T, .8) + .05 * d) + (d - .5) * (.16 + .30 * T), r = (.05 + .13 * c) * F * Math.pow(1 - u, .7) * Math.min(1, u * 9), y = bas(x, z, haut(x, z)) + .018; if (r < .008) continue;
+    var s = i % 3 ? (i & 1 ? 1 : -1) : 0, x = .1 - v * T - .5 * c, z = s * (.10 + .30 * Math.pow(T, .8) + .05 * d) + (d - .5) * (.16 + .30 * T), r = (.03 + .11 * c * c) * F * Math.pow(1 - u, .7) * Math.min(1, u * 9), y = bas(x, z, haut(x, z)) + .018; if (r < .008) continue;
     for (j = 0; j < 6; j++) { var h = HEX[j], n = HEX[(j + 1) % 6]; pt(x, y, z, 0, 1, 0, .97); pt(x + n[0] * r * 1.7, y, z + n[1] * r, 0, 1, 0, .93); pt(x + h[0] * r * 1.7, y, z + h[1] * r, 0, 1, 0, .93); } }
-  var h0 = haut(-.5, 0); for (i = 0; i < NG; i++) { a = HAS[4 * (NE + i)]; b = HAS[4 * (NE + i) + 1]; c = HAS[4 * (NE + i) + 2]; d = HAS[4 * (NE + i) + 3]; L = .35 + .55 * a; u = (t / L + b) % 1; T = u * L; if (T > t) continue;
-    x = -.35 - .3 * d - v * (.45 + .35 * c) * T; z = mi * (.05 + (d - .30) * 2.6 * T); y = bas(x, z, h0) + (4.9 * L * (.75 + .3 * c) * F) * T - 4.9 * T * T; r = (.010 + .026 * c * c + .008 * a) * Math.min(1, u * 8) * (1 - .5 * u);
-    FAC.forEach(function (f) { f.forEach(function (o) { var p = OCT[o]; pt(x + p[0] * r * 1.5, y + p[1] * r, z + p[2] * r, p[0], p[1], p[2], 1); }); }); }
+  /* la planche tape l'eau par a-coups : e, l'instant ou la goutte est partie */
+  var coup = function (e) { return .62 + .38 * Math.max(-.4, Math.min(1, Math.sin(e * 2.3 + 1) * .8 + Math.sin(e * 5.9) * .5)); }, h0 = haut(-.4, 0), W = [], X, Y, Z;
+  for (i = 0; i < NG; i++) { a = HAS[4 * (NE + i)]; b = HAS[4 * (NE + i) + 1]; c = HAS[4 * (NE + i) + 2]; d = HAS[4 * (NE + i) + 3]; var A1 = i < NA, B1 = !A1 && i < NB; L = A1 ? .42 + .88 * Math.pow(a, 1.4) : B1 ? .22 + .34 * a : .55 + .8 * a; u = (t / L + b) % 1; T = u * L; if (T > t) continue; var P = coup(t - T) * F;
+    if (A1) { /* gerbe : elle part de l'arriere, monte et retombe en eventail */ x = -.35 - .40 * d - v * (.20 + .44 * c) * T; z = mi * (.04 + (d - .30) * 3.0 * T); y = 4.9 * L * (.86 + .30 * d) * P * T - 4.9 * T * T; r = (i % 6 ? .008 + .010 * b : .018 + .022 * c) * (1 - .4 * u); }
+    else if (B1) { /* rideau : tout le long du bord qui mord, surtout sous le vent */ var g = i % 4 ? mi : -mi; x = .42 - 1.05 * d - v * (.22 + .40 * c) * T; z = g * (.17 + (.7 + 2.9 * c) * P * T); y = .02 + (1.3 + 2.6 * b * a) * P * T - 4.9 * T * T; r = (.007 + .014 * d * d) * (1 - .4 * u); }
+    else { /* brume : tres fine, freinee par l'air, elle traine derriere lui */ x = -.45 - .4 * d - v * (.50 + .45 * c) * T; z = mi * (.05 + (d - .30) * 1.9 * Math.pow(T, .8)); y = (.12 + 1.05 * a * c) * P * (1 - Math.exp(-4 * T)) - .32 * T * T; r = (.006 + .009 * d) * (1 - .7 * u); }
+    y += bas(x, z, h0); r *= Math.min(1, u * 10); if (r < .002) continue; var gros = A1 && !(i % 6); X = gros ? OCT : TET; W = gros ? FAC : FAT; Y = A1 || B1 ? 1.5 : 1.2; Z = A1 || B1 ? 1 : .97;
+    for (j = 0; j < W.length; j++) for (var o = 0; o < 3; o++) { var n3 = X[W[j][o]]; pt(x + n3[0] * r * Y, y + n3[1] * r, z + n3[2] * r, n3[0], n3[1], n3[2], Z); } }
   if (k) m.set(tab.subarray(0, k)); else m.n = 0; }
 
 /* ---- reglages, dans l'objet et dans la scene ---- */
