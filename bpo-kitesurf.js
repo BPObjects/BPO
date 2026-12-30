@@ -1,11 +1,12 @@
 /* BPO - KITESURF (30/12/2026). Modele vhbat-07 du catalogue des vehicules, type bateau : il flotte, suit un trace, passe dans le film et le rendu photo.
    Le paquet data/vehicules/vhbat-07.js ne contient que le surfeur, la planche et la barre. La VOILE est un lettrage : le « 2027 » d'ici, ou n'importe quel
    lettrage de la bibliotheque ou de la scene. Elle est copiee dans l'objet (params.voileP) : la scene enregistree ne depend plus de la bibliotheque.
-   Repere du modele, en metres : avant vers +x, haut vers +y, le surfeur regarde vers +z (-z en miroir) ; la voile est devant lui, sous le vent. */
+   Repere du modele, en metres : avant vers +x, haut vers +y, le surfeur regarde vers +z (-z en miroir) ; la voile est devant lui, sous le vent.
+   La voile vole A PLAT, comme une aile : face des lettres vers le ciel, cintree, les deux bouts retombant vers le surfeur. */
 (function (G) {
 'use strict';
-var ID = 'vhbat-07', RAD = Math.PI / 180, DEFAUT = { texte: '2027', police: 'baton-gras', h: 100, ep: 22, inter: 4, cElev: 70, cPlan: 0, arete: 'arrondi', biseau: 12, coul: 'une', c1: '#e2603c' };
-var COQUE = [-.71, 0, -.30, .71, 1.4, .30], LIGNE = [58, 62, 68];
+var ID = 'vhbat-07', RAD = Math.PI / 180, DEFAUT = { texte: '2027', police: 'baton-gras', h: 100, ep: 22, inter: 4, cPlan: 90, cElev: 0, arete: 'arrondi', biseau: 12, coul: 'une', c1: '#e2603c' };
+var INC = 20, COQUE = [-.71, 0, -.30, .71, 1.4, .30], LIGNE = [58, 62, 68];
 function est(it) { return !!(it && !it.group && it.mode === 'vehicule' && it.params && it.params.modele === ID); }
 function copie(o) { return o == null ? null : JSON.parse(JSON.stringify(o)); }
 
@@ -21,23 +22,25 @@ function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; } function 
 function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; } function norm(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
 function fil(a, b, r) { var w = norm(sub(b, a)), u = norm(cross(Math.abs(w[1]) < .9 ? [0, 1, 0] : [1, 0, 0], w)), v = cross(w, u), N = [], i, n = 5; for (i = 0; i <= n; i++) { var q = i / n * 2 * Math.PI; N.push(add([u[0] * Math.cos(q), u[1] * Math.cos(q), u[2] * Math.cos(q)], v, Math.sin(q))); }
   for (i = 0; i < n; i++) face([add(a, N[i], r), add(a, N[i + 1], r), add(b, N[i + 1], r), add(b, N[i], r)], N[i], LIGNE, 1, [N[i], N[i + 1], N[i + 1], N[i]]); }
-/* repere de la voile : droite, haut et face du texte. retour : le texte se lit du cote du dos du surfeur */
-function repere(p) { var m = p.miroir ? -1 : 1, c = p.vretour ? -m : m, F = norm([0, -.10, c]), R = norm(cross([0, 1, 0], F)); return { m: m, R: R, U: cross(F, R), F: F }; }
+/* repere de la voile : droite, haut et face du texte. vinc : 0 couchee, face au ciel ; 90 dressee. retour : le texte se lit du cote du dos du surfeur */
+function repere(p) { var m = p.miroir ? -1 : 1, c = p.vretour ? -m : m, a = (p.vinc == null ? INC : p.vinc) * RAD, U = [0, Math.sin(a), -c * Math.cos(a)], F = [0, Math.cos(a), c * Math.sin(a)]; return { m: m, R: cross(U, F), U: U, F: F }; }
+/* un lettrage pose a plat ou debout donne la meme aile ; sans cintre, ou creuse, il prend celui d'une aile */
+function aile(P) { P = P || {}; P.pose = 'debout'; P.hBas = 0; var c = Math.abs(+P.cPlan || 0); P.cPlan = c < 15 ? DEFAUT.cPlan : c; return P; }
 /* de la barre vers la voile */
 function tire(m) { return norm([.42, 1.18, .82 * m]); }
 /* point que regarde la camera d'un film qui le suit : entre le surfeur et sa voile, pour garder les deux dans l'image */
-function vise(it) { var p = it.params, M = scnModel(it), d = tire(p.miroir ? -1 : 1), k = p.voile === 'sans' ? 0 : .5 * ((p.vlig || 1100) / 100 + 1), a = d[0] * k, b = 1 + d[1] * k, c = d[2] * k; return [0, 1, 2].map(function (i) { return M[i] * a + M[4 + i] * b + M[8 + i] * c + M[12 + i]; }); }
+function vise(it) { var p = it.params, M = scnModel(it), d = tire(p.miroir ? -1 : 1), k = p.voile === 'sans' ? 0 : .5 * ((p.vlig || 1000) / 100 + 1), a = d[0] * k, b = 1 + d[1] * k, c = d[2] * k; return [0, 1, 2].map(function (i) { return M[i] * a + M[4 + i] * b + M[8 + i] * c + M[12 + i]; }); }
 function voile() {
   var p = PVH, barre = VH_PACKS[ID] && VH_PACKS[ID].barre, i, k; if (p.voile === 'sans' || !barre || !G.BPO_lettrage) return; hisse(p);
-  var V = p.voileP, inst = { mode: 'lettrage', params: V ? copie(V.params) : copie(DEFAUT), finish: V ? copie(V.finish) : null, x: 0, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0 }, fs = instanceFaces(inst), b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; if (!fs || !fs.length) return;
+  var V = p.voileP, inst = { mode: 'lettrage', params: aile(V ? copie(V.params) : copie(DEFAUT)), finish: V ? copie(V.finish) : null, x: 0, y: 0, z: 0, rotX: 0, rotY: 0, rotZ: 0 }, fs = instanceFaces(inst), b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; if (!fs || !fs.length) return;
   fs.forEach(function (f) { f.verts.forEach(function (q) { for (k = 0; k < 3; k++) { if (q[k] < b[k]) b[k] = q[k]; if (q[k] > b[k + 3]) b[k + 3] = q[k]; } }); }); var lx = b[3] - b[0]; if (!(lx > .001)) return;
-  var s = Math.max(1, (p.vlarg || 600) / 100) / lx, c = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2], W = repere(p), m = W.m, B = barre.map(function (q) { return [q[0], q[1], q[2] * m]; });
-  var D = tire(m), O = add(B[2], D, (p.vlig || 1100) / 100 + (b[4] - b[1]) * s / 2), tr = function (q) { var x = (q[0] - c[0]) * s, y = (q[1] - c[1]) * s, z = (q[2] - c[2]) * s; return [0, 1, 2].map(function (j) { return O[j] + W.R[j] * x + W.U[j] * y + W.F[j] * z; }); }, ro = function (n) { return n ? [0, 1, 2].map(function (j) { return W.R[j] * n[0] + W.U[j] * n[1] + W.F[j] * n[2]; }) : n; };
-  /* quatre attaches prises sur les lettres elles-memes : les deux bouts, bas, et deux points sous le milieu */
-  var A = [null, null, null, null], M = [1e9, 1e9, 1e9, 1e9], w = lx * s;
-  fs.forEach(function (f) { var o = {}; for (k in f) o[k] = f[k]; o.verts = f.verts.map(function (q) { var x = (q[0] - c[0]) * s, y = (q[1] - c[1]) * s, P = tr(q); [x + .35 * y, -x + .35 * y, y + 1.2 * Math.abs(x + w * .17), y + 1.2 * Math.abs(x - w * .17)].forEach(function (e, j) { if (e < M[j]) { M[j] = e; A[j] = P; } }); return P; }); o.n = ro(f.n); o.vn = f.vn ? f.vn.map(ro) : null; if (f._svn) o._svn = f._svn.map(ro); delete o._hi; o.hd = 1; FC.push(o); });
+  var s = Math.max(1, (p.vlarg || 700) / 100) / lx, c = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2], W = repere(p), m = W.m, B = barre.map(function (q) { return [q[0], q[1], q[2] * m]; });
+  var D = tire(m), O = add(B[2], D, (p.vlig || 1000) / 100), tr = function (q) { var x = (q[0] - c[0]) * s, y = (q[1] - c[1]) * s, z = (q[2] - c[2]) * s; return [0, 1, 2].map(function (j) { return O[j] + W.R[j] * x + W.U[j] * y + W.F[j] * z; }); }, ro = function (n) { return n ? [0, 1, 2].map(function (j) { return W.R[j] * n[0] + W.U[j] * n[1] + W.F[j] * n[2]; }) : n; };
+  /* quatre attaches prises sous les lettres elles-memes : a chaque bout de l'aile, un coin du bord proche et un coin du bord oppose */
+  var A = [null, null, null, null], M = [1e9, 1e9, 1e9, 1e9];
+  fs.forEach(function (f) { var o = {}; for (k in f) o[k] = f[k]; o.verts = f.verts.map(function (q) { var x = (q[0] - c[0]) * s, y = (q[1] - c[1]) * s, z = (q[2] - c[2]) * s, P = tr(q); [x + .5 * y + .3 * z, -x + .5 * y + .3 * z, x - .5 * y + .3 * z, -x - .5 * y + .3 * z].forEach(function (e, j) { if (e < M[j]) { M[j] = e; A[j] = P; } }); return P; }); o.n = ro(f.n); o.vn = f.vn ? f.vn.map(ro) : null; if (f._svn) o._svn = f._svn.map(ro); delete o._hi; o.hd = 1; FC.push(o); });
   /* le bout de barre le plus proche de chaque aile : les lignes ne se croisent pas */
-  var g = dot(sub(B[0], B[1]), W.R) < 0 ? [0, 1] : [1, 0], r = .004 + .0003 * (p.vlig || 1100) / 100, n0 = FC.length; fil(B[g[0]], A[0], r); fil(B[g[1]], A[1], r); fil(B[2], A[2], r); fil(B[2], A[3], r); for (i = n0; i < FC.length; i++) FC[i].hd = 1; }
+  var g = dot(sub(B[0], B[1]), W.R) < 0 ? [0, 1] : [1, 0], r = .004 + .0003 * (p.vlig || 1000) / 100, n0 = FC.length; fil(B[g[0]], A[0], r); fil(B[g[1]], A[1], r); fil(B[2], A[2], r); fil(B[2], A[3], r); for (i = n0; i < FC.length; i++) FC[i].hd = 1; }
 
 /* l'atelier cadre aussi la voile */
 function cadre(D, n) { if (FC.length === n) return D; var x = D.w / 2, y = D.h, z = D.d / 2; for (var i = n; i < FC.length; i++) FC[i].verts.forEach(function (q) { x = Math.max(x, Math.abs(q[0])); y = Math.max(y, q[1]); z = Math.max(z, Math.abs(q[2])); }); return DIMS = { w: 2 * x, h: y, d: 2 * z }; }
@@ -63,15 +66,15 @@ function ecume(it, M, eau, m) {
   if (k) m.set(tab.subarray(0, k)); else m.n = 0; }
 
 /* ---- reglages, dans l'objet et dans la scene ---- */
-var CUR = [['vlarg', 'Largeur de la voile', 200, 1500, 10], ['vlig', 'Longueur des lignes', 300, 2500, 10]];
-function champs(f) { f.push({ type: 'choice', label: 'Voile', key: 'voile', options: choix(PVH) }); if (PVH.voile !== 'sans') { CUR.forEach(function (c) { f.push({ type: 'slider', label: c[1], key: c[0], min: c[2], max: c[3], step: c[4], unit: 'cm' }); }); f.push({ type: 'choice', label: 'Texte lisible', key: 'vretour', options: [{ id: 0, l: 'De face' }, { id: 1, l: 'De dos' }] }); } f.push({ type: 'choice', label: 'Le surfeur regarde', key: 'miroir', options: [{ id: 0, l: 'À droite' }, { id: 1, l: 'À gauche' }] }); }
+var CUR = [['vlarg', 'Largeur de la voile', 200, 1500, 10, 'cm'], ['vlig', 'Longueur des lignes', 300, 2500, 10, 'cm'], ['vinc', 'Inclinaison de l\'aile', 0, 90, 5, '°']];
+function champs(f) { f.push({ type: 'choice', label: 'Voile', key: 'voile', options: choix(PVH) }); if (PVH.voile !== 'sans') { CUR.forEach(function (c) { f.push({ type: 'slider', label: c[1], key: c[0], min: c[2], max: c[3], step: c[4], unit: c[5] }); }); f.push({ type: 'choice', label: 'Texte lisible', key: 'vretour', options: [{ id: 0, l: 'De face' }, { id: 1, l: 'De dos' }] }); } f.push({ type: 'choice', label: 'Le surfeur regarde', key: 'miroir', options: [{ id: 0, l: 'À droite' }, { id: 1, l: 'À gauche' }] }); }
 function panneau() {
   var it = null; try { it = MODE === 'scene' && SCENE.sel >= 0 ? SCENE.instances[SCENE.sel] : null; } catch (e) {} var d = document.getElementById('scnChoisi'); if (!d || !est(it)) return; var p = it.params, B = document.createElement('div'); B.id = 'kiteUI'; B.style.cssText = 'margin-top:7px;padding-top:7px;border-top:1px solid var(--ln);display:grid;gap:6px;';
   var li = function (t) { var l = document.createElement('label'); l.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:11px;'; l.appendChild(document.createTextNode(t)); B.appendChild(l); return l; };
   var fait = function (ui) { try { undoSchedule(); } catch (e) {} try { bpoAutoSaveSoon(); } catch (e) {} try { BPO_ambiance.relit(); } catch (e) {} if (ui) buildSceneUI(); try { build(); DIRTY = true; WGL.render(); drawGizov(); } catch (e) {} };
   var liste = function (t, O, k) { var s = document.createElement('select'); s.style.cssText = 'flex:1;min-width:0;height:28px;font:600 12px system-ui;border-radius:6px;border:1px solid var(--ln);background:var(--p2);color:var(--tx);padding:0 6px;'; O.forEach(function (o) { var x = document.createElement('option'); x.value = o.id; x.textContent = o.l; s.appendChild(x); }); s.value = p[k] == null ? O[0].id : p[k]; s.onchange = function () { p[k] = typeof O[0].id === 'number' ? +s.value : s.value; if (k === 'voile') hisse(p); fait(1); }; li(t).appendChild(s); };
   liste('Voile', choix(p), 'voile');
-  if (p.voile !== 'sans') { CUR.forEach(function (c) { var l = li(c[1]), r = document.createElement('input'), v = document.createElement('span'); r.type = 'range'; r.min = c[2]; r.max = c[3]; r.step = c[4]; r.value = p[c[0]] || PVH[c[0]]; r.style.cssText = 'flex:1;min-width:0;'; v.style.cssText = 'width:52px;text-align:right;font-variant-numeric:tabular-nums;'; var e = function () { v.textContent = (r.value / 100).toFixed(1).replace('.', ',') + ' m'; }; e(); r.oninput = e; r.onchange = function () { p[c[0]] = +r.value; fait(); }; l.appendChild(r); l.appendChild(v); }); liste('Texte lisible', [{ id: 0, l: 'De face' }, { id: 1, l: 'De dos' }], 'vretour'); }
+  if (p.voile !== 'sans') { CUR.forEach(function (c) { var l = li(c[1]), r = document.createElement('input'), v = document.createElement('span'); r.type = 'range'; r.min = c[2]; r.max = c[3]; r.step = c[4]; r.value = p[c[0]] == null ? c[0] === 'vinc' ? INC : PVH[c[0]] : p[c[0]]; r.style.cssText = 'flex:1;min-width:0;'; v.style.cssText = 'width:52px;text-align:right;font-variant-numeric:tabular-nums;'; var e = function () { v.textContent = c[5] === '°' ? r.value + '°' : (r.value / 100).toFixed(1).replace('.', ',') + ' m'; }; e(); r.oninput = e; r.onchange = function () { p[c[0]] = +r.value; fait(); }; l.appendChild(r); l.appendChild(v); }); liste('Texte lisible', [{ id: 0, l: 'De face' }, { id: 1, l: 'De dos' }], 'vretour'); }
   liste('Le surfeur regarde', [{ id: 0, l: 'À droite' }, { id: 1, l: 'À gauche' }], 'miroir'); d.appendChild(B); }
 
 /* ---- branchement ---- */
