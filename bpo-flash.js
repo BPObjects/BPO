@@ -142,22 +142,22 @@ function polices() {   /* deux typographies de l'app, chargees seulement quand l
   }));
 }
 function lettrage(g, w, h, n, v) {
-  var L = W.BPO_lettrage, F, P = { h: 50, ep: 14, qualite: n === 2 ? 'eco' : 'normale', police: P1, texte: 'BPO', inter: 6 }, vue = -.42 + .3 * Math.sin((n + v) * 1.4), haut = .16, lues = 99, coul = 0, neon = 0, G, ciel, i;
+  var L = W.BPO_lettrage, F, P = { h: 50, ep: 14, qualite: n === 2 ? 'eco' : 'normale', police: P1, texte: 'BPO', inter: 6 }, vue = -.42 + .3 * Math.sin((n + v) * 1.4), haut = .16, lues = 99, voile = 0, coul = 0, neon = 0, G, ciel, i;
   function vers(c, u) { var T = L.CINTRES.filter(function (x) { return x.l === c; })[0], s = T ? L.cintreSet(T, P) : {}, k; for (k in s) if (typeof s[k] === 'number') P[k] = k === 'ondN' ? s[k] : mele(0, s[k], u); }
   if (n === 0) { lues = v < .08 ? 1 : v < .17 ? 2 : 3; if (v > .52) P.police = P2; }
   else if (n === 1) { coul = entre(v, .04, .2); if (v > .34) { P.relief = 'boitier'; P.trait = 26; P.retrait = 60; } if (v > .64) { P.relief = 'neon'; P.tube = 38; neon = entre(v, .64, .78); vue *= .6; } }
   else {
     coul = 1; P.ep = 12; i = Math.min(2, Math.floor(v * 3)); var u = v * 3 - i, m = Math.min(entre(u, 0, .42), 1 - entre(u, i === 2 ? 2 : .86, 1));
-    vers(['Arche', 'Hélice', 'Vague'][i], m); if (i === 1) { P.texte = 'BPO BPO BPO'; P.cPlan *= 1.35; P.montee *= .75; haut = .16 + .12 * m; }
+    vers(['Arche', 'Hélice', 'Vague'][i], m); if (i === 1) { m = 1 - .3 * (1 - m); vers('Hélice', m); voile = 1 - Math.min(entre(u, 0, .12), 1 - entre(u, .88, 1)); P.texte = 'BPO BPO BPO'; P.cPlan *= 1.35; P.montee *= .75; haut = .16 + .12 * m; }
   }
   F = L.FONTS[P.police]; if (!F) return;
   P = Object.assign({}, L.PLET, P); G = L.geometrie(P, F).faces;
   /* une fin de jour : le mur fonce quand le neon s'allume */
   ciel = g.createLinearGradient(0, 0, 0, h); ciel.addColorStop(0, 'rgb(' + teinte([92, 112, 132], [20, 24, 36], neon) + ')'); ciel.addColorStop(1, 'rgb(' + teinte([190, 178, 166], [38, 36, 50], neon) + ')'); g.fillStyle = ciel; g.fillRect(0, 0, w, h);
-  var cv = Math.cos(vue), sv = Math.sin(vue), ch = Math.cos(haut), sh = Math.sin(haut), B = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9], q = J && J.cadre;
+  var cv = Math.cos(vue), sv = Math.sin(vue), ch = Math.cos(haut), sh = Math.sin(haut), B = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9], q = J && J.cadre && J.cadre.mot === P.texte ? J.cadre : null;
   G.forEach(function (f) { f.verts.forEach(function (p) { for (var a = 0; a < 3; a++) { if (p[a] < B[2 * a]) B[2 * a] = p[a]; if (p[a] > B[2 * a + 1]) B[2 * a + 1] = p[a]; } }); });
   var mx = (B[0] + B[1]) / 2, my = (B[2] + B[3]) / 2, mz = (B[4] + B[5]) / 2, dx = (B[1] - B[0]) * Math.abs(cv) + (B[5] - B[4]) * Math.abs(sv), k = Math.min(w * .74 / dx, h * (n === 2 ? .8 : .66) / ((B[3] - B[2]) * ch + (B[5] - B[4]) * sh + .05));
-  k = Math.min(k, w * .74 / 1.25); if (q) { k = mele(q.k, k, .12); my = mele(q.y, my, .2); } if (J) J.cadre = { k: k, y: my };
+  k = Math.min(k, w * .74 / 1.25); if (q) { k = mele(q.k, k, .12); my = mele(q.y, my, .2); } if (J) J.cadre = { k: k, y: my, mot: P.texte };
   var O = [], E = 3.4;
   G.forEach(function (f) {
     if (f.i >= lues) return;   /* le mot s'ecrit lettre a lettre, sans que la vue bouge */
@@ -175,6 +175,7 @@ function lettrage(g, w, h, n, v) {
     if (neon) { c = teinte(c, [255, 236, 214], neon * .45); l = mele(l, 1.05, neon); }
     g.fillStyle = g.strokeStyle = 'rgb(' + c.map(function (x) { return Math.round(Math.min(255, x * l)); }) + ')'; chemin(o.q); g.fill(); g.lineWidth = .7; g.stroke();
   });
+  if (voile) { g.globalAlpha = voile; g.fillStyle = ciel; g.fillRect(0, 0, w, h); g.globalAlpha = 1; }   /* le mot change dans un fondu */
   function chemin(Q) { g.beginPath(); Q.forEach(function (p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.closePath(); }
   function halo() {   /* une seule ombre portee par couleur : la lueur du tube */
     for (var c = 0; c < 3; c++) {
