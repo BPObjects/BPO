@@ -306,7 +306,7 @@ void main(){vDc=0.;vW=p;vQ=p;if(m.x>5.5&&m.x<6.5)vW.xz+=souffle(p.xz,max(p.y,0.)
 const FS_DEC = LIB+SHADOW+`
 in vec3 vW,vN,vC;in vec2 vM;in float vDc;uniform vec2 uRes;
 // écorces et roches photographiées (data/textures/nature) : couches 2k couleur (moyenne 0,22), 2k+1 relief et rugosité. Même calcul dans bpo-raytrace.js.
-#if QUAL>0 && !defined(PRAIRIE) && !defined(RUE) && !defined(PERSO)
+#if !defined(PRAIRIE) && !defined(RUE) && !defined(PERSO) // en qualité Rapide : les rochers seulement
 #define NATURE
 in vec3 vQ;uniform mediump sampler2DArray uNat;uniform float uNaO;
 void natPlan(vec2 u,vec2 gx,vec2 gy,float k,float w,vec3 U,vec3 W,inout vec4 c,inout vec3 g){c.rgb+=w*pow(textureGrad(uNat,vec3(u,k),gx,gy).rgb,vec3(2.2))*4.545;vec3 r=textureGrad(uNat,vec3(u,k+1.),gx,gy).rgb;g+=w*((r.x*2.-1.)*U+(r.y*2.-1.)*W);c.a+=w*r.z;}
@@ -495,7 +495,7 @@ void main(){if(uMirror>.5&&vW.y<uWy)discard;
     if(uNaO>.5&&vM.x>9.42&&vM.x<9.48)a=pierre(vQ,qx,qy,N,vC,roN);else
 #endif
     if(vM.x<6.5){float r;
-#ifdef NATURE
+#if defined(NATURE) && QUAL>0
       if(uNaO>.5){vec3 b=a;a=ecorce(vM.x,vQ,qx,qy,N,a,roN)*1.05;r=.62*dot(a,vec3(1))/max(dot(b,vec3(1)),.001);}else
 #endif
       {r=fbm(vec2(atan(N.z,N.x)*5.,vW.y*2.6))+.3*vn(vW.xy*17.);a*=.45+.95*r;}if(uDec>5.5&&uDec<6.5)a=mix(a,vec3(.040,.060,.016)*(.6+.9*r),.75*smoothstep(.40,.62,fbm(vW.xz*1.7+vW.y*.55)+.22*N.y-.16*N.z-.012*max(vW.y,0.)));}
@@ -1211,13 +1211,16 @@ const pbrs = {}, cartes = k => { const mx = metal(k); if (!Q || !mx && !/^pbr_/.
 
 /* écorces et roches (data/textures/nature) : cinq matières en deux images, dans un seul tableau de textures. Tant qu'elles ne sont pas toutes là, l'ancien dessin sert. */
 const NATURE = ['bloc', 'faille', 'sillons', 'ecailles', 'lisse'], nat = { n: 0, t: null, ok: false, ko: false, im: null, p: null };
-const natureCharge = () => nat.p || (nat.p = Promise.all(NATURE.flatMap(k => [k, k+'_n']).map(k => new Promise((bon, mal) => { const im = new Image(); im.onload = () => bon(im); im.onerror = () => mal(Error('image absente : '+k)); im.src = ((typeof TEX_PHOTO !== 'undefined' && TEX_PHOTO.dir) || 'data/textures/')+'nature/'+k+'.jpg'; }))).then(l => { nat.im = l; return l; }).catch(e => { nat.ko = true; console.warn('[ambiance] écorces et roches :', String(e && e.message)); return null; }));
-const nature = () => { if (nat.ok) return true; if (!Q || nat.ko || DEC === 8) return false; natureCharge(); if (!nat.im || gl.isContextLost()) return false; const T = low ? 512 : 1024;
-  gl.activeTexture(gl.TEXTURE24); if (!nat.t) { nat.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, nat.t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(T)+1, gl.RGBA8, T, T, nat.im.length); } else gl.bindTexture(gl.TEXTURE_2D_ARRAY, nat.t);
+const natureIm = NATURE.flatMap(k => [k, k+'_n']).map(k => { let p = null; return () => p || (p = new Promise((bon, mal) => { const im = new Image(); im.onload = () => bon(im); im.onerror = () => mal(Error('image absente : '+k)); im.src = ((typeof TEX_PHOTO !== 'undefined' && TEX_PHOTO.dir) || 'data/textures/')+'nature/'+k+'.jpg'; })); });
+/* n premières images : 4 pour la pierre seule (qualité Rapide), 10 avec les écorces */
+const natureLit = n => Promise.all(natureIm.slice(0, n).map(f => f())).then(l => { if (!nat.im || nat.im.length < n) nat.im = l; return l; }).catch(e => { nat.ko = true; console.warn('[ambiance] écorces et roches :', String(e && e.message)); return null; });
+const natureCharge = () => nat.p || (nat.p = natureLit(natureIm.length));
+const nature = () => { const but = Q ? natureIm.length : 4; if (nat.ok = nat.n >= but) return true; if (nat.ko || DEC === 8) return false; if (Q) natureCharge(); else nat.p4 = nat.p4 || natureLit(4); if (!nat.im || nat.im.length < but || gl.isContextLost()) return false; const T = low ? 512 : 1024;
+  gl.activeTexture(gl.TEXTURE24); if (!nat.t) { nat.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, nat.t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(T)+1, gl.RGBA8, T, T, natureIm.length); } else gl.bindTexture(gl.TEXTURE_2D_ARRAY, nat.t);
   /* une image par vue : l'arrivée des matières ne fait pas sauter l'affichage */
   let im = nat.im[nat.n]; if (im.naturalWidth !== T) { const c = document.createElement('canvas'); c.width = c.height = T; c.getContext('2d').drawImage(im, 0, 0, T, T); im = c; }
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, nat.n, T, T, 1, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-  if (++nat.n === nat.im.length) { gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); ANI && gl.texParameterf(gl.TEXTURE_2D_ARRAY, ANI.TEXTURE_MAX_ANISOTROPY_EXT, 4); nat.ok = true; } gl.activeTexture(gl.TEXTURE0); return nat.ok; };
+  if (++nat.n === but) { gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); ANI && gl.texParameterf(gl.TEXTURE_2D_ARRAY, ANI.TEXTURE_MAX_ANISOTROPY_EXT, 4); nat.ok = true; } gl.activeTexture(gl.TEXTURE0); return nat.ok; };
 
 /* ---- nuages en volume : bruit 3D calculé une fois, carte du ciel de 1 536 points refaite par tuiles ---- */
 const NC = 1536, NT = 6; let nua = null, bru = null; const NUA = () => { if (nua) return true; const n = 64; bru = bru || { d: new Uint8Array(n*n*n*4), k: 0 }; const d = bru.d, al = new Uint32Array(4096); let g = 91; for (let i = 0; i < 4096; i++) { g = (g*1664525+1013904223)>>>0; al[i] = g; }
@@ -1548,7 +1551,7 @@ this.ligne = it => { const e = S.find(e => e.it === it); return e && e.fl ? Math
 this.flotteurs = () => S.filter(e => e.fl && e.mh).map(e => { const p = tf(e.mh, [(e.o.bb[0]+e.o.bb[3])/2, e.o.bb[1], (e.o.bb[2]+e.o.bb[5])/2]); return { nom: e.it.name, quille: p[1]-MERY, gite: Math.acos(Math.min(1, e.dl[5]))/RAD }; });
 this.bilan = () => ({ objets: S.length, geometries: new Set(S.map(e => e.o)).size, sommets: [...new Set(S.map(e => e.o))].reduce((n, o) => n+o.lots.reduce((a, l) => a+l.m.n, 0), 0), lectures: nLu, niveau: Q, plafond, attend: !!prep || batA, pluie: PL, prairie: PRA && !praKO && pre ? pre.bilan : null, pbr: Object.keys(pbrs).filter(k => pbrs[k].n === 3) });
 /* mêmes images pour le rendu photo, en 512 ; à attendre avant d'extraire la scène */
-this.natureCharge = natureCharge; this.nature = () => { if (!nat.im) return null; if (!nat.px) nat.px = nat.im.map(im => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, 512, 512); return { data: g.getImageData(0, 0, 512, 512).data, w: 512, h: 512 }; }); return nat.px; };
+this.natureCharge = natureCharge; this.nature = () => { if (!nat.im || nat.im.length < natureIm.length) return null; if (!nat.px) nat.px = nat.im.map(im => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, 512, 512); return { data: g.getImageData(0, 0, 512, 512).data, w: 512, h: 512 }; }); return nat.px; };
 this.matiere = k => { if (!Q) return null; const pb = cartes(k); if (pb) { if (!pb.px) { const lis = im => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, 512, 512); return { data: g.getImageData(0, 0, 512, 512).data, w: 512, h: 512 }; }; pb.px = { n: lis(pb.inr), r: lis(pb.irm) }; } return pb.px; } const v = matiere(k); return v[3] ? v : null; };
 /* ---- pour le rendu photo (bpo-render-hook.js) : ce que montre la vue, en données. Les plantes effacées devant l'œil le restent. ---- */
 this.ciel = el => couvert(ciel(el), plu);
