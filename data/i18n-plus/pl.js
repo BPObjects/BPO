@@ -5305,5 +5305,7 @@ BPO_I18N_PLUS("pl",{
 "Cette distance ne convient pas. Vérifiez les deux points.":"Ta odległość nie pasuje. Sprawdź oba punkty.",
 "Ce fichier ne se lit pas. Choisissez une image ou un PDF.":"Nie można odczytać tego pliku. Wybierz obraz lub PDF.",
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"Czytnik PDF się nie wczytał. Zaimportuj obraz JPG lub PNG.",
-"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Strzałki: chodzenie, z Shift dwa razy szybciej. Przeciąganie myszą: rozglądanie się. Spacja: lot. Esc: wyjście."
+"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Strzałki: chodzenie, z Shift dwa razy szybciej. Przeciąganie myszą: rozglądanie się. Spacja: lot. Esc: wyjście.",
+"Pilote":"Motocyklista",
+"Casque":"Kask"
 });

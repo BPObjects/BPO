@@ -5278,5 +5278,7 @@ BPO_I18N_PLUS("hi",{
 "Cette distance ne convient pas. Vérifiez les deux points.":"यह दूरी ठीक नहीं है। दोनों बिंदु जाँचें।",
 "Ce fichier ne se lit pas. Choisissez une image ou un PDF.":"यह फ़ाइल पढ़ी नहीं जा सकती। कोई छवि या PDF चुनें।",
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"PDF रीडर लोड नहीं हुआ। इसके बजाय JPG या PNG छवि आयात करें।",
-"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"तीर कुंजियाँ: चलें, Shift के साथ दोगुनी गति से। माउस खींचें: देखें। स्पेस: उड़ें। Esc: बाहर निकलें।"
+"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"तीर कुंजियाँ: चलें, Shift के साथ दोगुनी गति से। माउस खींचें: देखें। स्पेस: उड़ें। Esc: बाहर निकलें।",
+"Pilote":"सवार",
+"Casque":"हेलमेट"
 });

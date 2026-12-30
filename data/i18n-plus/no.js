@@ -5377,5 +5377,7 @@ BPO_I18N_PLUS("no",{
 "Cette distance ne convient pas. Vérifiez les deux points.":"Denne avstanden passer ikke. Kontroller de to punktene.",
 "Ce fichier ne se lit pas. Choisissez une image ou un PDF.":"Filen kan ikke leses. Velg et bilde eller en PDF.",
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"PDF-leseren ble ikke lastet inn. Importer heller et JPG- eller PNG-bilde.",
-"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Piltaster: gå, dobbelt så fort med Skift. Dra med musen: se deg rundt. Mellomrom: fly. Esc: avslutt."
+"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Piltaster: gå, dobbelt så fort med Skift. Dra med musen: se deg rundt. Mellomrom: fly. Esc: avslutt.",
+"Pilote":"Fører",
+"Casque":"Hjelm"
 });

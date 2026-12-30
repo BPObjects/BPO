@@ -5273,5 +5273,7 @@ BPO_I18N_PLUS("zh",{
 "Cette distance ne convient pas. Vérifiez les deux points.":"该距离不合适。请检查这两个点。",
 "Ce fichier ne se lit pas. Choisissez une image ou un PDF.":"无法读取此文件。请选择图片或 PDF。",
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"PDF 阅读器未能加载。请改为导入 JPG 或 PNG 图片。",
-"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"方向键：行走，按住 Shift 速度加倍。拖动鼠标：环顾。空格键：飞行。Esc：退出。"
+"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"方向键：行走，按住 Shift 速度加倍。拖动鼠标：环顾。空格键：飞行。Esc：退出。",
+"Pilote":"骑手",
+"Casque":"头盔"
 });

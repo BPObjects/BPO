@@ -5363,5 +5363,7 @@ BPO_I18N_PLUS("sv",{
 "Cette distance ne convient pas. Vérifiez les deux points.":"Det här avståndet fungerar inte. Kontrollera de två punkterna.",
 "Ce fichier ne se lit pas. Choisissez une image ou un PDF.":"Filen går inte att läsa. Välj en bild eller en PDF.",
 "Le lecteur de PDF ne s'est pas chargé. Importez plutôt une image JPG ou PNG.":"PDF-läsaren laddades inte. Importera en JPG- eller PNG-bild i stället.",
-"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Piltangenter: gå, dubbelt så fort med Skift. Dra med musen: titta runt. Blanksteg: flyg. Esc: avsluta."
+"Flèches : marcher, deux fois plus vite avec Maj. Souris glissée : regarder. Espace : s'envoler. Échap : quitter.":"Piltangenter: gå, dubbelt så fort med Skift. Dra med musen: titta runt. Blanksteg: flyg. Esc: avsluta.",
+"Pilote":"Förare",
+"Casque":"Hjälm"
 });
