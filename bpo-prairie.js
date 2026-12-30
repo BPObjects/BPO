@@ -65,10 +65,10 @@ const VS = `
 uniform highp sampler2D uFoot;uniform vec4 uFb;
 `+CHAMP+`
 layout(location=0)in vec2 q;layout(location=1)in vec4 ia;layout(location=2)in vec4 ib; // ia : x, z, rang, hasard ; ib : direction de la touffe, courbure, taille
-uniform vec4 uTu,uHe;uniform vec2 uRes; // uTu : coin du carreau, tournure, côté ; uHe : pleine densité, pente, portée, brins au m²
+uniform vec4 uTu,uHe,uHa;uniform vec2 uRes; // uTu : coin du carreau, tournure, côté ; uHe : pleine densité, pente, portée, brins au m² ; uHa : hauteur du terrain aux quatre coins
 `+OMBRE+`void main(){
   int v=int(uTu.z);vec2 p=ia.xy,D=vec2(cos(ib.x),sin(ib.x));if((v&1)>0){p.x=1.-p.x;D.x=-D.x;}if((v&2)>0){p.y=1.-p.y;D.y=-D.y;}if((v&4)>0){p=p.yx;D=D.yx;}
-  vec2 z=uTu.xy+p*uTu.w;vec3 b=vec3(z.x,(uDec>4.5&&uDec<5.5&&uMont>.5?textureLod(uRel,uvM(z),0.).r:relief(z))-.03,z.y);float d=length(uEye-b),k=q.y,r1=ia.w,r2=fract(ia.w*57.31),r3=fract(ia.w*913.7);
+  vec2 z=uTu.xy+p*uTu.w;vec3 b=vec3(z.x,mix(mix(uHa.x,uHa.y,p.x),mix(uHa.z,uHa.w,p.x),p.y)-.03,z.y);float d=length(uEye-b),k=q.y,r1=ia.w,r2=fract(ia.w*57.31),r3=fract(ia.w*913.7);
   gl_Position=vec4(2.,2.,2.,1.);
   float de=min(1.,pow(uHe.x/d,uHe.y)),vu=(1.-smoothstep(de*.70,de,ia.z))*(1.-smoothstep(uHe.z*.62,uHe.z,d))*smoothstep(.25,.80,d);if(vu<.02)return;
   vec4 c=champ(z);vec2 o=pres(z,.05);if(o.x>.30)return;vec2 o2=pres(z,.9);
@@ -96,10 +96,10 @@ uniform vec4 uTu,uHe;uniform vec2 uRes; // uTu : coin du carreau, tournure, côt
 /* ---- touffe de dune (oyat) : longues feuilles arquées et quelques épis, un tirage par touffe ---- */
 const VST = `
 layout(location=0)in vec2 q;layout(location=1)in vec4 ia;layout(location=2)in vec4 ib; // mêmes brins qu'un carreau de prairie, lus autrement : ia.x distance au pied, ia.y angle
-uniform vec4 uTu,uHe;uniform vec2 uRes; // uTu : pied de la touffe et hauteur ; uHe.x : largeur en plus quand on en tire moins
+uniform vec4 uTu,uHe;uniform vec2 uRes; // uTu : pied de la touffe et hauteur ; uHe : largeur en plus quand on en tire moins, pente du terrain
 `+OMBRE+`
 void main(){float H=uTu.w,k=q.y,r1=ia.w,r2=fract(ia.w*57.31),r3=fract(ia.w*913.7),a=(ia.y+h21(uTu.xz))*6.2832,ec=ia.x*ia.x*.55+ia.x*.45;vec2 z=uTu.xz+vec2(cos(a),sin(a))*ec*.17*H;
-  vec3 b=vec3(z.x,relief(z)-.03,z.y);float d=length(uEye-b);bool epi=r2>.945;a+=(r3-.5)*1.5;vec2 D=vec2(cos(a),sin(a));
+  vec3 b=vec3(z.x,uTu.y+dot(uHe.yz,z-uTu.xz)-.04,z.y);float d=length(uEye-b);bool epi=r2>.945;a+=(r3-.5)*1.5;vec2 D=vec2(cos(a),sin(a));
   float h=H*(epi?.74:mix(.34,.66,ib.w))*(1.12-.42*ec),cb=(epi?.16:.12+.62*ec+.40*r2*r2),ra=(vn(z*.30-uTv*vec2(.85,.42))*1.25-.12+.16*sin(uTv*4.+z.x*3.+r1*4.))*(.12+min(uVent,1.5)*1.1);
   vec2 pl=D*cb*h+vec2(.8,.4)*ra*h*.40,p0=D*ec*h*.30;vec3 P=b+vec3(p0.x*k+pl.x*k*k,h*k*(1.-.34*cb*k),p0.y*k+pl.y*k*k);
   vec3 T=vec3(-D.y,0.,D.x),R=normalize(vec3(uEye.z-b.z,0.,b.x-uEye.x)+1e-5);T=normalize(mix(T*(dot(T,R)<0.?-1.:1.),R,.40));
@@ -269,17 +269,19 @@ function Pre(gl, low) {
     vao = gl.createVertexArray(); gl.bindVertexArray(vao); const q = gl.createBuffer(), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); for (const l of [1, 2]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, (l-1)*16); gl.vertexAttribDivisor(l, 1); } gl.bindVertexArray(null); };
   this.bilan = { carreaux: 0, brins: 0, sommets: 0 };
+  /* hauteurs du terrain aux coins des carreaux : relief(x, z) est la formule du maillage dessiné ; nr change quand le terrain est refait */
+  let hN = null, hM = new Map(); const haut = (i, j, relief) => { const k = i*65536+j; let h = hM.get(k); if (h === undefined) { if (hM.size > 20000) hM.clear(); hM.set(k, h = relief(i*COTE, j*COTE)); } return h; };
   /* carreaux vus, du plus proche au plus lointain */
-  this.herbe = (p, eye, VP, Q, sol, hors, aise = 1) => { if (!vao) carreau(); const N0 = (low ? TEL : NIV)[Q], N = { n: N0.n*aise, d0: N0.d0*aise, r: N0.r*(.4+.6*aise) }, // aise : 1, moins quand l'appareil peine
+  this.herbe = (p, eye, VP, Q, relief, nr, hors, aise = 1) => { if (!vao) carreau(); const N0 = (low ? TEL : NIV)[Q], N = { n: N0.n*aise, d0: N0.d0*aise, r: N0.r*(.4+.6*aise) }, // aise : 1, moins quand l'appareil peine
     u = p.u, pl = [0,1,2,3].map(i => { const s = i&1 ? -1 : 1, c = i>>1, v = [0,1,2,3].map(k => VP[k*4+3]+s*VP[k*4+c]), l = Math.hypot(v[0], v[1], v[2]); return v.map(x => x/l); });
-    const L = [], h = eye[1]-sol, x0 = Math.floor((eye[0]-N.r)/COTE), x1 = Math.floor((eye[0]+N.r)/COTE), z0 = Math.floor((eye[2]-N.r)/COTE), z1 = Math.floor((eye[2]+N.r)/COTE);
-    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const X = i*COTE, Z = j*COTE, dx = Math.max(X-eye[0], 0, eye[0]-X-COTE), dz = Math.max(Z-eye[2], 0, eye[2]-Z-COTE), d = Math.hypot(dx, dz, Math.max(0, h-.4)); if (d > N.r) continue; const c = [X+COTE/2, sol+.2, Z+COTE/2]; if (hors && hors(c[0], c[2], COTE/2) || pl.some(v => v[0]*c[0]+v[1]*c[1]+v[2]*c[2]+v[3] < -COTE*.95)) continue; L.push([d, X, Z, i, j]); }
+    if (nr !== hN) { hN = nr; hM.clear(); } const L = [], x0 = Math.floor((eye[0]-N.r)/COTE), x1 = Math.floor((eye[0]+N.r)/COTE), z0 = Math.floor((eye[2]-N.r)/COTE), z1 = Math.floor((eye[2]+N.r)/COTE);
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const X = i*COTE, Z = j*COTE, dx = Math.max(X-eye[0], 0, eye[0]-X-COTE), dz = Math.max(Z-eye[2], 0, eye[2]-Z-COTE), dh = Math.hypot(dx, dz); if (dh > N.r || hors && hors(X+COTE/2, Z+COTE/2, COTE/2)) continue; const H = [haut(i, j, relief), haut(i+1, j, relief), haut(i, j+1, relief), haut(i+1, j+1, relief)], y1 = Math.max(...H), d = Math.hypot(dh, Math.max(0, eye[1]-y1-.4)); if (d > N.r) continue; const c = [X+COTE/2, (Math.min(...H)+y1)/2+.2, Z+COTE/2]; if (pl.some(v => v[0]*c[0]+v[1]*c[1]+v[2]*c[2]+v[3] < -COTE*.95)) continue; L.push([d, X, Z, i, j, H]); }
     L.sort((a, b) => a[0]-b[0]); gl.uniform4f(u.uHe, N.d0, PENTE, N.r, N.n/COTE/COTE); gl.bindVertexArray(vao); let nb = 0, ns = 0;
-    for (const [d, X, Z, i, j] of L) { const n = Math.min(NM, Math.ceil(NM*Math.min(1, Math.pow(N.d0/Math.max(d, .01), PENTE))*Math.min(1, N.n/NM))), [a, b] = FORMES[d < 5.5 ? 0 : d < 15 ? 1 : 2]; gl.uniform4f(u.uTu, X, Z, ((i*73856093)^(j*19349663))>>>3&7, COTE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, a, b, n); nb += n; ns += n*b; }
+    for (const [d, X, Z, i, j, H] of L) { const n = Math.min(NM, Math.ceil(NM*Math.min(1, Math.pow(N.d0/Math.max(d, .01), PENTE))*Math.min(1, N.n/NM))), [a, b] = FORMES[d < 5.5 ? 0 : d < 15 ? 1 : 2]; gl.uniform4f(u.uTu, X, Z, ((i*73856093)^(j*19349663))>>>3&7, COTE); gl.uniform4f(u.uHa, ...H); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, a, b, n); nb += n; ns += n*b; }
     gl.bindVertexArray(null); this.bilan = { carreaux: L.length, brins: nb, sommets: ns }; };
   /* touffes : L = [x, y, z, hauteur…] ; moins de brins, plus larges, à mesure qu'elles s'éloignent */
-  this.touffes = (p, L, eye, VP, aise = 1) => { if (!vao) carreau(); const N = (low ? 420 : 800)*aise, pl = [0,1,2,3].map(i => { const s = i&1 ? -1 : 1, c = i>>1, v = [0,1,2,3].map(k => VP[k*4+3]+s*VP[k*4+c]), l = Math.hypot(v[0], v[1], v[2]); return v.map(x => x/l); }); gl.bindVertexArray(vao); let nb = 0, ns = 0;
-    for (const t of L) { const H = Math.abs(t[3]), d = Math.hypot(t[0]-eye[0], t[1]+H*.3-eye[1], t[2]-eye[2]); if (d > 130 || pl.some(v => v[0]*t[0]+v[1]*(t[1]+H*.35)+v[2]*t[2]+v[3] < -H*.75)) continue; const n = Math.max(24, Math.round(N*Math.min(1, Math.pow(4*H/d, 1.25)))), [a, b] = FORMES[d < 6 ? 0 : d < 16 ? 1 : 2]; gl.uniform4f(p.u.uTu, t[0], t[1], t[2], H); gl.uniform4f(p.u.uHe, Math.pow(n/N, -.45), 0, 0, 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, a, b, n); nb += n; ns += n*b; }
+  this.touffes = (p, L, eye, VP, relief, aise = 1) => { if (!vao) carreau(); const N = (low ? 420 : 800)*aise, pl = [0,1,2,3].map(i => { const s = i&1 ? -1 : 1, c = i>>1, v = [0,1,2,3].map(k => VP[k*4+3]+s*VP[k*4+c]), l = Math.hypot(v[0], v[1], v[2]); return v.map(x => x/l); }); gl.bindVertexArray(vao); let nb = 0, ns = 0;
+    for (const t of L) { const H = Math.abs(t[3]), d = Math.hypot(t[0]-eye[0], t[1]+H*.3-eye[1], t[2]-eye[2]); if (d > 130 || pl.some(v => v[0]*t[0]+v[1]*(t[1]+H*.35)+v[2]*t[2]+v[3] < -H*.75)) continue; const n = Math.max(24, Math.round(N*Math.min(1, Math.pow(4*H/d, 1.25)))), [a, b] = FORMES[d < 6 ? 0 : d < 16 ? 1 : 2]; gl.uniform4f(p.u.uTu, t[0], t[1], t[2], H); const g = t.pente || (t.pente = [(relief(t[0]+.4, t[2])-relief(t[0]-.4, t[2]))/.8, (relief(t[0], t[2]+.4)-relief(t[0], t[2]-.4))/.8]); gl.uniform4f(p.u.uHe, Math.pow(n/N, -.45), g[0], g[1], 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, a, b, n); nb += n; ns += n*b; }
     gl.bindVertexArray(null); this.bilan.touffes = [nb, ns]; };
 }
 
@@ -315,6 +317,16 @@ function photo(D, o) {
     const devant = plat < .5 || d < 5 || (ax*dv[0]+az*dv[1])/lv > Math.hypot(ax, az)*.60-COTE*.7, f = devant ? 1 : .22, c = Math.min(1, Math.pow(N0.d0/Math.max(d, .01), PENTE))*f; L.push([d, X, Z, ((i*73856093)^(j*19349663))>>>3&7, c, f]); tot += c*N0.n*tri(d)*.62; }
   const aise = Math.min(1, o.max/Math.max(1, tot)), P = new Float32Array(o.max*9), V = new Float32Array(o.max*9), C = new Float32Array(o.max*3); let w = 0; L.sort((a, b) => a[0]-b[0]);
   const pose = (a, b, c, n, k) => { P.set(a, w*9); P.set(b, w*9+3); P.set(c, w*9+6); for (let i = 0; i < 3; i++) V.set(n, w*9+i*3); C.set(k, w*3); w++; };
+  /* touffes de dune, comme dans VST */
+  for (const t of (o.touffes || []).map(t => [Math.hypot(t[0]-E[0], t[1]-E[1], t[2]-E[2]), t]).sort((a, b) => a[0]-b[0])) { const [d, [X, Y, Z, h4]] = t, H = Math.abs(h4), N = o.low ? 420 : 900, n = Math.max(24, Math.round(N*Math.min(1, Math.pow(4*H/Math.max(d, .1), 1.25)))), ts = fr(Math.sin(X*12.9898+Z*78.233)*43758.5453), el = Math.pow(n/N, -.45), nt = d < 5 ? 5 : d < 14 ? 3 : 1; if (d > 130 || w > o.max*.4) break;
+    for (let i = 0; i < n; i++) { const q = i*8, u = T[q], r1 = T[q+3], r2 = fr(r1*57.31), r3 = fr(r1*913.7), a0 = (T[q+1]+ts)*6.2832, ec = u*u*.55+u*.45, x = X+Math.cos(a0)*ec*.17*H, z = Z+Math.sin(a0)*ec*.17*H, a = a0+(r3-.5)*1.5, dx = Math.cos(a), dz = Math.sin(a), epi = r2 > .945;
+      const h = H*(epi ? .74 : mx(.34, .66, T[q+7]))*(1.12-.42*ec), cb = epi ? .16 : .12+.62*ec+.40*r2*r2, ra = (vn(x*.30, z*.30)*1.25-.12)*(.12+Math.min(D.vent, 1.5)*1.1), px = dx*cb*h+.8*ra*h*.4, pz = dz*cb*h+.4*ra*h*.4, qx = dx*ec*h*.3, qz = dz*ec*h*.3, y = D.relief(x, z)-.09;
+      let tx = -dz, tz = dx, Rx = E[2]-z, Rz = x-E[0]; const lr = Math.hypot(Rx, Rz) || 1; Rx /= lr; Rz /= lr; if (tx*Rx+tz*Rz < 0) { tx = -tx; tz = -tz; } tx = mx(tx, Rx, .4); tz = mx(tz, Rz, .4); const lt = Math.hypot(tx, tz) || 1; tx /= lt; tz /= lt;
+      const l = (epi ? .0013 : .0023+.0017*r3)*el*(nt === 1 ? 1.4 : 1), pt = (k, s) => [x+qx*k+px*k*k+tx*s*l, y+h*k*(1-.34*cb*k), z+qz*k+pz*k*k+tz*s*l], pa = m3([.260,.205,.115], [.450,.375,.230], r3), ve = m3([.082,.112,.046], [.205,.232,.112], r1), sec = fr(r1*7.77) < .22+.25*ec;
+      const col = k => { let c = epi ? m3(pa.map(v => v*.8), [.47,.385,.235], ss(.64, .74, k)) : sec ? pa : m3(ve, pa.map(v => v*.85), ss(.45, 1, k)*(.25+.6*r2)); const pi = m3([.62,.55,.45], [1,1,1], ss(0, .38, k)); return c.map((v, i) => v*pi[i]); };
+      const ix = qx+px, iz = qz+pz; let nx = -tz*h, ny = tz*ix-tx*iz, nz = tx*h; { const s = ny < 0 ? -1 : 1, ln = Math.hypot(nx, ny, nz) || 1; nx = nx*s/ln+dx*.35; ny = ny*s/ln+.25; nz = nz*s/ln+dz*.35; const l2 = Math.hypot(nx, ny, nz) || 1; nx /= l2; ny /= l2; nz /= l2; } const n3 = [nx, ny, nz];
+      if (nt === 1) { pose(pt(0, -1), pt(0, 1), pt(1, 0), n3, col(.6)); continue; } if (epi) { const b = pt(.78, -4.2), e = pt(.78, 4.2); pose(pt(0, -1), pt(0, 1), pt(.8, 0), n3, col(.4)); pose(pt(.60, 0), e, b, n3, col(.8)); pose(b, e, pt(1, 0), n3, col(.95)); continue; }
+      const K = nt === 3 ? [0, .58, 1] : [0, .42, .76, 1], fo = k => 1-k*k*.95; for (let j = 0; j+2 < K.length; j++) { const a = K[j], b = K[j+1], U = pt(a, -fo(a)), V1 = pt(a, fo(a)), Y1 = pt(b, -fo(b)), Y2 = pt(b, fo(b)), k = col((a+b)/2); pose(U, V1, Y2, n3, k); pose(U, Y2, Y1, n3, k); } const e = K[K.length-2]; pose(pt(e, -fo(e)), pt(e, fo(e)), pt(1, 0), n3, col((e+1)/2)); } }
   for (const [, X, Z, v, c0, f] of L) for (let i = 0, nb = Math.ceil(N0.n*c0*aise); i < nb && w < o.max-8; i++) { const q = i*8; let px = T[q], pz = T[q+1], dx = Math.cos(T[q+4]), dz = Math.sin(T[q+4]); if (v&1) { px = 1-px; dx = -dx; } if (v&2) { pz = 1-pz; dz = -dz; } if (v&4) { let t = px; px = pz; pz = t; t = dx; dx = dz; dz = t; }
     const x = X+px*COTE, z = Z+pz*COTE, r1 = T[q+3], r2 = fr(r1*57.31), r3 = fr(r1*913.7), e2 = Math.hypot(x-E[0], z-E[2]); if (e2 > N0.r) continue; const d = Math.hypot(e2, h0), de = Math.min(1, Math.pow(N0.d0/d, PENTE))*f*aise, vu = (1-ss(de*.70, de, T[q+2]))*(1-ss(N0.r*.62, N0.r, d))*ss(.25, .80, d); if (vu < .04) continue;
     const zo = zone(x, z); if (zo < .03 || o.dessus && o.dessus(x, z) || o.trou && o.trou(x, z)) continue; const [c, ton, fra] = champ(x, z), fl = o.flou ? o.flou(x, z) : 0; let ga = c[2]*zo*(1-.92*ss(.10, .42, (o.voie ? o.voie(x, z) : 0)+(r2-.5)*.24)); { const ec = ss(.12, .80, ga); ga *= mx(.15+1.55*ss(.44, .66, vn(x*2.3+13, z*2.3+13)*.6+vn(x*7.1+3, z*7.1+3)*.4), 1, ec); } if (ga < r3*.92+.03) continue;
@@ -330,7 +342,6 @@ function photo(D, o) {
     if (epi) { const s = 2.9, a = pt(0, -1), b = pt(.76, -s), e = pt(.76, s), g = pt(1, 0); if (nt > 1) { pose(a, pt(0, 1), pt(.80, 0), n3, col(.3)); pose(pt(.56, 0), e, b, n3, col(.8)); pose(b, e, g, n3, col(.9)); } else pose(a, pt(0, 1), g, n3, col(.8)); continue; }
     const fo = feu ? k => Math.sin(Math.min(k*2.6+.35, 3.14)) : k => 1-k*k*.96;
     if (nt === 1) pose(pt(0, -1), pt(0, 1), pt(1, 0), n3, col(.62)); else { const K = nt === 3 ? [0, .58, 1] : [0, .42, .76, 1]; for (let j = 0; j+2 < K.length; j++) { const a = K[j], b = K[j+1], u = pt(a, -fo(a)), U = pt(a, fo(a)), y1 = pt(b, -fo(b)), Y1 = pt(b, fo(b)), k = col((a+b)/2); pose(u, U, Y1, n3, k); pose(u, Y1, y1, n3, k); } const a = K[K.length-2]; pose(pt(a, -fo(a)), pt(a, fo(a)), pt(1, 0), n3, col((a+1)/2)); } }
-  if (o.dit) o.dit(w, aise, tot);
   return { n: w, p: P, vn: V, col: C };
 }
 
