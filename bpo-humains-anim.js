@@ -26,10 +26,10 @@ function modele(p) { for (var i = 0; i < HM_TYPES.length; i++) if (HM_TYPES[i].i
 function etat(it) {
   if (!estHumain(it) || genre(it) === 'fige') return null;
   var id = modele(it.params), c = HM_CACHE[id]; if (!c || !c.ready) { hmEnsure(id, function () { J.relit = 1; }); return null; } if (!c.rig || !c.posR) return null;
-  var H = E.get(it), art = it.params.art || null, cp = id + '|' + (it.params.h || 170) + '|' + (it.params.flip ? 1 : 0) + '|' + (hmArtVide(art) ? '' : JSON.stringify(art));
+  var H = E.get(it), art = it.params.art || null, po = genre(it) !== 'marche' && window.hmPose && hmPose(it.params.pose) ? it.params.pose : null, cp = (po ? po + '|' : '') + id + '|' + (it.params.h || 170) + '|' + (it.params.flip ? 1 : 0) + '|' + (hmArtVide(art) ? '' : JSON.stringify(art));
   if (!H || H.cp !== cp) {
     H = { u: H ? H.u : ++uid, g: H ? H.g + 1 : 0, cp: cp, ct: '', t0: J.t, lots: [], it: it }; H.s = (Math.max(95, Math.min(220, it.params.h || 170)) / 100) / (c.dims[1] || 1.7); H.fl = it.params.flip ? -1 : 1;
-    H.p = new M.Perso(c, hmAngles(c, hmArtVide(art) ? null : art), { echelle: H.s, flip: H.fl < 0, vieux: !!VIEUX[id], telephone: !!TEL[id], graine: (H.u * 1.713) % 6.28, art: hmArtVide(art) ? {} : art });
+    H.p = new M.Perso(c, hmAngles(c, hmArtVide(art) ? null : art, po), { echelle: H.s, flip: H.fl < 0, vieux: !!VIEUX[id], telephone: !!TEL[id], graine: (H.u * 1.713) % 6.28, art: hmArtVide(art) ? {} : art });
     /* coins des triangles, dans l'ordre exact des faces de buildHumain (miroir : ordre inverse) */
     var n = 0, k = 0; (c.grp || []).forEach(function (g) { n += g.count; }); H.idx = new Uint32Array(n);
     (c.grp || []).forEach(function (g) { for (var t = g.start; t < g.start + g.count; t += 3) { if (H.fl < 0) { H.idx[k++] = c.idx[t + 2]; H.idx[k++] = c.idx[t + 1]; H.idx[k++] = c.idx[t]; } else { H.idx[k++] = c.idx[t]; H.idx[k++] = c.idx[t + 1]; H.idx[k++] = c.idx[t + 2]; } } });

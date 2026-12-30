@@ -158,7 +158,7 @@ function Perso(e, base, opt) {
   this.sk = new Squelette(e.rig); this.G = new Jambe(this.sk, 'L'); this.D = new Jambe(this.sk, 'R'); this.nv = e.posR.length / 3;
   this.pos = new Float32Array(this.nv * 3); this.nrm = new Float32Array(this.nv * 3); this.prepare(); this.mesures();
   var b = this.base, a = function (n) { return b[n] ? b[n][0] : 0; };
-  this.assis = a('upperleg01.L') < -.8 && a('upperleg01.R') < -.8;
+  this.assis = !!b['~corps'] || a('upperleg01.L') < -.8 && a('upperleg01.R') < -.8;      /* '~corps' : pose toute faite d'app.html (assis, allonge) */
   this.fixe();
 }
 /* influences compactees : on saute les poids nuls */
@@ -236,8 +236,10 @@ Perso.prototype.peau = function () {
     var x = p[i], y = p[i + 1], z = p[i + 2]; P[i] = m0 * x + m1 * y + m2 * z + m3; P[i + 1] = m4 * x + m5 * y + m6 * z + m7; P[i + 2] = m8 * x + m9 * y + m10 * z + m11;
     x = q[i]; y = q[i + 1]; z = q[i + 2]; var a1 = m0 * x + m1 * y + m2 * z, b1 = m4 * x + m5 * y + m6 * z, c1 = m8 * x + m9 * y + m10 * z, l = 1 / (Math.sqrt(a1 * a1 + b1 * b1 + c1 * c1) || 1); N[i] = a1 * l; N[i + 1] = b1 * l; N[i + 2] = c1 * l; }
   jupe(this.e, function (i) { return [M, i * 12]; }, P, N); };
+/* pose toute faite : le corps entier bascule autour des hanches et descend a sa hauteur */
+Perso.prototype.corps = function () { var c = this.base['~corps']; if (c) this.bassin(0, c[1], 0, c[0], 0, 0); };
 /* pose du paquet, sans animation : temoin et point de depart */
-Perso.prototype.fixe = function () { var sk = this.sk; sk.vide(); sk.pose(this.base); sk.tout(); var t = this;
+Perso.prototype.fixe = function () { var sk = this.sk; sk.vide(); this.corps(); sk.pose(this.base); sk.tout(); var t = this;
   [this.G, this.D].forEach(function (J) { var c = J.pied * 12, P = sk.P; J.c0 = [P[c + 3], P[c + 7], P[c + 11]]; J.r0 = [P[c], P[c + 1], P[c + 2], P[c + 4], P[c + 5], P[c + 6], P[c + 8], P[c + 9], P[c + 10]]; });
   this.lieu = null; this.peau(); if (!this.pos0) this.pos0 = this.pos.slice(); };
 
@@ -246,7 +248,7 @@ function onde(t, g) { return Math.sin(t * .37 + g) * .5 + Math.sin(t * .83 + g *
 /* regard : une cible tenue quelques secondes, puis un mouvement franc vers la suivante */
 function regard(t, g) { var u = t / 3.4 + g * 1.7, i = Math.floor(u), f = u - i, h = function (k) { var s = Math.sin(k * 127.1 + g * 311.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; }, d = .45 + .4 * Math.abs(h(i + .5)); return h(i - 1) + (h(i) - h(i - 1)) * doux((f - d) / .22 + 0); }
 Perso.prototype.vie = function (t) {
-  var sk = this.sk, I = sk.i, g = this.gr, t2 = t * (1 + .06 * Math.sin(g * 9.1)), b = this.base, z = [0, 0, 0]; sk.vide(); sk.pose(b); this.lieu = null;
+  var sk = this.sk, I = sk.i, g = this.gr, t2 = t * (1 + .06 * Math.sin(g * 9.1)), b = this.base, z = [0, 0, 0]; sk.vide(); this.corps(); sk.pose(b); this.lieu = null;
   var res = Math.sin(t2 * TAU * .235 + g), souf = res * .5 + .5, px = this.assis ? 0 : onde(t2 * .9, g) * .014, pz = this.assis ? 0 : onde(t2 * .7, g + 5) * .007, ro = px * 1.1;
   if (!this.assis) this.bassin(px, -.0035 - Math.abs(px) * .10, pz, 0, onde(t2 * .5, g + 2) * .02, -ro);
   var add = function (n, x, y, zz) { var i = I[n], a = b[n] || z; if (i != null) sk.plie(i, a[0] + x, a[1] + y, a[2] + zz); };

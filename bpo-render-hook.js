@@ -22,6 +22,13 @@
     var P = function (p) { return [M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], M[2] * p[0] + M[6] * p[1] + M[10] * p[2] + M[14]]; }, N = function (n) { return [M[0] * n[0] + M[4] * n[1] + M[8] * n[2], M[1] * n[0] + M[5] * n[1] + M[9] * n[2], M[2] * n[0] + M[6] * n[1] + M[10] * n[2]]; };
     return function (f) { var o = Object.assign({}, f); o.verts = f.verts.map(P); if (f.n) o.n = N(f.n); if (f.vn) o.vn = f.vn.map(N); if (f._svn) o._svn = f._svn.map(N); return o; };
   }
+  /* route posée : chaque face reçoit son genre et sa place par rapport à l'axe (bpo-prairie.js), comme dans la vue */
+  function poseVoie(it, fs) {
+    var A = DECOR.prairie, axe = A.axes(it.params), M = scnModel(it); if (!axe) return;
+    fs.forEach(function (f) { if (f.al != null && f.al < 0.98 || f.veg || f.opq) return; var g = A.genre(f); if (!g) return;
+      var V = f.verts.map(function (p) { var x = p[0] - M[12], y = p[1] - M[13], z = p[2] - M[14]; return [M[0] * x + M[1] * y + M[2] * z, M[4] * x + M[5] * y + M[6] * z, M[8] * x + M[9] * y + M[10] * z]; });
+      var r = axe.face(V, g); f._voie = { g: g, p: r.p, v: r.v }; });
+  }
   function gatherFaces() {
     try {
       if (typeof MODE !== 'undefined' && MODE === 'scene' &&
@@ -31,6 +38,7 @@
         for (var i = 0; i < SCENE.instances.length; i++) {
           var in1 = DECOR ? sansPlantes(SCENE.instances[i]) : SCENE.instances[i]; if (!in1) continue;   /* décor : les plantes viennent du lot de feuillage */
           var fs; try { fs = instanceFaces(in1); } catch (e) { fs = null; }
+          if (fs && DECOR && DECOR.prairie && in1.mode === 'route') try { poseVoie(in1, fs); } catch (e) { console.warn('[rendu] route détaillée :', e && e.message); }
           var bal = fs && DECOR && DECOR.flotte && DECOR.flotte.get(SCENE.instances[i]); if (bal) fs = fs.map(balance(bal));   /* bateau à flot : même balancement que la vue (ancreMer) */
           if (fs) for (var k = 0; k < fs.length; k++) out.push(fs[k]);
         }
@@ -67,6 +75,22 @@
   }
   function lot(n, mat, avec) { return { n: n, mat: mat, p: new Float32Array(n * 9), vn: avec.vn ? new Float32Array(n * 9) : null, uv: avec.uv ? new Float32Array(n * 6) : null, col: avec.col ? new Float32Array(n * 3) : null }; }
   function smooth(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
+  /* masque de la vue adouci sur 90 cm : (x, z) → 0 à 1 */
+  function adoucit(m) {
+    if (!m || !m.bb || !m.c) return null; var b = m.bb, W = Math.max(4, Math.min(512, Math.round(b[2] / 0.45))), H = Math.max(4, Math.min(512, Math.round(b[3] / 0.45))), c = document.createElement('canvas'); c.width = W; c.height = H;
+    var g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(m.c, 0, 0, W, H); var d = g.getImageData(0, 0, W, H).data, L = function (i, j) { return i < 0 || j < 0 || i >= W || j >= H ? 0 : d[(j * W + i) * 4] / 255; };
+    var f = function (x, z) { var u = (x - b[0]) / b[2] * W - 0.5, v = (z - b[1]) / b[3] * H - 0.5; if (u < -1 || v < -1 || u > W || v > H) return 0; var i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j; return (L(i, j) * (1 - s) + L(i + 1, j) * s) * (1 - t) + (L(i, j + 1) * (1 - s) + L(i + 1, j + 1) * s) * t; }; f.c = c; return f;
+  }
+  /* accotement : un masque plus large que t (percements, dans le rouge), avec les voiries adoucies dans le vert ; t inchangé sans voirie */
+  function verdit(t, acc) {
+    var f = adoucit(acc); if (!f) return t; var W = f.c.width, H = f.c.height, a = acc.bb, d = f.c.getContext('2d').getImageData(0, 0, W, H).data, m = [W, H, -1, -1], i, j;
+    for (j = 0; j < H; j++) for (i = 0; i < W; i++) if (d[(j * W + i) * 4] > 2) { m[0] = Math.min(m[0], i); m[1] = Math.min(m[1], j); m[2] = Math.max(m[2], i); m[3] = Math.max(m[3], j); } if (m[2] < 0) return t;
+    var b = [a[0] + (m[0] - 1) / W * a[2], a[1] + (m[1] - 1) / H * a[3], a[0] + (m[2] + 2) / W * a[2], a[1] + (m[3] + 2) / H * a[3]]; if (t) b = [Math.min(b[0], t.bb[0]), Math.min(b[1], t.bb[1]), Math.max(b[2], t.bb[0] + t.bb[2]), Math.max(b[3], t.bb[1] + t.bb[3])];
+    var L = b[2] - b[0], P = b[3] - b[1], S = Math.max(1024, Math.min(3072, Math.ceil(Math.max(L, P) / 0.04))), c = document.createElement('canvas'); c.width = c.height = S; var g = c.getContext('2d', { willReadFrequently: true }), pose = function (q, r) { g.drawImage(q, (r[0] - b[0]) / L * S, (r[1] - b[1]) / P * S, r[2] / L * S, r[3] / P * S); };
+    var v = document.createElement('canvas'); v.width = W; v.height = H; var k = v.getContext('2d'); k.drawImage(f.c, 0, 0); k.globalCompositeOperation = 'multiply'; k.fillStyle = '#0f0'; k.fillRect(0, 0, W, H);
+    g.fillStyle = '#000'; g.fillRect(0, 0, S, S); if (t) pose(t.c, t.bb); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#f00'; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'lighter'; pose(v, a);
+    return Object.assign({}, t || {}, { c: c, g: g, bb: [b[0], b[1], L, P] });
+  }
   /* lots du décor ; mats reçoit les matières (mode = numéro lu par le shader), couche0 = première couche des tuiles de feuillage */
   function lotsDecor(D, mats, couche0) {
     var B = [], g = 4242, rnd = function () { g = (g * 1664525 + 1013904223) >>> 0; return g / 4294967296; };
@@ -87,7 +111,8 @@
     if (D.mer.length) { var bm = lot(D.mer.length / 9, mat(14), {}); bm.p.set(D.mer); B.push(bm); }
     /* plantes : cartes de feuillage, plus ou moins nombreuses selon la distance, comme dans la vue */
     var LOD = [1, 0.55, 0.22], MAX = 300000, tot = 0, L2 = [], nT = 0, o = D.oeil;
-    D.plantes.forEach(function (P) { P.l.forEach(function (a) {
+    var gazon = RENDER_GRASS_R > 0 && D.dec !== 3 && o[1] < 40 && !(window.PREFS && PREFS.grass === 0), brinsV = gazon && D.prairie && !D.perso && D.prairie.photo, touf = [];
+    D.plantes.forEach(function (P) { if (P.oyat && brinsV) { touf = touf.concat(P.l); return; } P.l.forEach(function (a) {
       var d = Math.hypot(a[0] - o[0], a[1] + a[6] * 0.5 - o[1], a[2] - o[2]) / Math.max(1.5, a[6]), q = P.entier === 2 ? 1 : LOD[d < 4.5 ? 0 : d < 12 ? 1 : 2];
       tot += P.cartes.length * q; nT += P.tronc.length / 33; L2.push([P, a, q]); }); });
     var part = Math.min(1, MAX / Math.max(1, tot)), nF = D.feu.length / 12, nC = nF;
@@ -125,9 +150,11 @@
         b.uv.set(UV, i * 12); b.col[i * 6] = b.col[i * 6 + 3] = d[q + 12]; b.col[i * 6 + 1] = b.col[i * 6 + 4] = d[q + 13]; b.col[i * 6 + 2] = b.col[i * 6 + 5] = d[q + 14]; }
       B.push(b); });
     /* herbe : les brins mêmes de la vue (même tampon, mêmes nappes, même herbe haute que VS_BLADE) ; rien dans l'emprise des objets, les bassins, la rue ou la plage */
-    if (RENDER_GRASS_R > 0 && D.dec !== 3 && o[1] < 40 && !(window.PREFS && PREFS.grass === 0)) {
+    if (gazon) {
       var px = function (m) { if (!m) return null; var W = m.c.width, d = m.g.getImageData(0, 0, W, W).data, b = m.bb; return function (x, z) { var u = (x - b[0]) / b[2], v = (z - b[1]) / b[3]; return u > 0 && v > 0 && u < 1 && v < 1 && d[((v * W | 0) * W + (u * W | 0)) * 4] > 76; }; };
-      var surPied = px(D.pied), surTrou = px(D.trou), k0 = Math.max(0, 1 - 12 / Math.max(12, Math.hypot(o[0] - D.cible[0], o[1] - D.cible[1], o[2] - D.cible[2]))) * 0.9, k0 = D.dec === 4 || D.dec === 5 || D.dec === 6 ? Math.max(k0, 1 - 10 / Math.max(10, Math.hypot(o[0] - D.cible[0], o[1] - D.cible[1], o[2] - D.cible[2]))) : k0, /* décors BORD DE MER, MONTAGNE et FORÊT : comme la vue */ X0 = D.cible[0] + (o[0] - D.cible[0]) * k0, Z0 = D.cible[2] + (o[2] - D.cible[2]) * k0;
+      var surPied = px(D.pied), surTrou = px(D.trou), detail = brinsV && D.prairie.photo(D, { touffes: touf, max: D.low ? 220000 : 760000, rayon: RENDER_GRASS_R, low: D.low, dessus: surPied, trou: surTrou, flou: adoucit(D.pied), voie: adoucit(D.acc) });
+      if (detail) { detail.forEach(function (l, i) { if (l.n) { l.mat = mat(7, i ? { alpha: 0.9 } : null);   /* 0.9 : ne porte pas d'ombre */ B.push(l); } }); return B; }
+      var k0 = Math.max(0, 1 - 12 / Math.max(12, Math.hypot(o[0] - D.cible[0], o[1] - D.cible[1], o[2] - D.cible[2]))) * 0.9, k0 = D.dec === 4 || D.dec === 5 || D.dec === 6 ? Math.max(k0, 1 - 10 / Math.max(10, Math.hypot(o[0] - D.cible[0], o[1] - D.cible[1], o[2] - D.cible[2]))) : k0, /* décors BORD DE MER, MONTAGNE et FORÊT : comme la vue */ X0 = D.cible[0] + (o[0] - D.cible[0]) * k0, Z0 = D.cible[2] + (o[2] - D.cible[2]) * k0;
       var NP = RENDER_GRASS_R >= 90 ? D.nappes : D.nappes.slice(0, 1), T8 = D.brins, haute = D.dec === 0 || (D.dec > 3 && D.dec < 7);
       var bh = lot(NP.reduce(function (s, n) { return s + n[0]; }, 0) * 3, mat(7, { alpha: 0.9 }), { vn: 1, col: 1 }), w3 = 0;
       NP.forEach(function (np) { var C4 = np[1], ap = np[2], enrg = function (v, c) { v = (v * C4[0] - c) % C4[0]; return (v < 0 ? v + C4[0] : v) - C4[0] / 2 + c; };
@@ -153,7 +180,7 @@
   function envDecor(D) {
     var C = D.ciel, t = D.trou;
     return { sunDir: D.dir.slice(), sunColor: C.sun, sunIntensity: 1, sunAngle: 0.008, skyTop: C.zen, skyHor: C.hor, skyGround: [0, 0, 0], skyInt: 1, expo: 1, warm: 0,
-      amb: { glow: C.glow, ex: C.ex, lamp: C.lamp, tv: D.tv, te: D.te, eau: D.eau, flat: D.flat, dec: D.perso ? 5.32 + 0.06 * D.loin : D.relief5 ? 5.25 : D.dec, cen: D.cen, coupe: D.coupe, trou: t ? t.bb : null, nua: D.nuages ? 1 : 0, etal: D.etal || null, pell: D.pell || 0 } };
+      amb: { glow: C.glow, ex: C.ex, lamp: C.lamp, tv: D.tv, te: D.te, eau: D.eau, flat: D.flat, dec: D.perso ? 5.32 + 0.06 * D.loin : D.relief5 ? 5.25 : D.dec, cen: D.cen, coupe: D.coupe, herbe: D.prairie && !D.perso && D.dec < 8 ? (D.prairie.GENRES[D.dec] || [-1, 0, 0, 0]) : null, trou: t ? t.bb : null, nua: D.nuages ? 1 : 0, etal: D.etal || null, pell: D.pell || 0 } };
   }
 
   /* VOIRIE SOUS LA PELOUSE (28/12/2026). Une chaussée descend sous le sol vers ses bords (dévers) : au rendu, la pelouse est ouverte à son
@@ -461,6 +488,7 @@
     var masqL = {}, masques = [];   /* toles percees (TEX_IMAGES[..].perce) : masque a sa taille, matiere mate a sa teinte */
     function matIndex(f) {
       var col = f.col, al = f.al, tex = f.tex || '';
+      if (f._voie) { var kR = 'voie' + f._voie.g + '_' + (f._voie.g > 1 && col ? col.slice(0, 3).join('_') : ''); if (matMap[kR] == null) { matMap[kR] = mats.length; mats.push({ albedo: col ? lin3(col[0] / 255, col[1] / 255, col[2] / 255) : [0.15, 0.15, 0.15], metal: 0, rough: 0.85, alpha: 1, ior: 1.5, emissive: [0, 0, 0], mode: 4.5 + f._voie.g / 10 }); } return matMap[kR]; }
       if (estEau(f)) { if (matMap.__eau == null) { matMap.__eau = mats.length; mats.push({ albedo: [0.5, 0.7, 0.8], metal: 0, rough: 0.05, alpha: 0.25, ior: 1.33, emissive: [0, 0, 0], mode: 13 }); } return matMap.__eau; }
       /* carte de FEUILLAGE (veg:1 posé par le volet paysager) : un matériau par
          tuile — découpe stochastique + translucidité côté moteur (mode 4).
@@ -555,9 +583,10 @@
          Le miroir vu par AL a donc une autre cause, a caracteriser. */
       var hasVN = !!(f.vn && f.vn.length === vs.length);
       if (f.rsol && f.n && f.n[1] > 0.3 && !(f.ifc && f.ifc.ty === 'rmarquage')) { var hV = vs.map(function (p) { return p[1]; }); if (Math.min.apply(0, hV) < ySol && Math.max.apply(0, hV) > SOL_BAS) VQ.push(vs); }
+      var vo = f._voie, vW = vo && [Math.round(Math.min(900, vo.v[1]) * 100), Math.round(vo.v[0] * 100), vo.v[2]];
       for (var k = 1; k < vs.length - 1; k++) {
-        tris.push({ a: vs[0], b: vs[k], c: vs[k + 1], mat: mi,
-                    uv: hasUV ? [_uv[0], _uv[k], _uv[k + 1]] : null,
+        tris.push({ a: vs[0], b: vs[k], c: vs[k + 1], mat: mi, voie: vo ? [0, k, k + 1].map(function (q, n) { return vW[n] + 0.498 * vo.p[q][2]; }) : null,
+                    uv: vo ? [vo.p[0], vo.p[k], vo.p[k + 1]] : hasUV ? [_uv[0], _uv[k], _uv[k + 1]] : null,
                     /* NORMALES DE SOMMET : la triangulation en eventail garde la
                        correspondance des indices, on prend les memes. Sans elles
                        le moteur ombrait a plat et tout maillage courbe sortait
@@ -580,6 +609,7 @@
     } catch (e) { VO = null; console.warn('[rendu] voirie sous la pelouse :', e && e.message); }
     if (DECOR) {
       if (VO) DECOR = Object.assign({}, DECOR, { trou: VO });   /* même masque que les bassins, qu'il reprend */
+      if (DECOR.prairie && DECOR.acc && !DECOR.perso) DECOR = Object.assign({}, DECOR, { trou: verdit(DECOR.trou, DECOR.acc) });
       var lots = lotsDecor(DECOR, mats, 0), nb = 0; lots.forEach(function (b) { nb += b.n; });
       if (bb[0] > bb[3]) bb = [-1, 0, -1, 1, 1, 1];
       try { window.__RTSCENE = { nTris: tris.length, nMats: mats.length, bulk: nb, vegTiles: vegList.slice() }; } catch (_e) {}

@@ -94,6 +94,7 @@
         if (b.uv) for (let k = 0; k < 6; k++) uvBuf[q + k] = b.uv[e * 6 + k];
         continue; }
       const t = tris[src]; triBuf[o + 3] = t.mat + 0.5;
+      if (t.voie) for (let v = 0; v < 3; v++) nrmBuf[o + v * 4 + 3] = t.voie[v];   /* route : voir voirieA */
       if (t.vn) for (let v = 0; v < 3; v++) { const w = t.vn[v] || [0, 0, 0]; for (let k = 0; k < 3; k++) nrmBuf[o + v * 4 + k] = w[k]; }
       if (t.uv) for (let v = 0; v < 3; v++) { uvBuf[q + v * 2] = t.uv[v][0]; uvBuf[q + v * 2 + 1] = t.uv[v][1]; }
     }
@@ -135,6 +136,7 @@ struct Uniforms {
   eau : vec4f,             // décor : temps de l'eau, agitation, rayon plat, numéro du décor
   cen : vec4f,             // décor : centre de la scène (x, z), z = coupe des bâtiments devant la caméra
   trou : vec4f,            // décor : emprise du masque des percements (x, z, largeur, profondeur)
+  herbe : vec4f,           // décor : genre d'herbe détaillée (hauteur, vert, garniture, tonte) de bpo-prairie.js ; hauteur nulle : ancien sol
 };
 @group(0) @binding(0) var<uniform> U : Uniforms;
 @group(0) @binding(1) var<storage, read> tris : array<vec4f>;
@@ -424,6 +426,60 @@ fn solMer(w : vec3f, N0 : vec3f, g : vec3f, r : f32, n1 : f32, n2 : f32, n3 : f3
     let vg = smoothstep(0.62, 0.84, N0.y + d * 0.25) * smoothstep(0.36, 0.50, n1 * 0.55 + fbm4(w.xz * 0.09) * 0.45) * smoothstep(3.0, 8.0, w.y); a = mix(a, mq * (0.8 + 0.5 * n1), vg * 0.92 * ro); mo = max(mo, ro * (1.0 - smoothstep(-0.9, 0.1, w.y)) * 0.35); }
   *Np = N; *Mp = mo; return max(a, vec3f(0.0)); }
 var<private> solN : vec3f; var<private> solM : f32;
+/* HERBE ET GOUDRON DETAILLES (30/12/2026) : memes formules que bpo-prairie.js, sans ses images de matiere. (PAS DE BACKTICK ICI.) */
+fn amorce() -> bool { return U.herbe.x != 0.0; }
+var<private> tonH : f32; var<private> fraH : f32;
+fn champH(w : vec2f) -> vec4f { let G = U.herbe; let g = vnoise(w * 0.071 + 3.0); let m = vnoise(w * 0.29 + 17.0); let p = vnoise(w * 1.13 + 5.0); let t = vnoise(w * 3.3 + 9.0); let v = vnoise(w * 0.113 + 41.0) * 0.62 + vnoise(w * 0.47 + 23.0) * 0.38;
+  let h = mix(0.10, 0.43, smoothstep(0.22, 0.80, g * 0.56 + m * 0.44)) * (0.62 + 0.76 * p);
+  let c = vec4f(h * G.x, min(smoothstep(0.36, 0.66, v) + G.y, 1.0 + 0.20 * smoothstep(0.4, 0.9, G.y)), clamp(smoothstep(0.14, 0.40, p * 0.44 + t * 0.34 + vnoise(w * 7.9 + 27.0) * 0.22) + G.z, 0.0, 1.0), smoothstep(0.55, 0.80, vnoise(w * 0.21 + 71.0) * 0.6 + t * 0.4) * (1.0 - min(G.y, 1.0)));
+  tonH = G.w; if (tonH > 0.0 && U.eau.w < 1.5) { tonH = tonH * (1.0 - smoothstep(20.0, 54.0, length(w - U.cen.xy) - U.eau.z + 16.0 + m * 14.0)); }
+  fraH = max(tonH, smoothstep(0.3, 1.1, G.y)); return mix(c, vec4f(0.050 + 0.020 * g + 0.014 * p, 1.32 + 0.12 * (v - 0.5), 0.97, 0.0), tonH); }
+fn zoneHe(w : vec2f) -> f32 { let D = i32(U.eau.w + 0.5); if (D < 2) { return 1.0; } let q = w - U.cen.xy; let l = length(q); let r = max(l - U.eau.z + 16.0, 0.0); let n = vnoise(w * 0.35) * 0.6 + vnoise(w * 1.3) * 0.4;
+  if (D == 2) { let k = max(abs(q.x), abs(q.y)) - (U.eau.z - 14.0); let kr = k - 34.0 * floor((k - 5.0) / 34.0); return max(1.0 - smoothstep(5.3, 5.7, k), select(select(0.0, smoothstep(15.95, 16.05, kr), k > 5.0), 1.0, k >= 175.0)); } if (D == 3) { return 0.0; }
+  if (D == 4) { return (1.0 - smoothstep(-13.0, -5.5, cote(q) + (n - 0.5) * 7.0)) * (1.0 - 0.78 * smoothstep(12.0, 34.0, r + n * 18.0)); }
+  if (D == 5) { return 1.0 - smoothstep(12.0, 60.0, r + n * 20.0); } if (D == 6) { return 1.0 - smoothstep(5.0, 24.0, r + n * 16.0); } return 1.0 - smoothstep(U.eau.z - 10.0, U.eau.z - 7.6, l); }
+fn vertHe(r : f32) -> vec3f { return mix(vec3f(0.056, 0.090, 0.021), vec3f(0.132, 0.162, 0.046), r) * mix(vec3f(1.0), mix(vec3f(0.84, 1.10, 0.74), vec3f(1.0, 1.26, 0.84), tonH), fraH); }
+fn moyHe(c : vec4f) -> vec3f { return mix(vertHe(0.62), mix(vec3f(0.3425, 0.274, 0.1515), vec3f(0.180, 0.112, 0.061), 0.08 + 0.22 * c.w), mix(0.84, 0.24, c.y) * 0.92); }
+/* cailloux jetes a plat : teinte (rgb) et part de caillou (a) */
+fn gravier(p : vec2f) -> vec4f { let c = floor(p); var a = 9.0; var b = 9.0; var k = vec2f(0.0); for (var y = -1; y <= 1; y = y + 1) { for (var x = -1; x <= 1; x = x + 1) { let g = c + vec2f(f32(x), f32(y)); let e = g + vec2f(hash12(g + 5.0), hash12(g + 19.0)) - p; let d = dot(e, e); if (d < a) { b = a; a = d; k = g; } else { b = min(b, d); } } }
+  let q = hash12(k + 31.0); let s = smoothstep(0.03, 0.22, sqrt(b) - sqrt(a)); return vec4f(mix(mix(vec3f(0.170, 0.158, 0.142), vec3f(0.430, 0.405, 0.360), q * q), vec3f(0.300, 0.215, 0.140) * (0.6 + 0.7 * q), step(0.74, hash12(k + 47.0))) * mix(0.42, 1.0, s), s); }
+/* brins couches : trois directions de fibres, 0 a 1 */
+fn fibres(z : vec2f) -> f32 { let a = mat2x2f(0.94, 0.34, -0.34, 0.94) * z; let b = mat2x2f(0.50, 0.87, -0.87, 0.50) * z; let c = mat2x2f(-0.42, 0.91, -0.91, -0.42) * z; let e = (vnoise(z * 9.0) - 0.5) * 0.10; return max(vnoise((a + e) * vec2f(13.0, 210.0)), max(vnoise((b - e) * vec2f(11.0, 180.0) + 9.0), vnoise((c + e) * vec2f(15.0, 240.0) + 31.0))); }
+fn accot(z : vec2f) -> f32 { if (U.lightN.w < 0.5) { return 0.0; } let h = (z - U.trou.xy) / U.trou.zw; if (h.x <= 0.0 || h.y <= 0.0 || h.x >= 1.0 || h.y >= 1.0) { return 0.0; } return textureSampleLevel(gtex, gsamp, h, 0.0).g; }
+fn prairieSol(w : vec3f) -> vec3f { let z = w.xz; let c = champH(z); let n = vnoise(z * 0.63 + 11.0); let n2 = vnoise(z * 2.4 + 31.0); let v = U.camPos.xyz - w; let d = length(v); let px = pixel(w); let vy = v.y / max(d, 1e-3); let mer = U.eau.w > 3.5 && U.eau.w < 4.5;
+  let ac = accot(z); let acc = smoothstep(0.16, 0.46, ac + ((n2 - 0.5) * 0.18 + (n - 0.5) * 0.10) * step(0.004, ac));
+  let fi = 1.0 - smoothstep(0.004, 0.020, px); let f = mix(0.62, fibres(z), fi); let m1 = vnoise(z * 27.0); let nu = 1.0 - c.z;
+  let te = mix(vec3f(0.088, 0.062, 0.040), vec3f(0.215, 0.165, 0.112), 0.55 * m1 + 0.45 * vnoise(z * 83.0));
+  let pa = mix(te, mix(vec3f(0.150, 0.110, 0.062), vec3f(0.400, 0.322, 0.190), f * f), smoothstep(0.42, 0.70, f)); let ve = mix(te * 0.55, mix(vec3f(0.040, 0.066, 0.016), vec3f(0.122, 0.155, 0.045), f * f), smoothstep(0.36, 0.60, f));
+  var s = mix(pa, ve, smoothstep(-0.10, 0.14, (c.y - 0.52) * 0.8 + (m1 - 0.5) * 0.3 + (n2 - 0.5) * 0.35 - nu * 0.5)) * mix(vec3f(1.0), mix(vec3f(0.88, 1.10, 0.72), vec3f(1.22, 1.30, 0.90), tonH), fraH);
+  if (mer) { s = mix(s, vec3f(0.400, 0.325, 0.215) * (0.75 + 0.35 * m1) * (0.8 + 0.4 * n2), nu * 0.78); } else { s = mix(s, mix(s, te, 0.6), nu * 0.55); }
+  s = s * mix(1.0, 0.62 + 0.76 * (0.55 * m1 + 0.45 * vnoise(z * 61.0 + 9.0)), tonH);
+  s = s * mix(1.0, 0.42 + 0.58 * exp(-c.x * c.z * 2.9), 1.0 - acc);   // pied de l'herbe : le rendu n'en trace qu'une partie
+  if (acc > 0.01) { let g1 = gravier(z * 46.0); let g2 = gravier(z * 118.0 + 7.0); s = mix(s, mix(g2.rgb, g1.rgb, g1.a * step(0.45, vnoise(floor(z * 46.0) * 0.7))) * 0.86, smoothstep(-0.12, 0.10, acc - 0.52 + (g1.a - 0.5) * 0.3)); }
+  let pz = px / pow(max(vy, 0.02), 0.6); var to = 0.5 + (vnoise(z * 2.1 + 7.0) - 0.5) * 0.40 * (1.0 - smoothstep(0.10, 0.55, pz)) + (vnoise(z * 5.7 + 3.0) - 0.5) * 0.55 * (1.0 - smoothstep(0.04, 0.20, pz)) + (vnoise(z * 13.0 + 1.0) - 0.5) * 0.55 * (1.0 - smoothstep(0.018, 0.09, pz)) + (vnoise(z * 31.0 + 5.0) - 0.5) * 0.50 * (1.0 - smoothstep(0.008, 0.04, pz));
+  to = 0.5 + (to - 0.5) * mix(1.0, 0.42, smoothstep(0.15, 0.75, vy)); let m = moyHe(c) * mix(0.48, 1.12, smoothstep(0.22, 0.80, to)) * mix(0.80, 1.0, c.z);
+  return mix(s, m, (1.0 - acc) * smoothstep(5.0, 24.0, d) * mix(1.0, 0.80, smoothstep(0.35, 0.95, vy))); }
+fn traitV(d : f32, l : f32, px : f32) -> f32 { return clamp((l - abs(d)) / px + 0.5, 0.0, 1.0) * min(1.0, 2.0 * l / px); }
+fn creveV(p : vec2f) -> f32 { let c = floor(p); var a = 9.0; var b = 9.0; for (var y = -1; y <= 1; y = y + 1) { for (var x = -1; x <= 1; x = x + 1) { let g = c + vec2f(f32(x), f32(y)); let e = g + vec2f(hash12(g + 3.0), hash12(g + 11.0)) - p; let d = dot(e, e); if (d < a) { b = a; a = d; } else { b = min(b, d); } } } return sqrt(b) - sqrt(a); }
+fn caillouV(p : vec2f) -> f32 { let c = floor(p); var a = 9.0; var b = 9.0; var k = 0.0; for (var y = -1; y <= 1; y = y + 1) { for (var x = -1; x <= 1; x = x + 1) { let g = c + vec2f(f32(x), f32(y)); let e = g + vec2f(hash12(g + 5.0), hash12(g + 19.0)) - p; let d = dot(e, e); if (d < a) { b = a; a = d; k = hash12(g + 31.0); } else { b = min(b, d); } } } return (0.62 + 0.95 * k * k) * mix(0.42, 1.0, smoothstep(0.04, 0.26, sqrt(b) - sqrt(a))); }
+fn usureV(w : vec2f, px : f32) -> f32 { return smoothstep(0.16, 0.43, vnoise(w * 3.3) * 0.26 + vnoise(w * 11.0) * 0.30 + vnoise(w * 37.0) * 0.26 + vnoise(w * 97.0) * 0.18 * (1.0 - smoothstep(0.003, 0.012, px)) + 0.05); }
+/* enrobe (1), beton (2) ou marquage (3) d'une route ; q3 : ecart a l'axe, distance le long, 1 en pleine voie ; R : genre, largeur de voie, demi-chaussee, bord franc. Rend couleur et rugosite. */
+fn voirieA(a0 : vec3f, w : vec3f, q3 : vec3f, R : vec4f, px : f32) -> vec4f { let q = q3.xy; let fr = q3.z; let n1 = vnoise(vec2f(q.y * 0.083, q.x * 0.55) + 3.0); let n2 = vnoise(vec2f(q.y * 0.41, q.x * 1.9) + 17.0); var n3 = vnoise(w.xz * 3.3); var n4 = vnoise(w.xz * 11.0);
+  if (R.x > 2.5) { let us = usureV(w.xz, px); return vec4f(mix(vec3f(0.128, 0.118, 0.102) * (0.8 + 0.4 * n4), a0 * 0.78 * (0.86 + 0.2 * n3), max(us, smoothstep(0.01, 0.05, px) * 0.86)), 0.72); }
+  if (R.x > 1.5) { let m = vec2f(q.y, q.x + w.y); n3 = vnoise(m * 3.3); n4 = vnoise(m * 11.0); let j = max(traitV((fract(q.y / 2.0) - 0.5) * 2.0, 0.006, px), 0.0) * 0.55; let id = hash12(vec2f(floor(q.y / 2.0 + 0.5), sign(q.x)));
+    var a = a0 * vec3f(0.70, 0.685, 0.65) * (0.80 + 0.16 * id + 0.13 * (n3 - 0.5) + 0.12 * (n4 - 0.5) + 0.14 * (vnoise(m * 53.0) - 0.5) * (1.0 - smoothstep(0.003, 0.012, px))); a = a * (1.0 - 0.65 * j) * (1.0 - 0.22 * smoothstep(0.55, 0.80, n1 * 0.5 + n2 * 0.5));
+    let bo = abs(q.x) - R.z; return vec4f(mix(a, vec3f(0.150, 0.128, 0.098) * (0.7 + 0.6 * n4), 0.62 * (1.0 - smoothstep(0.02, 0.34, bo + 0.18 * (n3 - 0.5)))), 0.88); }
+  let t = (q.x + R.z) / R.y; let l = (fract(t) - 0.5) * R.y; let bo = R.z - abs(q.x); let de = smoothstep(-0.02, 0.05, bo); let e0 = (abs(l) - 0.80 + 0.12 * (n1 - 0.5)) / 0.31; var tr = exp(-e0 * e0) * (0.72 + 0.40 * n1) * de * fr; let hu = exp(-(l / 0.26) * (l / 0.26)) * (0.4 + 0.8 * n2) * de * fr;
+  let an = mix(0.5, hash12(vec2f(floor(q.y / 37.0 + 0.31 * sign(q.x)), sign(q.x) + 4.0)), smoothstep(0.0, 0.4, fr)); var b = vec3f(0.176, 0.162, 0.139) * (0.84 + 0.26 * an) * (1.0 + 0.34 * (n1 - 0.5) + 0.26 * (n2 - 0.5) + 0.12 * (n3 - 0.5)); b = b * (1.0 - 0.34 * tr - 0.10 * (1.0 - fr)) * (1.0 - 0.16 * hu);
+  var gr = 1.0; let fc = 1.0 - smoothstep(0.0018, 0.0075, px); if (fc > 0.0) { gr = mix(1.0, caillouV(w.xz * 92.0), fc * 0.80); } gr = mix(gr, 1.0, 0.30 * tr); var ro = mix(0.86, 0.72, tr);
+  let ce = floor(q.y / 14.0); let k = hash12(vec2f(ce, 3.7)); let fp = smoothstep(0.45, 1.0, fr); if (k < 0.42 && fp > 0.0) { let s = select(-1.0, 1.0, hash12(vec2f(ce, 8.1)) > 0.5); let c0 = vec2f(s * R.z * 0.5, (ce + 0.3 + 0.4 * hash12(vec2f(ce, 5.5))) * 14.0); let d2 = vec2f(0.45 + 0.35 * hash12(vec2f(ce, 1.9)), 0.7 + 2.1 * hash12(vec2f(ce, 9.2))); let e = abs(q - c0 + vec2f(0.02, 0.03) * (n3 - 0.5)) - d2; let f = max(e.x, e.y); let i = clamp(-f / px + 0.5, 0.0, 1.0) * fp;
+    b = mix(b, vec3f(0.108, 0.101, 0.090) * (1.0 + 0.5 * k) * (0.9 + 0.2 * n2), i * 0.88); b = mix(b, vec3f(0.022), traitV(f, 0.022, px) * 0.85 * fp * (0.5 + 0.6 * n3)); tr = tr * (1.0 - i); }
+  let fx = 0.9 * sin(q.y * 0.13 + 1.0) + 0.35 * sin(q.y * 0.47) + 0.10 * (vnoise(vec2f(q.y * 2.7, 1.0)) - 0.5) + 0.05 * (vnoise(vec2f(q.y * 9.0, 5.0)) - 0.5); let on = smoothstep(0.46, 0.58, vnoise(vec2f(q.y * 0.06, 9.0))) * smoothstep(0.5, 1.0, fr);
+  var fi = traitV(q.x - fx * 0.7 - R.z * 0.18, 0.0045 + 0.006 * n3, px) * on; let jt = (fract(q.y / 11.3 + 0.012 * (vnoise(vec2f(q.x * 1.3, floor(q.y / 11.3))) - 0.5) + 0.0018 * (vnoise(vec2f(q.x * 13.0, 2.0)) - 0.5)) - 0.5) * 11.3; fi = max(fi, traitV(jt, 0.004 + 0.005 * n2, px) * smoothstep(0.35, 0.6, n1 + 0.25 * sin(q.y)) * step(0.5, fr));
+  if (px < 0.012) { let fz = smoothstep(0.62, 0.74, vnoise(vec2f(q.y * 0.23, q.x * 0.5) + 51.0) * 0.75 + 0.25 * tr); if (fz > 0.0) { fi = max(fi, (1.0 - smoothstep(0.012, 0.035 + px * 4.0, creveV(w.xz * 6.5 + 0.35 * vec2f(n3, n4)))) * fz * (1.0 - smoothstep(0.005, 0.012, px)) * 0.8); } }
+  b = mix(b, vec3f(0.020), fi * 0.86); var a = b * gr; let po = 1.0 - smoothstep(0.02, select(0.95, 0.55, R.w > 0.5), bo + 0.35 * (n2 - 0.5) + 0.2 * (n3 - 0.5)); a = mix(a, vec3f(0.205, 0.180, 0.142) * (0.65 + 0.7 * n4) * mix(1.0, gr, 0.6), po * 0.55);
+  if (R.w < 0.5) { let x = 0.13 - bo + 0.34 * (n3 - 0.5) + 0.16 * (n4 - 0.5); if (x > -0.2) { let g1 = gravier(w.xz * 46.0); let g2 = gravier(w.xz * 118.0 + 7.0); let e = smoothstep(-0.05, 0.05, x + (g1.a - 0.5) * 0.16); a = a * (1.0 - 0.5 * (1.0 - smoothstep(0.0, 0.10, abs(x))) * (1.0 - e)); a = mix(a, mix(g2.rgb, g1.rgb, g1.a * step(0.45, vnoise(floor(w.xz * 46.0) * 0.7))) * 0.86, e); ro = mix(ro, 0.92, e); } }
+  return vec4f(a, ro); }
 fn solDecor(w : vec3f, N : vec3f) -> vec3f {
   let q = w.xz - U.cen.xy; let R0 = U.eau.z; let D = i32(U.eau.w + 0.5);
   let r = max(length(q) - R0 + 16.0, 0.0); let n1 = fbm4(w.xz * 0.35); let n2 = fbm4(w.xz * 3.1); let n3 = fbm4(w.xz * 0.021);
@@ -437,10 +493,11 @@ fn solDecor(w : vec3f, N : vec3f) -> vec3f {
     let aq = abs(q); let k = max(aq.x, aq.y) - (R0 - 14.0); let lon = select(q.x, q.y, aq.x > aq.y); let px = pixel(w); let ww = px + 0.01; let fi = 1.0 - smoothstep(0.004, 0.03, px); let mo = 1.0 - smoothstep(0.02, 0.14, px); let R9 = R0 - 14.0; let ur = D == 3;
     let r0 = select(8.0, 9.0, ur); let r1 = select(14.0, 18.0, ur); let kr = select(k, k - 34.0 * floor((k - 5.0) / 34.0), !ur && k > 5.0 && k < 175.0); let ex = !ur && k >= 175.0;
     var asph = vec3f(0.066, 0.067, 0.069) * (0.74 + 0.52 * n2) * (1.0 + (vnoise(w.xz * 47.0) - 0.5) * 0.50 * fi); asph = asph * (1.0 - 0.20 * step(0.84, hash12(floor(vec2f(lon / 6.5, k / 2.6)) + 3.0))); asph = asph * (1.0 + 0.16 * cos((kr - r0) / (r1 - r0) * 12.566)); asph = asph * (1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.010, abs(vnoise(w.xz * 0.55) * 0.55 + vnoise(w.xz * 2.9) * 0.30 + vnoise(w.xz * 9.0) * 0.15 - 0.5))) * mo * smoothstep(0.52, 0.62, vnoise(w.xz * 0.12 + 4.0)));
+    if (amorce()) { let lo = ur && k > r1 + 3.0; let x = select(kr - (r0 + r1) * 0.5, fract(k / 46.0) * 46.0 - 8.0, lo); let hw = select((r1 - r0) * 0.5, 8.0, lo); if (abs(x) < hw + 0.3) { asph = voirieA(vec3f(0.15), w, vec3f(x, lon + 57.0 * floor(k / 34.0) + select(131.0, 0.0, aq.x > aq.y), smoothstep(hw + 2.0, hw + 9.0, abs(abs(lon) - R9 - (r0 + r1) * 0.5))), vec4f(1.0, select(hw, 4.0, lo), hw, 1.0), max(px, 0.0004)).rgb; } }
     let dl = vec2f(select(0.60, 0.90, ur), 0.60); var tq = w.xz / dl; let rg = floor(tq.y); tq.x = tq.x + 0.5 * (rg - 2.0 * floor(rg * 0.5)); let tf = (0.5 - abs(fract(tq) - 0.5)) * dl; let jo = 1.0 - smoothstep(0.006, 0.016 + px, min(tf.x, tf.y)); let id = hash12(floor(tq)); let trot = vec3f(0.335, 0.318, 0.290) * gr * (0.86 + 0.22 * n1) * (1.0 + (id - 0.5) * 0.20 * mo) * (1.0 - 0.30 * jo * mo) * (1.0 + (vnoise(w.xz * 31.0) - 0.5) * 0.14 * fi);
     if (ur) { a = mix(vec3f(0.385, 0.360, 0.320) / vec3f(0.335, 0.318, 0.290) * trot, trot, smoothstep(0.0, 0.2, k)); }
     if (kr > r0 - 2.2 && !ex) { a = trot; } if (kr > r0 && !ex) { a = asph; }
-    let mid = abs(kr - (r0 + r1) * 0.5); let us = 0.55 + 0.45 * smoothstep(0.30, 0.55, vnoise(w.xz * 3.7)); let pp = abs(abs(lon) - (R9 - 3.0)); let pas = k < r1 && pp < 1.7;
+    let mid = abs(kr - (r0 + r1) * 0.5); let us = select(0.55 + 0.45 * smoothstep(0.30, 0.55, vnoise(w.xz * 3.7)), 0.25 + 0.75 * usureV(w.xz, px), amorce()); let pp = abs(abs(lon) - (R9 - 3.0)); let pas = k < r1 && pp < 1.7;
     if (kr > r0 && kr < r1 && !ex) { if (pas && kr > r0 + 0.5 && kr < r1 - 0.5 && fract(kr - r0 + 0.25) < 0.5) { a = mix(a, vec3f(0.60, 0.59, 0.56), 0.80 * us); } else if (!pas && pp > 4.0 && mid < 0.06 + ww * 0.5 && fract(lon / 6.0) < 0.5) { a = mix(a, vec3f(0.60, 0.59, 0.56), 0.72 * us); }
       let eg = vec2f(fract(lon / 31.0) * 31.0 - 9.0, kr - (r0 + r1) * 0.5 - 1.6); let le = length(eg); if (le < 0.36) { a = mix(vec3f(0.075), vec3f(0.13), step(0.5, fract(eg.x * 9.0)) * step(0.5, fract(eg.y * 9.0))) * select(1.0, 0.5, le > 0.31); } }
     if (kr > r1 && !ex) { a = trot; } if (kr > r1 + select(2.0, 200.0, ur)) { a = g; }
@@ -465,6 +522,8 @@ fn solDecor(w : vec3f, N : vec3f) -> vec3f {
     let v = smoothstep(R0 - 10.0, R0 - 7.0, length(q)); let te = vec3f(0.235, 0.150, 0.090) * (0.7 + 0.6 * n2);
     a = mix(a, mix(te, g, 0.35 * smoothstep(0.45, 0.6, n1)), v * (1.0 - smoothstep(120.0, 190.0, r)));
   }
+  if (U.herbe.x > 0.0) { let zh = zoneHe(w.xz); if (zh > 0.003) { let bu = select(0.0, smoothstep(0.47, 0.56, n3 + 0.10 * n1) * smoothstep(55.0, 120.0, r) * (1.0 - 0.75 * smoothstep(250.0, 600.0, r)), D < 2);
+    a = mix(a, mix(prairieSol(w), vec3f(0.035, 0.050, 0.022) * (0.7 + 0.6 * n1), bu), zh); if (D == 4) { solN = normalize(mix(solN, N, zh)); solM = solM * (1.0 - zh); } } }
   return max(a, vec3f(0.0));
 }
 /* batiments : memes matieres que murs(), toits() et piece() dans bpo-ambiance.js. (PAS DE BACKTICK ICI.) */
@@ -682,7 +741,7 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
     else if (dot(ns, ng) < 0.0) { ns = -ns; }
     var n = ns; if (dot(n, rd) > 0.0) { n = -n; }
     let m0 = mats[u32(h.mat) * 3u]; let m1 = mats[u32(h.mat) * 3u + 1u]; let m2 = mats[u32(h.mat) * 3u + 2u];
-    var albedo = m0.rgb; let metal = m0.w; let rough = m1.x; let alpha = m1.y; let ior = m1.z;
+    var albedo = m0.rgb; let metal = m0.w; var rough = m1.x; let alpha = m1.y; let ior = m1.z;
     if (amb) {
       if (sousEau) {                                   // trajet dans l'eau : absorption
         let la = lac(h.p.xz); let ab = exp(-h.t * select(vec3f(0.34, 0.075, 0.045), vec3f(0.42, 0.165, 0.150), la)); L = L + thr * (1.0 - ab) * ambHaut() * select(vec3f(0.02, 0.075, 0.085), vec3f(0.012, 0.045, 0.043), la); thr = thr * ab;
@@ -692,18 +751,18 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
       let sc = U.sunCol.rgb * U.sunCol.w; let sol = U.sun.xyz; let jour = (sc.r + sc.g + sc.b) > 1e-4;
       let md = m1.w; let vc = vec3f(nrms[u32(h.tri) * 3u].w, nrms[u32(h.tri) * 3u + 1u].w, nrms[u32(h.tri) * 3u + 2u].w);
       if (md > 5.5 && md < 7.5) {                      // FEUILLAGE teinté (6) et BRINS d'herbe (7)
-        let nR = nrmAt(u32(h.tri), h.bary); let brin = md > 6.5; var al = vc; let ly = i32(m2.w + 0.5) - 1;
+        let brin = md > 6.5; var nR = nrmAt(u32(h.tri), h.bary); if (brin && dot(nR, rd) > 0.0) { nR = -nR; } var al = vc; let ly = i32(m2.w + 0.5) - 1;
         if (ly >= 0) { let ld = lodAt(u32(h.tri), h.p, ng, rd, f32(textureDimensions(vtex).x)); al = al * (0.34 + textureSampleLevel(vtex, gsamp, uvAt(u32(h.tri), h.bary), ly, ld).r); }
         let ecart = select(0.12, 0.015, brin); let po = h.p + nR * ecart;
         if (jour) {
           let ld = sampleSun(); let mu = max(dot(rd, sol), 0.0); var k = vec3f(0.0);
-          if (brin) { k = vec3f(max(dot(nR, sol), 0.0) / PI) + vec3f(1.05, 0.95, 0.4) * (0.035 + pow(mu, 3.0) * 0.20) * 0.6; }
+          if (brin) { let nl = dot(nR, sol); k = vec3f(max(nl, 0.0) / PI) + vec3f(1.12, 1.02, 0.62) * (max(-nl, 0.0) * 0.32 + 0.044 + pow(mu, 5.0) * 0.24); }   // la lumiere traverse le brin, comme dans la vue
           else if (rough < 0.7) { k = vec3f(max(dot(nR, sol) * 0.7 + 0.3, 0.0) / PI * 1.15) + vec3f(0.80, 0.85, 0.35) * (pow(mu, 5.0) * 0.16 + 0.025) * 0.7; }   // coniferes : peu translucides
           else { k = vec3f(max(dot(nR, sol) * 0.7 + 0.3, 0.0) / PI * 1.15) + vec3f(1.1, 0.95, 0.35) * (pow(mu, 5.0) * 0.55 + 0.07) * 0.7; }
-          let sh = traverse(po + ld * 0.01, ld, INF, true); if (!sh.hit) { L = L + thr * al * sc * k; }
+          let sh = traverse(select(po, h.p, brin) + ld * 0.01, ld, INF, true); if (!sh.hit) { L = L + thr * al * sc * k; }
         }
         L = L + thr * al * lampesEn(po, nR);
-        thr = thr * al; rd = cosineDir(nR); ro = po; spec = false; if (gain < 1.05) { gain = 1.5; }
+        thr = thr * al; rd = cosineDir(select(nR, normalize(nR + vec3f(0.0, 0.8, 0.0)), brin)); ro = po; spec = false; if (gain < 1.05) { gain = 1.5; }
         if (b > 2) { let q = clamp(max(thr.x, max(thr.y, thr.z)), 0.05, 0.95); if (rnd() > q) { break; } thr = thr / q; }
         continue;
       }
@@ -794,7 +853,10 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
       // (la decoupe aux trous de la tuile est deja faite dans traverse, dont le
       //  test porte sur > 3.5 : les modes 4 et 5 en heritent tous les deux)
       let layerL = i32(m2.w + 0.5) - 1;
-      if (layerL >= 0) {
+      if (m1.w > 4.55 && m1.w < 4.95) {   // route : par sommet, .w des normales = demi-chaussee, largeur de voie (cm) et bord franc, chacun plus une demi-part de pleine voie
+        let t3 = u32(h.tri) * 3u; let v3 = vec3f(nrms[t3].w, nrms[t3 + 1u].w, nrms[t3 + 2u].w); let fr = clamp(2.0 * dot(fract(v3), vec3f(1.0 - h.bary.x - h.bary.y, h.bary.x, h.bary.y)), 0.0, 1.0);
+        let rv = voirieA(albedo, h.p, vec3f(uvAt(u32(h.tri), h.bary), fr), vec4f(floor((m1.w - 4.5) * 10.0 + 0.5), floor(v3.y) * 0.01, floor(v3.x) * 0.01, floor(v3.z)), max(pixel(h.p), 0.0004)); albedo = rv.rgb; rough = rv.a; }
+      else if (layerL >= 0) {
         let lodL = lodAt(u32(h.tri), h.p, ng, rd, f32(textureDimensions(vtex).x));
         let txL = textureSampleLevel(vtex, gsamp, uvAt(u32(h.tri), h.bary), layerL, lodL);
         albedo = pow(txL.rgb, vec3f(2.2));
@@ -1089,7 +1151,7 @@ fn main(@builtin(global_invocation_id) g : vec3u) {
     });
 
     R.haloPipe = device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code: WGSL_HALO }), entryPoint: 'main' } });
-    R.uni = device.createBuffer({ size: 15 * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    R.uni = device.createBuffer({ size: 16 * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     R.puni = device.createBuffer({ size: 6 * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
 
     function mkStorage(arr, extraUsage) {
@@ -1123,7 +1185,7 @@ fn main(@builtin(global_invocation_id) g : vec3u) {
     var PLUIE = {"FN": "/* filets de pluie : nappes a sept distances de l'oeil, arretees par les toits (rayon vers le ciel) */\nfn filets(ro : vec3f, rd : vec3f, tm : f32, t0 : f32) -> vec4f { var TT = array<f32, 7>(1.3, 2.1, 3.0, 4.1, 5.5, 7.6, 10.2); var s = 0.0;\n  for (var k = 0; k < 7; k = k + 1) { let T = TT[k]; let t = T - t0; if (t < 0.02 || t >= tm) { continue; }\n    let p = ro + rd * t; let q = p - U.camPos.xyz; let hd = length(q.xz); if (p.y < 0.02 || hd < 0.25 * T) { continue; }\n    let g = select(2.6, 1.0, k < 4); let W = select(0.42, 0.25, k < 4); let H = g * 1.1; let a = atan2(q.x, q.z); let inc = dot(vec2f(0.92, 0.38) * (0.04 + VEN * 0.16), vec2f(cos(a), -sin(a)));\n    let u = a / 6.2831853 * floor(6.2831853 * T / W) + inc * p.y / W; let id = floor(u) + f32(k) * 411.0; let v = p.y / H + hash12(vec2f(id, 3.7)) * 17.0; let r = floor(v); let c = vec2f(id * 1.37, r * 2.11 + f32(k));\n    if (hash12(c + 5.3) > min(0.95, select(1.35, 0.86, k < 4) * (0.15 + 0.9 * PLU))) { continue; }\n    let x = (fract(u) - 0.5 - (hash12(c + 9.1) - 0.5) * 0.8) * W * hd / T; let e = 1.0 - abs(x) * 2.0 / max(0.0022 * g, T * 0.0011); if (e <= 0.0) { continue; }\n    let l = 0.31 * (0.7 + 0.6 * hash12(c + 1.9)); let y = (fract(v) - hash12(c + 13.7) * (1.0 - l)) / l; if (y <= 0.0 || y >= 1.0) { continue; }\n    if (traverse(p, normalize(vec3f(-0.92 * (0.04 + VEN * 0.16), 1.0, -0.38 * (0.04 + VEN * 0.16))), INF, true).hit) { continue; }\n    let o = e * sin(y * 3.14159) * 0.34 * (0.5 + 0.5 * PLU); s = s + o * (1.0 - s); }\n  return vec4f(U.skyHor.rgb * 1.15 + U.skyTop.rgb * 0.35, s); }\n", "FILETS": "if (amb && b < 4 && !sousEau && dot(rd, rdIn) > 0.99999) { let fp = filets(ro, rd, select(INF, h.t, h.hit), length(ro - roIn)); L = L + thr * fp.rgb * fp.w; thr = thr * (1.0 - fp.w); }", "CIEL": "{ let nP = fbm4(d.xz / (d.y + 0.22) * vec2f(0.9, 1.2) + vec2f(U.glow.w * 0.03, 1.0)); c = c * mix(1.0, 0.62 + 0.62 * nP, PLU * smoothstep(0.005, 0.2, d.y)); }"};
     /* eau = [mouille, pluie, vent] de la vue : les surfaces a ciel ouvert se mouillent */
     R.activeRelief = function (suite, eau) {
-      SOURCE = SOURCE.replace('let metal = m0.w; let rough = m1.x;', 'var metal = m0.w; var rough = m1.x; var hautM = 0.5;');
+      SOURCE = SOURCE.replace('let metal = m0.w; var rough = m1.x;', 'var metal = m0.w; var rough = m1.x; var hautM = 0.5;');
       if (eau) { var f = function (x) { return Math.max(0, +x || 0).toFixed(4); }; PLUS.BOSSE += '\n' + EAU.BOSSE.replace(/MOU\b/g, f(eau[0])).replace(/PLU\b/g, f(eau[1])); PLUS.MOUILLE = EAU.MOUILLE; PLUS.SOLMOUILLE = EAU.SOLMOUILLE; 
         if (eau[1] > 0.01) { var P = f(eau[1]), V = f(eau[2]), g = function (x) { return x.replace(/PLU\b/g, P).replace(/VEN\b/g, V); }, m = function (a, b) { if (SOURCE.indexOf(a) < 0) console.warn('[rendu] repère de pluie absent :', a.slice(0, 40)); SOURCE = SOURCE.replace(a, b); };
           PLUS.BOSSE += '\n' + g(PLUIE.FN); PLUS.FILETS = PLUIE.FILETS; PLUS.NUAGES += ' ' + g(PLUIE.CIEL);
@@ -1374,7 +1436,7 @@ fn main(@builtin(global_invocation_id) g : vec3u) {
       const right = norm(cross(fwd, c.up || [0, 1, 0]));
       const up = cross(right, fwd);
       const tan = Math.tan((c.fovY || 0.95) * 0.5);
-      const u = new Float32Array(60), A = e.amb || null;
+      const u = new Float32Array(64), A = e.amb || null;
       u.set([c.origin[0], c.origin[1], c.origin[2], tan], 0);
       u.set([right[0], right[1], right[2], c.aspect || (R.W / R.H)], 4);
       u.set([up[0], up[1], up[2], c.aperture || 0], 8);      /* rayon d'ouverture (m) — 0 = sans DoF */
@@ -1390,7 +1452,7 @@ fn main(@builtin(global_invocation_id) g : vec3u) {
       u.set([e.skyHor[0], e.skyHor[1], e.skyHor[2], Math.atan2(sd[0], sd[2])], 32);   /* azimut du soleil : la voute photo tourne avec lui */
       u.set([e.skyGround[0], e.skyGround[1], e.skyGround[2], e.skyInt == null ? 1.0 : e.skyInt], 36);
       u.set([R.nLights || 0, A ? 1 : 0, A ? A.lamp : 0, A && A.trou ? 1 : 0], 40);
-      if (A) { u.set([A.glow[0], A.glow[1], A.glow[2], A.tv], 44); u.set([A.te, A.eau, A.flat, A.dec], 48); u.set([A.cen[0], A.cen[1], A.coupe == null ? -1e6 : A.coupe, 0], 52); if (A.trou) u.set(A.trou, 56); }
+      if (A) { u.set([A.glow[0], A.glow[1], A.glow[2], A.tv], 44); u.set([A.te, A.eau, A.flat, A.dec], 48); u.set([A.cen[0], A.cen[1], A.coupe == null ? -1e6 : A.coupe, 0], 52); if (A.trou) u.set(A.trou, 56); if (A.herbe) u.set(A.herbe, 60); }
       device.queue.writeBuffer(R.uni, 0, u);
       const pu = new Float32Array(24);
       pu.set([R.W, R.H, A ? 1 : 0, A ? A.ex : 1], 0);
