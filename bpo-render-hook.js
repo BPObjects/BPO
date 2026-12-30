@@ -97,10 +97,10 @@
     var mat = function (mode, opt) { mats.push(Object.assign({ albedo: [0.2, 0.2, 0.2], metal: 0, rough: 0.9, alpha: 1, ior: 1.5, emissive: [0, 0, 0], mode: mode }, opt || {})); return mats.length - 1; };
     /* maillages du décor : 11 flottants par sommet (position, normale, couleur, matière, occlusion) */
     var MODE = { 5: 8, 6: 9, 7: 10, 8: 11, 9: 12 }, idM = {};
-    D.mailles.forEach(function (d) {
+    D.mailles.concat(D.effaces ? [D.effaces] : []).forEach(function (d) { var ef = d === D.effaces;   /* bâtiment effacé devant l'œil : leafLayer -9, ignoré du regard, pas du soleil */
       var par = {}, i; for (i = 0; i + 32 < d.length; i += 33) { var u9 = Math.round(d[i + 9]), m = MODE[u9] || 12; if (u9 === 8 || u9 === 9) m = Math.round((m + Math.max(0, d[i + 9] - u9)) * 100) / 100; else if (u9 === 6) m = Math.round((m + Math.max(0, d[i + 9] - u9)) * 1000) / 1000; (par[m] = par[m] || []).push(i); }
       Object.keys(par).forEach(function (m) {
-        if (idM[m] == null) idM[m] = mat(+m, +m === 8 ? { alpha: 0.9 } : natL && (+m >= 9 && +m < 9.5 || +m === 12.45) ? { leafLayer: natL } : null); /* le relief ne porte pas d'ombre, comme dans la vue */ var L = par[m], b = lot(L.length, idM[m], { vn: 1, col: 1 });
+        var kM = ef ? m + 'e' : m; if (idM[kM] == null) idM[kM] = mat(+m, ef ? { leafLayer: -9 } : +m === 8 ? { alpha: 0.9 } : natL && (+m >= 9 && +m < 9.5 || +m === 12.45) ? { leafLayer: natL } : null); /* le relief ne porte pas d'ombre, comme dans la vue */ var L = par[m], b = lot(L.length, idM[kM], { vn: 1, col: 1 });
         L.forEach(function (o, t) { for (var v = 0; v < 3; v++) for (var k = 0; k < 3; k++) { b.p[t * 9 + v * 3 + k] = d[o + v * 11 + k]; b.vn[t * 9 + v * 3 + k] = d[o + v * 11 + 3 + k]; } b.col.set(lin3(d[o + 6], d[o + 7], d[o + 8]), t * 3); });
         B.push(b);
       });
@@ -183,7 +183,7 @@
   function envDecor(D) {
     var C = D.ciel, t = D.trou;
     return { sunDir: D.dir.slice(), sunColor: C.sun, sunIntensity: 1, sunAngle: 0.008, skyTop: C.zen, skyHor: C.hor, skyGround: [0, 0, 0], skyInt: 1, expo: 1, warm: 0,
-      amb: { glow: C.glow, ex: C.ex, lamp: C.lamp, tv: D.tv, te: D.te, eau: D.eau, flat: D.flat, dec: D.perso ? 5.32 + 0.06 * D.loin : D.relief5 ? 5.25 : D.dec, cen: D.cen, coupe: D.coupe, herbe: D.prairie && !D.perso && D.dec < 8 ? (D.prairie.GENRES[D.dec] || [-1, 0, 0, 0]) : null, trou: t ? t.bb : null, nua: D.nuages ? 1 : 0, etal: D.etal || null, pell: D.pell || 0 } };
+      amb: { glow: C.glow, ex: C.ex, lamp: C.lamp, tv: D.tv, te: D.te, eau: D.eau, flat: D.flat, dec: D.perso ? 5.32 + 0.06 * D.loin : D.relief5 ? 5.25 : D.dec, cen: D.cen, coupe: D.effaces ? 1 : 0, herbe: D.prairie && !D.perso && D.dec < 8 ? (D.prairie.GENRES[D.dec] || [-1, 0, 0, 0]) : null, trou: t ? t.bb : null, nua: D.nuages ? 1 : 0, etal: D.etal || null, pell: D.pell || 0 } };
   }
 
   /* VOIRIE SOUS LA PELOUSE (28/12/2026). Une chaussée descend sous le sol vers ses bords (dévers) : au rendu, la pelouse est ouverte à son

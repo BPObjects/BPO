@@ -134,7 +134,7 @@ struct Uniforms {
   lightN : vec4f,          // x = nombre de lampes ponctuelles, y = décor de la scène, z = éclairage du soir, w = sol percé
   glow : vec4f,            // décor : halo du soleil + temps du vent
   eau : vec4f,             // décor : temps de l'eau, agitation, rayon plat, numéro du décor
-  cen : vec4f,             // décor : centre de la scène (x, z), z = coupe des bâtiments devant la caméra
+  cen : vec4f,             // décor : centre de la scène (x, z), z = 1 si des bâtiments s'effacent devant la caméra
   trou : vec4f,            // décor : emprise du masque des percements (x, z, largeur, profondeur)
   herbe : vec4f,           // décor : genre d'herbe détaillée (hauteur, vert, garniture, tonte) de bpo-prairie.js ; hauteur nulle : ancien sol
 };
@@ -623,7 +623,7 @@ fn slab(ro : vec3f, invD : vec3f, lo : vec3f, hi : vec3f, tmax : f32) -> f32 {
   if (tf >= max(tn, 0.0) && tn < tmax) { return tn; } return INF;
 }
 
-var<private> coupe : f32 = -1e6;   // rayon de caméra et lumière du ciel : bâtiments du décor ignorés avant cette profondeur
+var<private> coupe : f32 = 0.0;   // 1 = rayon de caméra ou lumière du ciel : les bâtiments effacés devant l'œil sont ignorés
 fn traverse(ro : vec3f, rd : vec3f, tmax : f32, occ : bool) -> Hit {
   var h : Hit; h.hit = false; h.t = tmax;
   let invD = 1.0 / rd;
@@ -647,7 +647,7 @@ fn traverse(ro : vec3f, rd : vec3f, tmax : f32, occ : bool) -> Hit {
           let mdT = mats[u32(mi) * 3u + 1u].w;
           if (mdT > 7.5 && mdT < 8.5) { trou = percee(ro + rd * r.x); }                          // terrain percé (bassins)
           else if (mdT > 13.5) { trou = cote((ro + rd * r.x).xz - U.cen.xy) < 1.0; }             // mer : rien sur la terre ferme
-          else if (mdT > 9.5 && mdT < 12.5) { trou = dot(ro + rd * r.x - U.camPos.xyz, U.camFwd.xyz) < coupe; }   // bâtiment devant la caméra, effacé comme dans la vue
+          else if (mdT > 9.5 && mdT < 12.5) { trou = coupe > 0.5 && mats[u32(mi) * 3u + 2u].w < -8.0; }   // bâtiment devant la caméra, effacé comme dans la vue
           else if (mdT > 3.5 && mdT < 8.5) {
             let layer = i32(mats[u32(mi) * 3u + 2u].w + 0.5) - 1;
             if (layer >= 0/*MASQUES:OU*/) {
@@ -732,9 +732,9 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
   let bounces = i32(U.dims.w + 0.5);
   let amb = decor(); var sousEau = false; var yEau = 0.0; var gain = 1.0;   // gain : ambiance de la vue (plus claire a l'ombre qu'un ciel strict)
   for (var b = 0; b < bounces; b = b + 1) {
-    coupe = select(-1e6, U.cen.z, amb && (b == 0 || !spec));   // et la lumiere du ciel : le sol degage ne reste pas noir
+    coupe = select(0.0, U.cen.z, amb && (b == 0 || !spec));   // et la lumiere du ciel : le sol degage ne reste pas noir
     let h = traverse(ro, rd, INF, false);
-    coupe = -1e6;
+    coupe = 0.0;
     /*PLUS:FILETS*/
     if (!h.hit) {
       var sky = skyColor(rd);
@@ -1468,7 +1468,7 @@ fn main(@builtin(global_invocation_id) g : vec3u) {
       u.set([e.skyHor[0], e.skyHor[1], e.skyHor[2], Math.atan2(sd[0], sd[2])], 32);   /* azimut du soleil : la voute photo tourne avec lui */
       u.set([e.skyGround[0], e.skyGround[1], e.skyGround[2], e.skyInt == null ? 1.0 : e.skyInt], 36);
       u.set([R.nLights || 0, A ? 1 : 0, A ? A.lamp : 0, A && A.trou ? 1 : 0], 40);
-      if (A) { u.set([A.glow[0], A.glow[1], A.glow[2], A.tv], 44); u.set([A.te, A.eau, A.flat, A.dec], 48); u.set([A.cen[0], A.cen[1], A.coupe == null ? -1e6 : A.coupe, 0], 52); if (A.trou) u.set(A.trou, 56); if (A.herbe) u.set(A.herbe, 60); }
+      if (A) { u.set([A.glow[0], A.glow[1], A.glow[2], A.tv], 44); u.set([A.te, A.eau, A.flat, A.dec], 48); u.set([A.cen[0], A.cen[1], A.coupe || 0, 0], 52); if (A.trou) u.set(A.trou, 56); if (A.herbe) u.set(A.herbe, 60); }
       device.queue.writeBuffer(R.uni, 0, u);
       const pu = new Float32Array(24);
       pu.set([R.W, R.H, A ? 1 : 0, A ? A.ex : 1], 0);
