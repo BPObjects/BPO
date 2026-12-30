@@ -398,6 +398,8 @@ function engage() { return J.on || J.t > 0; }
 function estVehicule(i) { return !!(i && !i.group && i.mode === 'vehicule' && i.params); }
 function genre(i) { if (!estVehicule(i)) return ''; var a = i.anim; return !a ? '' : a.roule === 'route' ? 'route' : a.roule === 'trace' && a.trace && a.trace.length > 1 ? 'trace' : ''; }
 function type(i) { return LIBRE[i.params.type] ? i.params.type : 'voiture'; }
+/* un kitesurf vire plus court et va plus vite qu'un chalutier */
+function libre(i) { return i.params.modele === 'vhbat-07' ? [7, 28] : LIBRE[type(i)]; }
 /* meme regle que vhMesh() */
 function modele(i) { var id = i.params.modele, t = type(i), L = VH_TYPES[t] || VH_TYPES.voiture; for (var k = 0; k < L.length; k++) if (L[k].id === id) return id; return !id || !VH_ID_OK.test(id) || vhAilleurs(id, t) ? L[0].id : id; }
 function gabarit(i) { var id = modele(i), t = TABLE[id], d; if (t) return t; d = VH_CACHE[id] && VH_CACHE[id].dims || [10, 3, 3]; return { av: ENVERS[id] ? -1 : 1, a: (ENVERS[id] ? -1 : 1) * d[0] * .3, b: (ENVERS[id] ? 1 : -1) * d[0] * .3, v: Math.max(.5, d[2] * .15), g: [] }; }
@@ -428,10 +430,10 @@ function reseau() { var k = A.cleSol(); if (res.k === k && res.R) return res.R; 
 function prepare(it, H) {
   var a = it.anim, g = genre(it), ks = A.cleSol(), id = modele(it), k = [g, id, it.x, it.y, it.z, g === 'route' ? it.rotY : '', a.boucle ? 1 : 0, a.plat ? 1 : 0, a.gauche ? 1 : 0, a.fin ? 1 : 0, a.v || 0, VH_CACHE[id] && VH_CACHE[id].ready ? 1 : 0, g === 'trace' ? JSON.stringify(a.trace) : ''].join();
   if (H.k === k && H.ks === ks) return H.T; H.k = k; H.ks = ks; H.T = null; H.tr = null; H.der = null;
-  var X = (it.x || 0) / 100, Z = (it.z || 0) / 100, Y = (it.y || 0) / 100, t = type(it), G = gabarit(it), o = { av: G.av, a: G.a, b: G.b, v: G.v, y0: Y, vit: a.v || LIBRE[t][1] / 3.6, penche: !G.v, roues: G.g }, C = null;
+  var X = (it.x || 0) / 100, Z = (it.z || 0) / 100, Y = (it.y || 0) / 100, t = type(it), G = gabarit(it), o = { av: G.av, a: G.a, b: G.b, v: G.v, y0: Y, vit: a.v || libre(it)[1] / 3.6, penche: !G.v, roues: G.g }, C = null;
   if (t === 'camion' || t === 'bus') o.lat = 1.5; if (g === 'route') { var R = reseau(); if (!R.voies.length) return null; var p = enfile(R, X, Z, (it.rotY || 0) * RAD + (G.av < 0 ? Math.PI : 0), { gauche: !!a.gauche, bord: t === 'velo' }); if (!p) return null; C = lisse(p.P, false, 6, true); o.reprise = p.reprise; o.large = Math.abs(G.a - G.b) > 4; /* la chaussee commande : hors d'elle (trou a la jonction d'un anneau, trottoir, accotement sous une roue qui coupe) la hauteur est celle de son bord */
     o.haut = a.plat ? function (x, z, y) { return y; } : function (x, z, y) { var p = pied(x, z, y + .05); return p > y + .05 || p < y - R.dv - .04 ? y - R.dv : p; }; }
-  else { C = lisse(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), !!a.boucle, LIBRE[t][0]); if (vole(it)) { C = altitudes(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), a.trace.map(function (q) { return Y + (q[2] || 0) / 100; }), !!a.boucle, LIBRE[t][0]); o.vole = t === 'avion' ? .35 : 0; } o.arret = !(C && C.ferme); o.haut = o.vole != null || a.plat || horsSol(it) ? null : pied; }
+  else { C = lisse(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), !!a.boucle, libre(it)[0]); if (vole(it)) { C = altitudes(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), a.trace.map(function (q) { return Y + (q[2] || 0) / 100; }), !!a.boucle, libre(it)[0]); o.vole = t === 'avion' ? .35 : 0; } o.arret = !(C && C.ferme); o.haut = o.vole != null || a.plat || horsSol(it) ? null : pied; }
   if (!C) return null; o.C = C; var T = trajet(o); C = T.C; T.G = G; T.haut = o.haut; T.suit = !!o.haut; T.vole = o.vole != null; T.arret = o.arret;
   /* depart la ou le vehicule est pose */
   H.u0 = 0; H.i0 = 0; if (!o.arret) { var m = 1e9, i0 = 0; for (var i = 0; i < T.n; i++) { var d = Math.hypot(C[i][0] - X, C[i][1] - Z); if (d < m) { m = d; i0 = i; } } H.u0 = T.T[i0]; H.i0 = i0; } H.T = T; return T; }
@@ -459,6 +461,7 @@ function pose(it) { var H = etat(it); if (!H) return null; if (H.fige || H.der =
   else { if (T.arret) { u = it.anim.fin ? t - .5 : t % (T.D + 2.5) - .5; u = Math.max(0, Math.min(T.D, u)); } else { u = H.u0 + (t < 2.5 ? t * t / 5 : t - 1.25); if (!T.repete) u %= T.D; } q = lit(T, u); }
   var e = euler(q.cap, q.pit, q.rol, T.G.av), f = Math.min(1, t / .8); q.rx = e[0]; q.ry = e[1]; q.rz = e[2];
   if (f < 1) { f = f * f * (3 - 2 * f); var X = (it.x || 0) / 100, Y = (it.y || 0) / 100, Z = (it.z || 0) / 100, r = it.rotY || 0; q.x = X + (q.x - X) * f; q.y = Y + (q.y - Y) * f; q.z = Z + (q.z - Z) * f; q.ry = r + (((q.ry - r) % 360 + 540) % 360 - 180) * f; q.rx = (it.rotX || 0) + (q.rx - (it.rotX || 0)) * f; q.rz = (it.rotZ || 0) + (q.rz - (it.rotZ || 0)) * f; q.bra *= f; }
+  if (window.BPO_kitesurf && BPO_kitesurf.est(it)) BPO_kitesurf.allure(q, t);
   return H.p = q; }
 function posee(q) { return { x: q.x * 100, y: q.y * 100, z: q.z * 100, rotX: q.rx, rotY: q.ry, rotZ: q.rz }; }
 
@@ -543,13 +546,13 @@ function panneau() {
   if (g !== 'route') bt(a.trace && a.trace.length > 1 ? 'Redessiner le tracé' : 'Dessiner le tracé au sol', function () { dessine(it); });
   if (g === 'trace') { if (a.trace.length > 2) coche('Fermer la boucle', !!a.boucle, function (v) { change(it, { boucle: v ? 1 : 0 }); apres(it); }); if (!a.boucle) coche('S\'arrêter à l\'arrivée', !!a.fin, function (v) { change(it, { fin: v ? 1 : 0 }); apres(it); }); }
   if (g && t !== 'bateau' && !vole(it)) coche('Suivre le sol', !a.plat, function (v) { change(it, { plat: v ? 0 : 1 }); apres(it); });
-  if (g) { var r = li(tx('Vitesse')), q = document.createElement('input'), w = document.createElement('span'), M = { velo: 40, bateau: 60, avion: 300, helico: 250 }[t] || 130; q.type = 'range'; q.min = 5; q.max = M; q.step = M > 150 ? 5 : 1; q.value = Math.round((a.v || LIBRE[t][1] / 3.6) * 3.6); q.style.cssText = 'flex:1;min-width:0;'; w.style.cssText = 'width:58px;text-align:right;font-variant-numeric:tabular-nums;'; var ecrit = function () { w.textContent = q.value + ' km/h'; }; ecrit(); q.oninput = function () { it.anim.v = Math.round(q.value / .036) / 100; ecrit(); note(); }; r.appendChild(q); r.appendChild(w); }
+  if (g) { var r = li(tx('Vitesse')), q = document.createElement('input'), w = document.createElement('span'), M = { velo: 40, bateau: 60, avion: 300, helico: 250 }[t] || 130; q.type = 'range'; q.min = 5; q.max = M; q.step = M > 150 ? 5 : 1; q.value = Math.round((a.v || libre(it)[1] / 3.6) * 3.6); q.style.cssText = 'flex:1;min-width:0;'; w.style.cssText = 'width:58px;text-align:right;font-variant-numeric:tabular-nums;'; var ecrit = function () { w.textContent = q.value + ' km/h'; }; ecrit(); q.oninput = function () { it.anim.v = Math.round(q.value / .036) / 100; ecrit(); note(); }; r.appendChild(q); r.appendChild(w); }
   d.appendChild(B); }
 
 window.BPO_roule = { vole: vole, type: type, refait: function (it) { var H = fiche(it); H.k = null; H.mort = false; H.tr = null; }, trajet: function (it) { try { return genre(it) ? prepare(it, fiche(it)) : null; } catch (e) { return null; } }, nombre: function () { return enScene() ? SCENE.instances.filter(genre).length : 0; }, genre: genre, actif: function (it) { return !!etat(it); }, horsSol: horsSol, pose: pose,
   depart: function () { CIR = null; if (enScene()) SCENE.instances.forEach(function (it) { var H = E.get(it); if (!H) return; H.t0 = 0; H.mort = false; H.der = null; H.m = null; if (H.cl) { H.cl = null; it._sglsig = null; } }); /* la liste des pieces suivies reste : au depart d'un film, le decor garde les pieces deja dessinees ; verse() oublie seul les mortes */ },
   /* point que vise la camera d'un film qui suit un vehicule */
-  ou: function (it) { var M = scnModel(it), c = VH_CACHE[modele(it)], h = (c && c.dims ? c.dims[1] : 1.5) * .6; return [M[12], M[13] + h, M[14]]; },
+  ou: function (it) { if (window.BPO_kitesurf && BPO_kitesurf.est(it)) return BPO_kitesurf.vise(it); var M = scnModel(it), c = VH_CACHE[modele(it)], h = (c && c.dims ? c.dims[1] : 1.5) * .6; return [M[12], M[13] + h, M[14]]; },
   /* le trace a l'ecran : [x, z, y], ferme ou non */
   trace: function (it) { if (!genre(it)) return null; var H = fiche(it), T = null; try { T = prepare(it, H); } catch (e) {} if (!T) return null; if (H.tr) return H.tr; var C = T.C, n = C.length, k = Math.max(1, Math.round(Math.max(.5, C.L / 700) / C.pas)), L = [], y = (it.y || 0) / 100; for (var i = 0; i < n; i += k) { var p = C[i]; if (T.vole) y = p[2]; else if (T.suit) y = p.length > 2 ? pied(p[0], p[1], p[2] + .05) : pied(p[0], p[1], y); L.push([p[0], p[1], y]); } L.ferme = C.ferme; return H.tr = L; },
   _T: TABLE, _E: E, _r: rangs, _R: reseau, _C: function () { return CIR; }, _k: { altitudes: altitudes, lisse: lisse, trajet: trajet, lit: lit, enfile: enfile, euler: euler, caisse: caisse, touchent: touchent, enfonce: enfonce } };
