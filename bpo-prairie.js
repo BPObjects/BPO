@@ -48,29 +48,31 @@ vec3 moyH(vec4 c){return mix(vertH(.62),mix(pailleH(.5),bruneH(.5),.08+.22*c.w),
 `;
 
 /* ---- brins ---- */
-const VS = `
-uniform highp sampler2D uFoot;uniform vec4 uFb;
-`+CHAMP+`
-layout(location=0)in vec2 q;layout(location=1)in vec4 ia;layout(location=2)in vec4 ib; // ia : x, z, rang, hasard ; ib : direction de la touffe, courbure, taille
-uniform vec4 uTu,uHe;uniform vec2 uRes; // uTu : coin du carreau, tournure, côté ; uHe : pleine densité, pente, portée, brins au m²
+const OMBRE = `
+out vec3 vW,vN,vC;out vec3 vK;out vec2 vS; // vK : k, profondeur sous le haut de l'herbe, côté ; vS : ombre, transparence
 uniform sampler2DShadow uShT;
 #if QUAL>0
 uniform sampler2DShadow uShN;uniform mat4 uSn;uniform float uSnR,uSnOn;
 #endif
-out vec3 vW,vN,vC;out vec3 vK;out vec2 vS; // vK : k, profondeur sous le haut de l'herbe, côté ; vS : ombre, transparence
 float ombB(vec3 w){
 #if QUAL>0
   if(uSnOn>.5){vec3 k=(uSn*vec4(w,1.)).xyz*.5+.5;if(max(abs(k.x*2.-1.),abs(k.y*2.-1.))<.95&&k.z<1.){float s=0.;for(int i=0;i<4;i++)s+=texture(uShN,vec3(k.xy+(vec2(i&1,i>>1)*2.-1.)*(.012/uSnR),k.z-.0001));return s*.25;}}
 #endif
   vec3 p=(uSh*vec4(w,1.)).xyz*.5+.5;vec2 b=abs(p.xy*2.-1.);float e=max(b.x,b.y);if(e>.98||p.z>1.)return 1.;
   float s=0.;for(int i=0;i<4;i++)s+=texture(uShT,vec3(p.xy+(vec2(i&1,i>>1)*2.-1.)*(.03/uShR),p.z-.0009));return mix(s*.25,1.,smoothstep(.72,.98,e));}
-void main(){
+`;
+const VS = `
+uniform highp sampler2D uFoot;uniform vec4 uFb;
+`+CHAMP+`
+layout(location=0)in vec2 q;layout(location=1)in vec4 ia;layout(location=2)in vec4 ib; // ia : x, z, rang, hasard ; ib : direction de la touffe, courbure, taille
+uniform vec4 uTu,uHe;uniform vec2 uRes; // uTu : coin du carreau, tournure, côté ; uHe : pleine densité, pente, portée, brins au m²
+`+OMBRE+`void main(){
   int v=int(uTu.z);vec2 p=ia.xy,D=vec2(cos(ib.x),sin(ib.x));if((v&1)>0){p.x=1.-p.x;D.x=-D.x;}if((v&2)>0){p.y=1.-p.y;D.y=-D.y;}if((v&4)>0){p=p.yx;D=D.yx;}
   vec2 z=uTu.xy+p*uTu.w;vec3 b=vec3(z.x,(uDec>4.5&&uDec<5.5&&uMont>.5?textureLod(uRel,uvM(z),0.).r:relief(z))-.03,z.y);float d=length(uEye-b),k=q.y,r1=ia.w,r2=fract(ia.w*57.31),r3=fract(ia.w*913.7);
   gl_Position=vec4(2.,2.,2.,1.);
   float de=min(1.,pow(uHe.x/d,uHe.y)),vu=(1.-smoothstep(de*.70,de,ia.z))*(1.-smoothstep(uHe.z*.62,uHe.z,d))*smoothstep(.25,.80,d);if(vu<.02)return;
   vec4 c=champ(z);vec2 o=pres(z,.05);if(o.x>.30)return;vec2 o2=pres(z,.9);
-  float ga=c.z*zoneH(z)*(1.-.92*smoothstep(.10,.42,o2.y+(r2-.5)*.24));if(ga<r3*.92+.03)return; // trouées de terre, accotement
+  float ga=c.z*zoneH(z)*(1.-.92*smoothstep(.10,.42,o2.y+(r2-.5)*.24));float ec=smoothstep(.12,.80,ga);ga*=mix(.15+1.55*smoothstep(.44,.66,vn(z*2.3+13.)*.6+vn(z*7.1+3.)*.4),1.,ec);if(ga<r3*.92+.03)return; // lisière : des mottes, pas des brins isolés ; trouées de terre, accotement
   bool epi=r2>.905+ton+.06*fra,feu=r2<.10-.05*ton&&c.y>.15; // hampe à épi, feuille basse et large
   float hc=c.x*(1.-.45*smoothstep(.0,.5,o2.x)),h=hc*mix(ib.w,1.,.55*ton)*vu*(epi?1.42:feu?.42:1.)*mix(.55,1.,ga);if(h<.006)return;
   float cb=ib.z*(epi?.38:feu?1.25:1.);
@@ -84,12 +86,28 @@ void main(){
   vec3 pa=pailleH(r3),ve=vertH(r1);bool sec=fract(r1*7.77)<partPaille(c);
   vec3 co=sec?mix(pa,bruneH(r3),step(.90-.34*c.w,fract(r1*31.7))):mix(ve,pa*.72,smoothstep(.55,1.,k)*.55*r3*(1.-.75*ton));
   if(epi)co=mix(pa*.86,mix(vec3(.43,.345,.205),vec3(.300,.205,.120),c.w),smoothstep(.66,.76,k));if(feu)co=ve*vec3(.86,1.06,.92);
-  co*=mix(mix(mix(vec3(.50,.42,.34),vec3(.42,.52,.36),ton),vec3(.96,.92,.82),smoothstep(6.,26.,d)),vec3(1.),smoothstep(0.,.42,k)); // pied terreux ; au loin on ne voit que le haut
+  co*=mix(mix(mix(mix(vec3(.84,.80,.72),vec3(.50,.42,.34),ec),vec3(.42,.52,.36),ton),vec3(.96,.92,.82),smoothstep(6.,26.,d)),vec3(1.),smoothstep(0.,.42,k)); // pied terreux ; au loin on ne voit que le haut
   float lo=smoothstep(5.,mix(30.,18.,ton),d/uDn),bt=smoothstep(.40,.80,d/uHe.z);co=mix(co,moyH(c)*mix(mix(.62,1.16,k)*(.78+.44*r3),.84,bt),lo*mix(.55+.2*ton,.97,bt)); // au bout de la portée, le brin a la couleur du sol qui prend le relais
  
   co*=1.+.30*clamp(ra,0.,1.)*k; // couchée par la rafale, l'herbe montre son dos plus clair
   vec3 di=normalize(vec3(2.*pl.x*k,h,2.*pl.y*k));vN=normalize(cross(T,di));if(vN.y<0.)vN=-vN;vN=normalize(vN+vec3(0.,.25,0.));
-  vW=P;vC=co;vK=vec3(k,max(hc*1.02-(P.y-b.y)/max(vu,.15),0.)*uDn,q.x);vS=vec2(ombB(b+vec3(0.,h*.7,0.)),sec?.62:.95);gl_Position=uVP*vec4(P,1.);}`;
+  vW=P;vC=co;vK=vec3(k,max(hc*1.02-(P.y-b.y)/max(vu,.15),0.)*uDn*mix(.22,1.,ec),q.x);vS=vec2(ombB(b+vec3(0.,h*.7,0.)),sec?.62:.95);gl_Position=uVP*vec4(P,1.);}`;
+
+/* ---- touffe de dune (oyat) : longues feuilles arquées et quelques épis, un tirage par touffe ---- */
+const VST = `
+layout(location=0)in vec2 q;layout(location=1)in vec4 ia;layout(location=2)in vec4 ib; // mêmes brins qu'un carreau de prairie, lus autrement : ia.x distance au pied, ia.y angle
+uniform vec4 uTu,uHe;uniform vec2 uRes; // uTu : pied de la touffe et hauteur ; uHe.x : largeur en plus quand on en tire moins
+`+OMBRE+`
+void main(){float H=uTu.w,k=q.y,r1=ia.w,r2=fract(ia.w*57.31),r3=fract(ia.w*913.7),a=(ia.y+h21(uTu.xz))*6.2832,ec=ia.x*ia.x*.55+ia.x*.45;vec2 z=uTu.xz+vec2(cos(a),sin(a))*ec*.17*H;
+  vec3 b=vec3(z.x,relief(z)-.03,z.y);float d=length(uEye-b);bool epi=r2>.945;a+=(r3-.5)*1.5;vec2 D=vec2(cos(a),sin(a));
+  float h=H*(epi?.74:mix(.34,.66,ib.w))*(1.12-.42*ec),cb=(epi?.16:.12+.62*ec+.40*r2*r2),ra=(vn(z*.30-uTv*vec2(.85,.42))*1.25-.12+.16*sin(uTv*4.+z.x*3.+r1*4.))*(.12+min(uVent,1.5)*1.1);
+  vec2 pl=D*cb*h+vec2(.8,.4)*ra*h*.40,p0=D*ec*h*.30;vec3 P=b+vec3(p0.x*k+pl.x*k*k,h*k*(1.-.34*cb*k),p0.y*k+pl.y*k*k);
+  vec3 T=vec3(-D.y,0.,D.x),R=normalize(vec3(uEye.z-b.z,0.,b.x-uEye.x)+1e-5);T=normalize(mix(T*(dot(T,R)<0.?-1.:1.),R,.40));
+  float px=d*1.03/uRes.y,l=(epi?.0013:.0023+.0017*r3)*uHe.x*(epi?1.+3.6*smoothstep(.66,.78,k)*(1.-smoothstep(.90,1.,k)):1.-k*k*.95);P+=T*q.x*max(l,px*(k>.99?.12:.46));
+  vec3 pa=mix(vec3(.260,.205,.115),vec3(.450,.375,.230),r3),ve=mix(vec3(.082,.112,.046),vec3(.205,.232,.112),r1);bool sec=fract(r1*7.77)<.22+.25*ec;
+  vec3 co=sec?pa:mix(ve,pa*.85,smoothstep(.45,1.,k)*(.25+.6*r2));if(epi)co=mix(pa*.8,vec3(.47,.385,.235),smoothstep(.64,.74,k));co*=mix(vec3(.62,.55,.45),vec3(1.),smoothstep(0.,.38,k));co*=1.+.25*clamp(ra,0.,1.)*k;
+  vec3 di=normalize(vec3(p0.x+2.*pl.x*k,h,p0.y+2.*pl.y*k));vN=normalize(cross(T,di));if(vN.y<0.)vN=-vN;vN=normalize(vN+vec3(D.x*.35,.25,D.y*.35));
+  vW=P;vC=co;vK=vec3(k,max(H*.50*(1.-.55*ec)-(P.y-b.y),0.)*.55,q.x);vS=vec2(ombB(b+vec3(0.,h*.5,0.)+uSun*H*.85),sec?.62:.95);gl_Position=uVP*vec4(P,1.);}`; // l'ombre est lue hors de la touffe, qui sinon s'éteindrait elle-même
 
 /* éclairage de l'herbe : le soleil la traverse, il n'atteint le pied que s'il est haut */
 const LUMIERE = `
@@ -216,6 +234,11 @@ const FAB = {
     g/=max(1.,length(g)/.92);o=vec4(g*.5+.5,clamp(1.-s/20.*2.6,.12,1.),h);}`
 };
 
+/* un carreau d'herbe, n brins : x, z, rang, hasard, direction, 0, courbure, taille */
+function semis(n) { let s = 20261230; const r = () => (s = (s*1664525+1013904223)>>>0)/4294967296, d = new Float32Array(n*8), nt = Math.round(COTE*COTE*30), t = Array.from({ length: nt }, () => [r(), r(), .7+.6*r()]);
+  for (let i = 0; i < n; i++) { let x = r(), z = r(), a = r()*Math.PI*2, c = .18+.70*r()*r(), h = .55+.50*r(); if (r() < .72) { const [X, Z, H] = t[r()*nt|0], e = Math.sqrt(-2*Math.log(1-r()*.98))*.040, b = r()*Math.PI*2; x = (X+Math.cos(b)*e/COTE+1)%1; z = (Z+Math.sin(b)*e/COTE+1)%1; a = b+(r()-.5)*1.3; c = Math.min(1, .16+e*5.2+.28*r()); h = (.66+.46*r())*H; } d.set([x, z, (i+.5)/n, r(), a, 0, c, h], i*8); }
+  return d; }
+
 /* ---- un exemplaire par contexte WebGL ---- */
 function Pre(gl, low) {
   const T = low ? 512 : 1024, P = {}, vide = gl.createVertexArray();
@@ -241,8 +264,7 @@ function Pre(gl, low) {
 
   /* un carreau d'herbe : touffes, brins couchés vers l'extérieur ; rangés par rang, pour n'en tirer que le début au loin */
   const NM = Math.max(...(low ? TEL : NIV).map(q => q.n)); let vao = null; const FORMES = [[0, 9], [9, 5], [14, 3]];
-  const carreau = () => { let s = 20261230; const r = () => (s = (s*1664525+1013904223)>>>0)/4294967296, d = new Float32Array(NM*8), nt = Math.round(COTE*COTE*30), t = Array.from({ length: nt }, () => [r(), r(), .7+.6*r()]);
-    for (let i = 0; i < NM; i++) { let x = r(), z = r(), a = r()*Math.PI*2, c = .18+.70*r()*r(), h = .55+.50*r(); if (r() < .72) { const [X, Z, H] = t[r()*nt|0], e = Math.sqrt(-2*Math.log(1-r()*.98))*.040, b = r()*Math.PI*2; x = (X+Math.cos(b)*e/COTE+1)%1; z = (Z+Math.sin(b)*e/COTE+1)%1; a = b+(r()-.5)*1.3; c = Math.min(1, .16+e*5.2+.28*r()); h = (.66+.46*r())*H; } d.set([x, z, (i+.5)/NM, r(), a, 0, c, h], i*8); }
+  const carreau = () => { const d = semis(NM);
     const g = []; for (const L of [[0,.35,.68,.86], [0,.55], [0]]) { for (const k of L) g.push(-1, k, 1, k); g.push(0, 1); }
     vao = gl.createVertexArray(); gl.bindVertexArray(vao); const q = gl.createBuffer(), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); for (const l of [1, 2]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, (l-1)*16); gl.vertexAttribDivisor(l, 1); } gl.bindVertexArray(null); };
@@ -255,6 +277,10 @@ function Pre(gl, low) {
     L.sort((a, b) => a[0]-b[0]); gl.uniform4f(u.uHe, N.d0, PENTE, N.r, N.n/COTE/COTE); gl.bindVertexArray(vao); let nb = 0, ns = 0;
     for (const [d, X, Z, i, j] of L) { const n = Math.min(NM, Math.ceil(NM*Math.min(1, Math.pow(N.d0/Math.max(d, .01), PENTE))*Math.min(1, N.n/NM))), [a, b] = FORMES[d < 5.5 ? 0 : d < 15 ? 1 : 2]; gl.uniform4f(u.uTu, X, Z, ((i*73856093)^(j*19349663))>>>3&7, COTE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, a, b, n); nb += n; ns += n*b; }
     gl.bindVertexArray(null); this.bilan = { carreaux: L.length, brins: nb, sommets: ns }; };
+  /* touffes : L = [x, y, z, hauteur…] ; moins de brins, plus larges, à mesure qu'elles s'éloignent */
+  this.touffes = (p, L, eye, VP, aise = 1) => { if (!vao) carreau(); const N = (low ? 420 : 800)*aise, pl = [0,1,2,3].map(i => { const s = i&1 ? -1 : 1, c = i>>1, v = [0,1,2,3].map(k => VP[k*4+3]+s*VP[k*4+c]), l = Math.hypot(v[0], v[1], v[2]); return v.map(x => x/l); }); gl.bindVertexArray(vao); let nb = 0, ns = 0;
+    for (const t of L) { const H = Math.abs(t[3]), d = Math.hypot(t[0]-eye[0], t[1]+H*.3-eye[1], t[2]-eye[2]); if (d > 130 || pl.some(v => v[0]*t[0]+v[1]*(t[1]+H*.35)+v[2]*t[2]+v[3] < -H*.75)) continue; const n = Math.max(24, Math.round(N*Math.min(1, Math.pow(4*H/d, 1.25)))), [a, b] = FORMES[d < 6 ? 0 : d < 16 ? 1 : 2]; gl.uniform4f(p.u.uTu, t[0], t[1], t[2], H); gl.uniform4f(p.u.uHe, Math.pow(n/N, -.45), 0, 0, 0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, a, b, n); nb += n; ns += n*b; }
+    gl.bindVertexArray(null); this.bilan.touffes = [nb, ns]; };
 }
 
 /* ---- axe d'une route : place chaque sommet par rapport à lui [écart signé, distance le long] ---- */
@@ -270,5 +296,43 @@ function axes(params) { const a = window.PROUTE, b = window.CUR_POLY, c = window
 /* genre d'une face de route, d'après l'étiquette posée par app.html */
 const genre = f => { const t = f.ifc && f.ifc.ty; if (!t || !f.n || f.n[1] < .3 && t !== 'rbordure' && t !== 'rtrottoir' || f.n[1] < -.3) return 0; return t === 'rchaussee' ? (f.tex === 'pbr_enrobe_noir' ? 1 : 0) : t === 'rmarquage' && !f.tex ? 3 : (t === 'rbordure' || t === 'rtrottoir') && !f.tex ? 2 : 0; };
 
-window.BPO_prairie = { Pre, VS, FS, SOL, USURE, ROUTE, GENRES, axes, genre };
+/* ---- rendu photo : la même herbe en triangles (bpo-render-hook.js) ----
+   D : ce que donne BPO_ambiance.rendu() ; o : max (triangles), rayon (m), low, dessus et trou (x, z → pris par un objet ou un bassin), flou et voie (x, z → emprise floutée des objets, des voiries).
+   Mêmes formules que CHAMP et VS ci-dessus ; la vue du rendu peut tourner, l'herbe est donc semée tout autour, plus fournie devant l'œil. */
+function photo(D, o) {
+  const G = GENRES[D.dec]; if (!G || D.perso) return null;
+  const vn = D.vn, ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x-a)/(b-a))); return x*x*(3-2*x); }, mx = (a, b, k) => a+(b-a)*k, m3 = (a, b, k) => [mx(a[0], b[0], k), mx(a[1], b[1], k), mx(a[2], b[2], k)], fr = x => x-Math.floor(x), E = D.oeil;
+  const champ = (x, z) => { const g = vn(x*.071+3, z*.071+3), m = vn(x*.29+17, z*.29+17), p = vn(x*1.13+5, z*1.13+5), t = vn(x*3.3+9, z*3.3+9), v = vn(x*.113+41, z*.113+41)*.62+vn(x*.47+23, z*.47+23)*.38, h = mx(.10, .43, ss(.22, .80, g*.56+m*.44))*(.62+.76*p);
+    let c = [h*G[0], Math.min(ss(.36, .66, v)+G[1], 1+.20*ss(.4, .9, G[1])), Math.max(0, Math.min(1, ss(.14, .40, p*.44+t*.34+vn(x*7.9+27, z*7.9+27)*.22)+G[2])), ss(.55, .80, vn(x*.21+71, z*.21+71)*.6+t*.4)*(1-Math.min(G[1], 1))], ton = G[3];
+    if (ton > 0 && D.dec < 1.5) ton *= 1-ss(20, 54, Math.hypot(x-D.cen[0], z-D.cen[1])-D.flat+16+m*14); if (ton > 0) { const l = [.050+.020*g+.014*p, 1.32+.12*(v-.5), .97, 0]; c = c.map((a, i) => mx(a, l[i], ton)); } return [c, ton, Math.max(ton, ss(.3, 1.1, G[1]))]; };
+  const zone = (x, z) => { if (D.dec < 2) return 1; const qx = x-D.cen[0], qz = z-D.cen[1], l = Math.hypot(qx, qz), r = Math.max(l-D.flat+16, 0), n = vn(x*.35, z*.35)*.6+vn(x*1.3, z*1.3)*.4;
+    if (D.dec === 2) return 1-ss(5.3, 5.7, Math.max(Math.abs(qx), Math.abs(qz))-D.flat+14); if (D.dec === 4) return (1-ss(-13, -5.5, D.cote(qx, qz)+(n-.5)*7))*(1-.78*ss(12, 34, r+n*18));
+    if (D.dec === 5) return 1-ss(12, 60, r+n*20); if (D.dec === 6) return 1-ss(5, 24, r+n*16); return 1-ss(D.flat-10, D.flat-7.6, l); };
+  const vert = (r, f, t) => { const a = m3([.056,.090,.021], [.132,.162,.046], r), b = m3([1,1,1], m3([.84,1.10,.74], [1,1.26,.84], t), f); return [a[0]*b[0], a[1]*b[1], a[2]*b[2]]; }, paille = r => m3([.255,.196,.098], [.430,.352,.205], r), brune = r => m3([.135,.082,.044], [.225,.142,.078], r);
+  const N0 = o.low ? { n: 9000, d0: 3.2, r: Math.min(o.rayon, 34) } : { n: 15000, d0: 4.6, r: Math.min(o.rayon, 66) }, T = semis(N0.n), dv = [D.cible[0]-E[0], D.cible[2]-E[2]], lv = Math.hypot(dv[0], dv[1]) || 1, plat = lv/(Math.hypot(lv, D.cible[1]-E[1]) || 1), L = [], tri = d => d < 3 ? 5 : d < 11 ? 3 : 1;
+  const x0 = Math.floor((E[0]-N0.r)/COTE), x1 = Math.floor((E[0]+N0.r)/COTE), z0 = Math.floor((E[2]-N0.r)/COTE), z1 = Math.floor((E[2]+N0.r)/COTE), h0 = Math.max(0, E[1]-D.relief(E[0], E[2])-.4); let tot = 0;
+  for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const X = i*COTE, Z = j*COTE, ax = X+COTE/2-E[0], az = Z+COTE/2-E[2], d = Math.hypot(Math.max(X-E[0], 0, E[0]-X-COTE), Math.max(Z-E[2], 0, E[2]-Z-COTE), h0); if (d > N0.r) continue;
+    const devant = plat < .5 || d < 5 || (ax*dv[0]+az*dv[1])/lv > Math.hypot(ax, az)*.60-COTE*.7, f = devant ? 1 : .22, c = Math.min(1, Math.pow(N0.d0/Math.max(d, .01), PENTE))*f; L.push([d, X, Z, ((i*73856093)^(j*19349663))>>>3&7, c, f]); tot += c*N0.n*tri(d)*.62; }
+  const aise = Math.min(1, o.max/Math.max(1, tot)), P = new Float32Array(o.max*9), V = new Float32Array(o.max*9), C = new Float32Array(o.max*3); let w = 0; L.sort((a, b) => a[0]-b[0]);
+  const pose = (a, b, c, n, k) => { P.set(a, w*9); P.set(b, w*9+3); P.set(c, w*9+6); for (let i = 0; i < 3; i++) V.set(n, w*9+i*3); C.set(k, w*3); w++; };
+  for (const [, X, Z, v, c0, f] of L) for (let i = 0, nb = Math.ceil(N0.n*c0*aise); i < nb && w < o.max-8; i++) { const q = i*8; let px = T[q], pz = T[q+1], dx = Math.cos(T[q+4]), dz = Math.sin(T[q+4]); if (v&1) { px = 1-px; dx = -dx; } if (v&2) { pz = 1-pz; dz = -dz; } if (v&4) { let t = px; px = pz; pz = t; t = dx; dx = dz; dz = t; }
+    const x = X+px*COTE, z = Z+pz*COTE, r1 = T[q+3], r2 = fr(r1*57.31), r3 = fr(r1*913.7), e2 = Math.hypot(x-E[0], z-E[2]); if (e2 > N0.r) continue; const d = Math.hypot(e2, h0), de = Math.min(1, Math.pow(N0.d0/d, PENTE))*f*aise, vu = (1-ss(de*.70, de, T[q+2]))*(1-ss(N0.r*.62, N0.r, d))*ss(.25, .80, d); if (vu < .04) continue;
+    const zo = zone(x, z); if (zo < .03 || o.dessus && o.dessus(x, z) || o.trou && o.trou(x, z)) continue; const [c, ton, fra] = champ(x, z), fl = o.flou ? o.flou(x, z) : 0; let ga = c[2]*zo*(1-.92*ss(.10, .42, (o.voie ? o.voie(x, z) : 0)+(r2-.5)*.24)); { const ec = ss(.12, .80, ga); ga *= mx(.15+1.55*ss(.44, .66, vn(x*2.3+13, z*2.3+13)*.6+vn(x*7.1+3, z*7.1+3)*.4), 1, ec); } if (ga < r3*.92+.03) continue;
+    const epi = r2 > .905+ton+.06*fra, feu = r2 < .10-.05*ton && c[1] > .15, h = c[0]*(1-.45*ss(0, .5, fl))*mx(T[q+7], 1, .55*ton)*vu*(epi ? 1.42 : feu ? .42 : 1)*mx(.55, 1, ga); if (h < .006) continue;
+    const cb = T[q+6]*(epi ? .38 : feu ? 1.25 : 1), ra = (vn(x*.30, z*.30)*1.25-.12)*(.12+Math.min(D.vent, 1.5)*1.1), lx = dx*cb*h+.8*ra*h*(epi ? .62 : .42), lz = dz*cb*h+.4*ra*h*(epi ? .62 : .42), y = D.relief(x, z)-.03;
+    let tx = -dz, tz = dx, Rx = E[2]-z, Rz = x-E[0]; const lr = Math.hypot(Rx, Rz) || 1; Rx /= lr; Rz /= lr; if (tx*Rx+tz*Rz < 0) { tx = -tx; tz = -tz; } tx = mx(tx, Rx, .42); tz = mx(tz, Rz, .42); const lt = Math.hypot(tx, tz) || 1; tx /= lt; tz /= lt;
+    const nt = tri(d), l = (epi ? .0011 : feu ? .0062 : .0026+.0016*r3)*Math.pow(de, -.42)*(nt === 1 ? 1.45 : 1), pt = (k, s) => [x+lx*k*k+tx*s*l, y+h*k*(1-.24*cb*k), z+lz*k*k+tz*s*l];
+    /* normale : celle du brin de près, presque celle du sol au loin */
+    let nx = -(tz*h), ny = tz*2*lx*.6-tx*2*lz*.6, nz = tx*h; { const s = ny < 0 ? -1 : 1, ln = Math.hypot(nx, ny, nz) || 1, pr = 1-.75*ss(4, 22, d); nx = nx*s/ln*pr; ny = ny*s/ln*pr+.55; nz = nz*s/ln*pr; const l2 = Math.hypot(nx, ny, nz) || 1; nx /= l2; ny /= l2; nz /= l2; } const n3 = [nx, ny, nz];
+    const pp = mx(.84, .24, c[1]), pa = paille(r3), ve = vert(r1, fra, ton), sec = fr(r1*7.77) < pp, br = brune(r3), base = sec ? (fr(r1*31.7) >= .90-.34*c[3] ? br : pa) : ve, moy = m3(vert(.62, fra, ton), m3(paille(.5), brune(.5), .08+.22*c[3]), pp*.92), lo = ss(5, mx(30, 18, ton), d), bt = ss(.40, .80, d/N0.r);
+    const col = k => { let a = sec || epi || feu ? base : m3(base, pa.map(v => v*.72), ss(.55, 1, k)*.55*r3*(1-.75*ton)); if (epi) a = m3(pa.map(v => v*.86), m3([.43,.345,.205], [.300,.205,.120], c[3]), ss(.5, .7, k)); if (feu) a = [ve[0]*.86, ve[1]*1.06, ve[2]*.92];
+      const pi = m3(m3(m3([.62,.54,.45], [.55,.62,.48], ton), [.96,.92,.82], ss(6, 26, d)), [1,1,1], ss(0, .42, k)), g = mx(mx(.50, 1.20, k)*(.72+.56*r3), 1, bt); a = a.map((v, i) => mx(v*pi[i], moy[i]*g, lo*mx(.55+.2*ton, .97, bt))); return a.map(v => v*(1+.30*Math.max(0, Math.min(1, ra))*k)); };
+    if (epi) { const s = 2.9, a = pt(0, -1), b = pt(.76, -s), e = pt(.76, s), g = pt(1, 0); if (nt > 1) { pose(a, pt(0, 1), pt(.80, 0), n3, col(.3)); pose(pt(.56, 0), e, b, n3, col(.8)); pose(b, e, g, n3, col(.9)); } else pose(a, pt(0, 1), g, n3, col(.8)); continue; }
+    const fo = feu ? k => Math.sin(Math.min(k*2.6+.35, 3.14)) : k => 1-k*k*.96;
+    if (nt === 1) pose(pt(0, -1), pt(0, 1), pt(1, 0), n3, col(.62)); else { const K = nt === 3 ? [0, .58, 1] : [0, .42, .76, 1]; for (let j = 0; j+2 < K.length; j++) { const a = K[j], b = K[j+1], u = pt(a, -fo(a)), U = pt(a, fo(a)), y1 = pt(b, -fo(b)), Y1 = pt(b, fo(b)), k = col((a+b)/2); pose(u, U, Y1, n3, k); pose(u, Y1, y1, n3, k); } const a = K[K.length-2]; pose(pt(a, -fo(a)), pt(a, fo(a)), pt(1, 0), n3, col((a+1)/2)); } }
+  if (o.dit) o.dit(w, aise, tot);
+  return { n: w, p: P, vn: V, col: C };
+}
+
+window.BPO_prairie = { Pre, VS, VST, FS, SOL, USURE, ROUTE, GENRES, axes, genre, photo };
 })();
