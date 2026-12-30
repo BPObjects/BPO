@@ -1,5 +1,5 @@
 /* ============================================================================
-   BPO — herbe et goudron détaillés (essai : décor PLAINE et objet « route »)
+   BPO — herbe et goudron détaillés
    ----------------------------------------------------------------------------
    Complète bpo-ambiance.js, qui l'appelle s'il est chargé :
    · trois matières de sol calculées une fois sur la carte graphique (paille et
@@ -17,19 +17,29 @@ if (typeof window === 'undefined' || window.BPO_prairie) return;
 
 /* ---- réglages : par niveau (Rapide, Belle, Maximale), ordinateur puis téléphone ----
    n : brins par carreau de COTE m ; d0 : distance de pleine densité ; r : portée */
-const COTE = 4, NIV = [{ n: 6500, d0: 3.6, r: 38 }, { n: 15000, d0: 5, r: 70 }, { n: 20000, d0: 6, r: 85 }], TEL = { n: 4800, d0: 3, r: 28 };
+const COTE = 4, NIV = [{ n: 6500, d0: 3.6, r: 38 }, { n: 15000, d0: 5, r: 70 }, { n: 20000, d0: 6, r: 85 }], TEL = [{ n: 11000, d0: 3.4, r: 32 }, { n: 14000, d0: 4.2, r: 46 }, { n: 16000, d0: 5, r: 58 }];
 const PENTE = 1.55; // vitesse à laquelle la densité baisse avec la distance
+/* herbe de chaque décor (numéro DEC de bpo-ambiance.js) : hauteur, part de vert en plus, garniture en plus, tonte (1 = gazon) ; null : pas d'herbe */
+const GENRES = [[1, 0, 0, 0], [.7, .10, 0, 1], [1, 0, 0, 1], null, [.86, .05, -.08, 0], [.52, .78, .20, 0], [.66, .95, .14, 0], [.46, .62, .08, 0]];
 
 /* ---- partie commune au sol et aux brins (à la suite de LIB) ---- */
 const CHAMP = `
-uniform highp sampler2D uAcc;uniform float uDn; // uDn : fourniture de l'herbe, 1 sur ordinateur, moins sur téléphone
+uniform highp sampler2D uAcc;uniform vec4 uGe;uniform float uDn; // uGe : voir GENRES ; uDn : fourniture de l'herbe, 1 sur ordinateur, moins sur téléphone
 // ce qui pousse ici : x hauteur (m), y part de vert, z garniture (0 terre nue), w part de tiges brunes
+float ton,fra; // tonte et fraîcheur au dernier point lu par champ()
 vec4 champ(vec2 w){float g=vn(w*.071+3.),m=vn(w*.29+17.),p=vn(w*1.13+5.),t=vn(w*3.3+9.),v=vn(w*.113+41.)*.62+vn(w*.47+23.)*.38;
   float h=mix(.10,.43,smoothstep(.22,.80,g*.56+m*.44))*(.62+.76*p);
-  return vec4(h,smoothstep(.36,.66,v),smoothstep(.14,.40,p*.44+t*.34+vn(w*7.9+27.)*.22),smoothstep(.55,.80,vn(w*.21+71.)*.6+t*.4));}
+  vec4 c=vec4(h*uGe.x,min(smoothstep(.36,.66,v)+uGe.y,1.+.20*smoothstep(.4,.9,uGe.y)),clamp(smoothstep(.14,.40,p*.44+t*.34+vn(w*7.9+27.)*.22)+uGe.z,0.,1.),smoothstep(.55,.80,vn(w*.21+71.)*.6+t*.4)*(1.-min(uGe.y,1.)));
+  ton=uGe.w;if(ton>0.&&uDec<1.5)ton*=1.-smoothstep(20.,54.,length(w-uCen)-uFlat+16.+m*14.); // JARDIN : la pelouse s'arrête, le pré reprend
+  fra=max(ton,smoothstep(.3,1.1,uGe.y));return ton>0.?mix(c,vec4(.050+.020*g+.014*p,1.32+.12*(v-.5),.97,0.),ton):c;}
+// où l'herbe pousse, selon le décor : 1 partout, 0 rue, plage, versant, sous-bois ou rang de vigne
+float zoneH(vec2 w){if(uDec<1.5)return 1.;vec2 q=w-uCen;float l=length(q),r=max(l-uFlat+16.,0.),n=vn(w*.35)*.6+vn(w*1.3)*.4;
+  if(uDec<2.5)return 1.-smoothstep(5.3,5.7,carre(q));if(uDec<3.5)return 0.;
+  if(uDec<4.5)return (1.-smoothstep(-13.,-5.5,cote(q)+(n-.5)*7.))*(1.-.78*smoothstep(12.,34.,r+n*18.));
+  if(uDec<5.5)return 1.-smoothstep(12.,60.,r+n*20.);if(uDec<6.5)return 1.-smoothstep(5.,24.,r+n*16.);return 1.-smoothstep(uFlat-10.,uFlat-7.6,l);}
 // objets posés : x = emprise floutée sur m mètres, y = la même pour les seules voiries
 vec2 pres(vec2 w,float m){vec2 f=(w-uFb.xy)/uFb.zw;if(any(lessThan(f,vec2(0)))||any(greaterThan(f,vec2(1))))return vec2(0);float l=log2(max(m*1024./max(uFb.z,uFb.w),1.));return vec2(textureLod(uFoot,f,l).r,textureLod(uAcc,f,l).r);}
-vec3 vertH(float r){return mix(vec3(.056,.090,.021),vec3(.132,.162,.046),r);}
+vec3 vertH(float r){return mix(vec3(.056,.090,.021),vec3(.132,.162,.046),r)*mix(vec3(1.),mix(vec3(.84,1.10,.74),vec3(1.,1.26,.84),ton),fra);} // herbe fraîche : vert plus franc
 vec3 pailleH(float r){return mix(vec3(.255,.196,.098),vec3(.430,.352,.205),r);}
 vec3 bruneH(float r){return mix(vec3(.135,.082,.044),vec3(.225,.142,.078),r);}
 float partPaille(vec4 c){return mix(.84,.24,c.y);}
@@ -56,13 +66,13 @@ float ombB(vec3 w){
   float s=0.;for(int i=0;i<4;i++)s+=texture(uShT,vec3(p.xy+(vec2(i&1,i>>1)*2.-1.)*(.03/uShR),p.z-.0009));return mix(s*.25,1.,smoothstep(.72,.98,e));}
 void main(){
   int v=int(uTu.z);vec2 p=ia.xy,D=vec2(cos(ib.x),sin(ib.x));if((v&1)>0){p.x=1.-p.x;D.x=-D.x;}if((v&2)>0){p.y=1.-p.y;D.y=-D.y;}if((v&4)>0){p=p.yx;D=D.yx;}
-  vec2 z=uTu.xy+p*uTu.w;vec3 b=vec3(z.x,relief(z)-.03,z.y);float d=length(uEye-b),k=q.y,r1=ia.w,r2=fract(ia.w*57.31),r3=fract(ia.w*913.7);
+  vec2 z=uTu.xy+p*uTu.w;vec3 b=vec3(z.x,(uDec>4.5&&uDec<5.5&&uMont>.5?textureLod(uRel,uvM(z),0.).r:relief(z))-.03,z.y);float d=length(uEye-b),k=q.y,r1=ia.w,r2=fract(ia.w*57.31),r3=fract(ia.w*913.7);
   gl_Position=vec4(2.,2.,2.,1.);
   float de=min(1.,pow(uHe.x/d,uHe.y)),vu=(1.-smoothstep(de*.70,de,ia.z))*(1.-smoothstep(uHe.z*.62,uHe.z,d))*smoothstep(.25,.80,d);if(vu<.02)return;
   vec4 c=champ(z);vec2 o=pres(z,.05);if(o.x>.30)return;vec2 o2=pres(z,.9);
-  float ga=c.z*(1.-.92*smoothstep(.10,.42,o2.y+(r2-.5)*.24));if(ga<r3*.92+.03)return; // trouées de terre, accotement
-  bool epi=r2>.905,feu=r2<.10&&c.y>.15; // hampe à épi, feuille basse et large
-  float hc=c.x*(1.-.45*smoothstep(.0,.5,o2.x)),h=hc*ib.w*vu*(epi?1.42:feu?.42:1.)*mix(.55,1.,ga);if(h<.006)return;
+  float ga=c.z*zoneH(z)*(1.-.92*smoothstep(.10,.42,o2.y+(r2-.5)*.24));if(ga<r3*.92+.03)return; // trouées de terre, accotement
+  bool epi=r2>.905+ton+.06*fra,feu=r2<.10-.05*ton&&c.y>.15; // hampe à épi, feuille basse et large
+  float hc=c.x*(1.-.45*smoothstep(.0,.5,o2.x)),h=hc*mix(ib.w,1.,.55*ton)*vu*(epi?1.42:feu?.42:1.)*mix(.55,1.,ga);if(h<.006)return;
   float cb=ib.z*(epi?.38:feu?1.25:1.);
   float ra=(vn(z*.30-uTv*vec2(.85,.42))*1.25-.12+.16*sin(uTv*5.+z.x*3.+z.y*4.))*(.12+min(uVent,1.5)*1.1);
   vec2 pl=D*cb*h+vec2(.8,.4)*ra*h*(epi?.62:.42);
@@ -72,10 +82,11 @@ void main(){
   float fo=epi?1.+1.9*smoothstep(.56,.80,k)*(1.-smoothstep(.88,1.,k)):feu?sin(min(k*2.6+.35,3.14)):(1.-k*k*.96);
   l=max(l*fo,px*(k>.99&&!epi?.12:.46));P+=T*q.x*l;
   vec3 pa=pailleH(r3),ve=vertH(r1);bool sec=fract(r1*7.77)<partPaille(c);
-  vec3 co=sec?mix(pa,bruneH(r3),step(.90-.34*c.w,fract(r1*31.7))):mix(ve,pa*.72,smoothstep(.55,1.,k)*.55*r3);
+  vec3 co=sec?mix(pa,bruneH(r3),step(.90-.34*c.w,fract(r1*31.7))):mix(ve,pa*.72,smoothstep(.55,1.,k)*.55*r3*(1.-.75*ton));
   if(epi)co=mix(pa*.86,mix(vec3(.43,.345,.205),vec3(.300,.205,.120),c.w),smoothstep(.66,.76,k));if(feu)co=ve*vec3(.86,1.06,.92);
-  co*=mix(mix(vec3(.50,.42,.34),vec3(.96,.92,.82),smoothstep(6.,26.,d)),vec3(1.),smoothstep(0.,.42,k)); // pied terreux ; au loin on ne voit que le haut
-  float lo=smoothstep(5.,30.,d/uDn);co=mix(co,moyH(c)*mix(.62,1.16,k)*(.78+.44*r3),lo*.55);
+  co*=mix(mix(mix(vec3(.50,.42,.34),vec3(.42,.52,.36),ton),vec3(.96,.92,.82),smoothstep(6.,26.,d)),vec3(1.),smoothstep(0.,.42,k)); // pied terreux ; au loin on ne voit que le haut
+  float lo=smoothstep(5.,mix(30.,18.,ton),d/uDn),bt=smoothstep(.40,.80,d/uHe.z);co=mix(co,moyH(c)*mix(mix(.62,1.16,k)*(.78+.44*r3),.84,bt),lo*mix(.55+.2*ton,.97,bt)); // au bout de la portée, le brin a la couleur du sol qui prend le relais
+ 
   co*=1.+.30*clamp(ra,0.,1.)*k; // couchée par la rafale, l'herbe montre son dos plus clair
   vec3 di=normalize(vec3(2.*pl.x*k,h,2.*pl.y*k));vN=normalize(cross(T,di));if(vN.y<0.)vN=-vN;vN=normalize(vN+vec3(0.,.25,0.));
   vW=P;vC=co;vK=vec3(k,max(hc*1.02-(P.y-b.y)/max(vu,.15),0.)*uDn,q.x);vS=vec2(ombB(b+vec3(0.,h*.7,0.)),sec?.62:.95);gl_Position=uVP*vec4(P,1.);}`;
@@ -114,7 +125,7 @@ vec3 prairie(vec3 w,inout vec3 N,inout float ao,out float tap,out vec3 tc,out fl
   vec3 g0,g1,g2;vec4 a=lisM(z,0.,1.6,n,g0),b=lisM(z+3.1,1.,1.3,n2,g1),e=lisM(z+7.7,2.,1.1,n,g2);
   float nu=1.-c.z;float kb=smoothstep(-.10,.14,(c.y-.52)*.8+(b.a-a.a)*.5+(n2-.5)*.35-nu*.5);
   vec3 s=mix(a.rgb,b.rgb,kb),g=mix(g0,g1,kb);float hh=mix(a.a,b.a,kb);
-  s=mix(s,s*vec3(.82,.74,.66),nu*.55);
+  s*=mix(vec3(1.),mix(vec3(.88,1.10,.72),vec3(1.02,1.24,.80),ton),fra);s=mix(s,uDec>3.5&&uDec<4.5?vec3(.400,.325,.215)*(.62+.6*a.a)*(.8+.4*n2):s*vec3(.82,.74,.66),nu*(uDec>3.5&&uDec<4.5?.78:.55)); // terre nue ; sable au bord de mer
   float ke=smoothstep(-.12,.10,acc-.52+(e.a-hh)*.45);s=mix(s,e.rgb,ke);g=mix(g,g2,ke);
   // pied des touffes : ombre de l'herbe au-dessus, sauf dans les trouées et sur l'accotement
   float hc=c.x*(1.-.45*smoothstep(0.,.5,o.x)),pr=hc*c.z*(1.-acc)*.62*uDn;
@@ -128,41 +139,44 @@ vec3 prairie(vec3 w,inout vec3 N,inout float ao,out float tap,out vec3 tc,out fl
 `;
 
 /* ---- enrobé, béton et marquage des routes : appelé par FS_OBJ ---- */
-const ROUTE = MATIERES+`
-uniform vec4 uRte; // genre (1 enrobé, 2 béton, 3 marquage), largeur de voie, demi-chaussée, bord franc (1) ou sur l'herbe (0)
+const USURE = `
 float trait(float d,float l,float px){return clamp((l-abs(d))/px+.5,0.,1.)*min(1.,2.*l/px);}
 float creve(vec2 p){vec2 c=floor(p);float a=9.,b=9.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=c+vec2(x,y),e=g+vec2(h21(g+3.),h21(g+11.))-p;float d=dot(e,e);if(d<a){b=a;a=d;}else b=min(b,d);}return sqrt(b)-sqrt(a);}
 // granulats pris dans le bitume : chaque caillou sa teinte, le liant sombre entre eux
 float cailloux(vec2 p){vec2 c=floor(p);float a=9.,b=9.,k=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=c+vec2(x,y),e=g+vec2(h21(g+5.),h21(g+19.))-p;float d=dot(e,e);if(d<a){b=a;a=d;k=h21(g+31.);}else b=min(b,d);}return (.62+.95*k*k)*mix(.42,1.,smoothstep(.04,.26,sqrt(b)-sqrt(a)));}
-void route(inout vec3 a,inout vec3 N,inout float ro,inout float creux,vec3 w,vec3 q3,float g,vec2 pq){vec2 q=q3.xy;float fr=q3.z; // fr : 1 en pleine voie, 0 dans un carrefour, où les traces se croisent
+// ce qui reste de la peinture : 1 intacte, 0 partie
+float usure(vec2 w,float px){return smoothstep(.16,.43,vn(w*3.3)*.26+vn(w*11.)*.30+vn(w*37.)*.26+vn(w*97.)*.18*smoothstep(.012,.003,px)+.05);}
+// R : genre (1 enrobé, 2 béton, 3 marquage), largeur de voie, demi-chaussée, bord franc (1) ou sur l'herbe (0)
+void route(inout vec3 a,inout vec3 N,inout float ro,inout float creux,vec3 w,vec3 q3,float g,vec2 pq,vec4 R){vec2 q=q3.xy;float fr=q3.z; // fr : 1 en pleine voie, 0 dans un carrefour, où les traces se croisent
   float px=max(pq.x,pq.y),n1=vn(vec2(q.y*.083,q.x*.55)+3.),n2=vn(vec2(q.y*.41,q.x*1.9)+17.),n3=vn(w.xz*3.3),n4=vn(w.xz*11.);
-  if(uRte.x>2.5){ // peinture : usée par plaques, les cailloux percent
-    float us=smoothstep(.16,.43,n3*.26+n4*.30+vn(w.xz*37.)*.26+vn(w.xz*97.)*.18*smoothstep(.012,.003,px)+.05);a=mix(vec3(.128,.118,.102)*(.8+.4*n4),a*.78*(.86+.2*n3),max(us,smoothstep(.01,.05,px)*.86));ro=.62;return;}
-  if(uRte.x>1.5){ // bordure et trottoir : joints, coulures, poussière au pied
+  if(R.x>2.5){ // peinture : usée par plaques, les cailloux percent
+    float us=usure(w.xz,px);a=mix(vec3(.128,.118,.102)*(.8+.4*n4),a*.78*(.86+.2*n3),max(us,smoothstep(.01,.05,px)*.86));ro=.62;return;}
+  if(R.x>1.5){ // bordure et trottoir : joints, coulures, poussière au pied
     vec2 m=vec2(q.y,q.x+w.y);n3=vn(m*3.3);n4=vn(m*11.);float j=max(trait((fract(q.y/2.)-.5)*2.,.006,pq.y),0.)*.55,id=h21(vec2(floor(q.y/2.+.5),sign(q.x)));
     a*=vec3(.70,.685,.65)*(.80+.16*id+.13*(n3-.5)+.12*(n4-.5)+.14*(vn(m*53.)-.5)*smoothstep(.012,.003,px));a*=1.-.65*j;a*=1.-.22*smoothstep(.55,.80,n1*.5+n2*.5);
-    float bo=abs(q.x)-uRte.z;a=mix(a,vec3(.150,.128,.098)*(.7+.6*n4),.62*smoothstep(.34,.02,bo+.18*(n3-.5)));ro=.86;return;}
-  float t=(q.x+uRte.z)/uRte.y,l=(fract(t)-.5)*uRte.y,bo=uRte.z-abs(q.x),de=smoothstep(-.02,.05,bo);
+    float bo=abs(q.x)-R.z;a=mix(a,vec3(.150,.128,.098)*(.7+.6*n4),.62*smoothstep(.34,.02,bo+.18*(n3-.5)));ro=.86;return;}
+  float t=(q.x+R.z)/R.y,l=(fract(t)-.5)*R.y,bo=R.z-abs(q.x),de=smoothstep(-.02,.05,bo);
   // passages de roues : plus sombres et plus lisses ; un filet d'huile entre les deux
   float tr=exp(-pow((abs(l)-.80+.12*(n1-.5))/.31,2.))*(.72+.40*n1)*de*fr,hu=exp(-pow(l/.26,2.))*(.4+.8*n2)*de*fr;
   float an=mix(.5,h21(vec2(floor(q.y/37.+.31*sign(q.x)),sign(q.x)+4.)),smoothstep(0.,.4,fr)); // chaque longueur a été posée à son heure
   vec3 b=vec3(.176,.162,.139)*(.84+.26*an)*(1.+.34*(n1-.5)+.26*(n2-.5)+.12*(n3-.5));b*=1.-.34*tr-.10*(1.-fr);b*=1.-.16*hu;
   float gr=mix(1.,g,.42);{float fc=smoothstep(.0075,.0018,px);if(fc>0.)gr*=mix(1.,cailloux(w.xz*92.),fc*.80);}gr=mix(gr,1.,.30*tr);ro=mix(.80,.60,tr);
   // reprises : rectangles d'un autre âge, bord scellé au bitume
-  float ce=floor(q.y/14.),k=h21(vec2(ce,3.7));float fp=smoothstep(.45,1.,fr);if(k<.42&&fp>0.){float s=h21(vec2(ce,8.1))>.5?1.:-1.;vec2 c0=vec2(s*uRte.z*.5,(ce+.3+.4*h21(vec2(ce,5.5)))*14.),de2=vec2(.45+.35*h21(vec2(ce,1.9)),.7+2.1*h21(vec2(ce,9.2))),e=abs(q-c0+vec2(.02,.03)*(n3-.5))-de2;float f=max(e.x,e.y),i=clamp(-f/px+.5,0.,1.)*fp;
+  float ce=floor(q.y/14.),k=h21(vec2(ce,3.7));float fp=smoothstep(.45,1.,fr);if(k<.42&&fp>0.){float s=h21(vec2(ce,8.1))>.5?1.:-1.;vec2 c0=vec2(s*R.z*.5,(ce+.3+.4*h21(vec2(ce,5.5)))*14.),de2=vec2(.45+.35*h21(vec2(ce,1.9)),.7+2.1*h21(vec2(ce,9.2))),e=abs(q-c0+vec2(.02,.03)*(n3-.5))-de2;float f=max(e.x,e.y),i=clamp(-f/px+.5,0.,1.)*fp;
     b=mix(b,vec3(.108,.101,.090)*(1.+.5*k)*(.9+.2*n2),i*.88);b=mix(b,vec3(.022),trait(f,.022,px)*.85*fp*(.5+.6*n3));ro=mix(ro,.74,i);tr*=1.-i;}
   // fissures : une longue qui serpente, des joints en travers, un faïençage là où les roues passent
   float fx=.9*sin(q.y*.13+1.)+.35*sin(q.y*.47)+.10*(vn(vec2(q.y*2.7,1.))-.5)+.05*(vn(vec2(q.y*9.,5.))-.5),on=smoothstep(.46,.58,vn(vec2(q.y*.06,9.)))*smoothstep(.5,1.,fr);
-  float fi=trait(q.x-fx*.7-uRte.z*.18,.0045+.006*n3,pq.x+pq.y*.15)*on;
+  float fi=trait(q.x-fx*.7-R.z*.18,.0045+.006*n3,pq.x+pq.y*.15)*on;
   float jt=(fract(q.y/11.3+.012*(vn(vec2(q.x*1.3,floor(q.y/11.3)))-.5)+.0018*(vn(vec2(q.x*13.,2.))-.5))-.5)*11.3;fi=max(fi,trait(jt,.004+.005*n2,pq.y+pq.x*.1)*smoothstep(.35,.6,n1+.25*sin(q.y))*step(.5,fr));
   if(px<.012){float fz=smoothstep(.62,.74,vn(vec2(q.y*.23,q.x*.5)+51.)*.75+.25*tr);if(fz>0.)fi=max(fi,(1.-smoothstep(.012,.035+px*4.,creve(w.xz*6.5+.35*vec2(n3,n4))))*fz*smoothstep(.012,.005,px)*.8);}
   b=mix(b,vec3(.020),fi*.86);creux*=1.-.6*fi;
   a=b*gr;
   // bord : poussière claire, puis, sans bordure, l'enrobé qui s'effrite dans le gravier
-  float po=smoothstep(uRte.w>.5?.55:.95,.02,bo+.35*(n2-.5)+.2*(n3-.5));a=mix(a,vec3(.205,.180,.142)*(.65+.7*n4)*mix(1.,g,.6),po*.55);tr*=1.-po;
-  if(uRte.w<.5){vec3 gn;vec4 m=lisM(w.xz+7.7,2.,1.1,vn(w.xz*.63+11.),gn);float e=smoothstep(-.05,.05,.13-bo+.34*(n3-.5)+.16*(n4-.5)+(m.a-.5)*.16);a*=1.-.5*smoothstep(.10,.0,abs(.13-bo+.34*(n3-.5)+.16*(n4-.5)))*(1.-e);a=mix(a,m.rgb,e);N=normalize(N+vec3(gn.x,0.,gn.y)*e*smoothstep(.03,.004,px));ro=mix(ro,.9,e);creux*=mix(1.,gn.z,e);}
+  float po=smoothstep(R.w>.5?.55:.95,.02,bo+.35*(n2-.5)+.2*(n3-.5));a=mix(a,vec3(.205,.180,.142)*(.65+.7*n4)*mix(1.,g,.6),po*.55);tr*=1.-po;
+  if(R.w<.5){vec3 gn;vec4 m=lisM(w.xz+7.7,2.,1.1,vn(w.xz*.63+11.),gn);float e=smoothstep(-.05,.05,.13-bo+.34*(n3-.5)+.16*(n4-.5)+(m.a-.5)*.16);a*=1.-.5*smoothstep(.10,.0,abs(.13-bo+.34*(n3-.5)+.16*(n4-.5)))*(1.-e);a=mix(a,m.rgb,e);N=normalize(N+vec3(gn.x,0.,gn.y)*e*smoothstep(.03,.004,px));ro=mix(ro,.9,e);creux*=mix(1.,gn.z,e);}
 }
 `;
+const ROUTE = MATIERES+'uniform vec4 uRte;'+USURE;
 
 /* ---- fabrique des matières : brins, feuilles et cailloux jetés à plat, vus de dessus ---- */
 const HASARD = `#version 300 es
@@ -226,7 +240,7 @@ function Pre(gl, low) {
     return mat = [C, N]; };
 
   /* un carreau d'herbe : touffes, brins couchés vers l'extérieur ; rangés par rang, pour n'en tirer que le début au loin */
-  const NM = Math.max(...(low ? [TEL.n] : NIV.map(q => q.n))); let vao = null; const FORMES = [[0, 9], [9, 5], [14, 3]];
+  const NM = Math.max(...(low ? TEL : NIV).map(q => q.n)); let vao = null; const FORMES = [[0, 9], [9, 5], [14, 3]];
   const carreau = () => { let s = 20261230; const r = () => (s = (s*1664525+1013904223)>>>0)/4294967296, d = new Float32Array(NM*8), nt = Math.round(COTE*COTE*30), t = Array.from({ length: nt }, () => [r(), r(), .7+.6*r()]);
     for (let i = 0; i < NM; i++) { let x = r(), z = r(), a = r()*Math.PI*2, c = .18+.70*r()*r(), h = .55+.50*r(); if (r() < .72) { const [X, Z, H] = t[r()*nt|0], e = Math.sqrt(-2*Math.log(1-r()*.98))*.040, b = r()*Math.PI*2; x = (X+Math.cos(b)*e/COTE+1)%1; z = (Z+Math.sin(b)*e/COTE+1)%1; a = b+(r()-.5)*1.3; c = Math.min(1, .16+e*5.2+.28*r()); h = (.66+.46*r())*H; } d.set([x, z, (i+.5)/NM, r(), a, 0, c, h], i*8); }
     const g = []; for (const L of [[0,.35,.68,.86], [0,.55], [0]]) { for (const k of L) g.push(-1, k, 1, k); g.push(0, 1); }
@@ -234,9 +248,10 @@ function Pre(gl, low) {
     gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); for (const l of [1, 2]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, (l-1)*16); gl.vertexAttribDivisor(l, 1); } gl.bindVertexArray(null); };
   this.bilan = { carreaux: 0, brins: 0, sommets: 0 };
   /* carreaux vus, du plus proche au plus lointain */
-  this.herbe = (p, eye, VP, Q, sol) => { if (!vao) carreau(); const N = low ? TEL : NIV[Q], u = p.u, pl = [0,1,2,3].map(i => { const s = i&1 ? -1 : 1, c = i>>1, v = [0,1,2,3].map(k => VP[k*4+3]+s*VP[k*4+c]), l = Math.hypot(v[0], v[1], v[2]); return v.map(x => x/l); });
+  this.herbe = (p, eye, VP, Q, sol, hors, aise = 1) => { if (!vao) carreau(); const N0 = (low ? TEL : NIV)[Q], N = { n: N0.n*aise, d0: N0.d0*aise, r: N0.r*(.4+.6*aise) }, // aise : 1, moins quand l'appareil peine
+    u = p.u, pl = [0,1,2,3].map(i => { const s = i&1 ? -1 : 1, c = i>>1, v = [0,1,2,3].map(k => VP[k*4+3]+s*VP[k*4+c]), l = Math.hypot(v[0], v[1], v[2]); return v.map(x => x/l); });
     const L = [], h = eye[1]-sol, x0 = Math.floor((eye[0]-N.r)/COTE), x1 = Math.floor((eye[0]+N.r)/COTE), z0 = Math.floor((eye[2]-N.r)/COTE), z1 = Math.floor((eye[2]+N.r)/COTE);
-    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const X = i*COTE, Z = j*COTE, dx = Math.max(X-eye[0], 0, eye[0]-X-COTE), dz = Math.max(Z-eye[2], 0, eye[2]-Z-COTE), d = Math.hypot(dx, dz, Math.max(0, h-.4)); if (d > N.r) continue; const c = [X+COTE/2, sol+.2, Z+COTE/2]; if (pl.some(v => v[0]*c[0]+v[1]*c[1]+v[2]*c[2]+v[3] < -COTE*.95)) continue; L.push([d, X, Z, i, j]); }
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const X = i*COTE, Z = j*COTE, dx = Math.max(X-eye[0], 0, eye[0]-X-COTE), dz = Math.max(Z-eye[2], 0, eye[2]-Z-COTE), d = Math.hypot(dx, dz, Math.max(0, h-.4)); if (d > N.r) continue; const c = [X+COTE/2, sol+.2, Z+COTE/2]; if (hors && hors(c[0], c[2], COTE/2) || pl.some(v => v[0]*c[0]+v[1]*c[1]+v[2]*c[2]+v[3] < -COTE*.95)) continue; L.push([d, X, Z, i, j]); }
     L.sort((a, b) => a[0]-b[0]); gl.uniform4f(u.uHe, N.d0, PENTE, N.r, N.n/COTE/COTE); gl.bindVertexArray(vao); let nb = 0, ns = 0;
     for (const [d, X, Z, i, j] of L) { const n = Math.min(NM, Math.ceil(NM*Math.min(1, Math.pow(N.d0/Math.max(d, .01), PENTE))*Math.min(1, N.n/NM))), [a, b] = FORMES[d < 5.5 ? 0 : d < 15 ? 1 : 2]; gl.uniform4f(u.uTu, X, Z, ((i*73856093)^(j*19349663))>>>3&7, COTE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, a, b, n); nb += n; ns += n*b; }
     gl.bindVertexArray(null); this.bilan = { carreaux: L.length, brins: nb, sommets: ns }; };
@@ -255,5 +270,5 @@ function axes(params) { const a = window.PROUTE, b = window.CUR_POLY, c = window
 /* genre d'une face de route, d'après l'étiquette posée par app.html */
 const genre = f => { const t = f.ifc && f.ifc.ty; if (!t || !f.n || f.n[1] < .3 && t !== 'rbordure' && t !== 'rtrottoir' || f.n[1] < -.3) return 0; return t === 'rchaussee' ? (f.tex === 'pbr_enrobe_noir' ? 1 : 0) : t === 'rmarquage' && !f.tex ? 3 : (t === 'rbordure' || t === 'rtrottoir') && !f.tex ? 2 : 0; };
 
-window.BPO_prairie = { Pre, VS, FS, SOL, ROUTE, axes, genre };
+window.BPO_prairie = { Pre, VS, FS, SOL, USURE, ROUTE, GENRES, axes, genre };
 })();

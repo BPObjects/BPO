@@ -250,7 +250,7 @@ void main(){
   float sh=ombre(vW,N,10,18);
 #endif
 #ifdef ROUTE
-  {float cR=1.;vec3 mo=pow(textureLod(uMap,vU,20.).rgb,vec3(2.2));float gR=uTexOn>.5?clamp(dot(a,vec3(1.))/max(dot(mo,vec3(1.)),.003),.35,1.9):1.;route(a,N,ro,cR,vW,vQ,gR,max(fwidth(vQ.xy),vec2(.0004)));
+  {float cR=1.;vec3 mo=pow(textureLod(uMap,vU,20.).rgb,vec3(2.2));float gR=uTexOn>.5?clamp(dot(a,vec3(1.))/max(dot(mo,vec3(1.)),.003),.35,1.9):1.;route(a,N,ro,cR,vW,vQ,gR,max(fwidth(vQ.xy),vec2(.0004)),uRte);
 #if QUAL>0
    creux*=cR;
 #endif
@@ -363,7 +363,7 @@ uniform sampler2D uHole,uFoot,uRt;uniform vec4 uHb,uFb,uRb;uniform float uHon,uR
 void main(){if(uMirror>.5&&vW.y<uWy)discard;
   vec3 N=normalize(vN),V=normalize(uEye-vW),a;float om=1.,ao=vM.y,dur=0.,mo4=0.;vec3 em4=vec3(0);
 #ifdef PRAIRIE
-  float tap=0.,pc=1.;vec3 tc=vec3(0);
+  float tap=0.,pc=1.,zH=0.;vec3 tc=vec3(0); // zH : part d'herbe détaillée
 #endif
 #ifndef TRONC
   if(uRm>.5){vec2 h=(vW.xz-uRb.xy)/uRb.zw;float k=textureLod(uRt,h,0.).r*step(0.,h.x)*step(h.x,1.)*step(0.,h.y)*step(h.y,1.);if((uRm>1.5)!=(k>.5))discard;} // voirie sous la pelouse : 1 = hors du masque, 2 = dedans
@@ -372,14 +372,11 @@ void main(){if(uMirror>.5&&vW.y<uWy)discard;
     vec2 q=vW.xz-uCen;float r=max(length(q)-uFlat+16.,0.),n1=fbm(vW.xz*.35),n2=fbm(vW.xz*3.1),n3=fbm(vW.xz*.021);
     vec3 g=mix(vec3(.050,.085,.018),vec3(.13,.15,.040),n1);g*=.55+.8*n2;vec3 dry=mix(vec3(.27,.20,.085),vec3(.15,.14,.05),n3);
     float sec=uDec>4.5&&uDec<6.5?.0:1.;a=mix(g,dry*(.7+.6*n2),smoothstep(24.,60.,r+n1*14.)*sec);
-#ifdef PRAIRIE
-    a=prairie(vW,N,ao,tap,tc,pc,length(uEye-vW)*1.03/uRes.y);tc=mix(tc,vec3(.035,.050,.022)*(.7+.6*n1),smoothstep(.47,.56,n3+.10*n1)*smoothstep(55.,120.,r)*(1.-.75*smoothstep(250.,600.,r)));
-#endif
     a=mix(a,vec3(.035,.050,.022)*(.7+.6*n1),smoothstep(.47,.56,n3+.10*n1)*smoothstep(55.,120.,r)*(1.-.75*smoothstep(250.,600.,r)));
 #ifdef PERSO
     const int D=5;
 #elif defined(PRAIRIE)
-    const int D=0;
+    const int D=PRAIRIE;
 #else
     int D=int(uDec+.5);
 #endif
@@ -387,15 +384,29 @@ void main(){if(uMirror>.5&&vW.y<uWy)discard;
 #ifdef RUE
     {float k=carre(q);vec2 aq=abs(q);bool ax=aq.x>aq.y;float lon=ax?q.y:q.x,px=length(uEye-vW)*1.03/uRes.y,w=fwidth(k)+.01,fi=1.-smoothstep(.004,.03,px),mo=1.-smoothstep(.02,.14,px),R9=uFlat-14.;
       float r0=D==3?9.:8.,r1=D==3?18.:14.,kr=D==2&&k>5.&&k<175.?mod(k-5.,34.)+5.:k;bool ex=D==2&&k>=175.;
+#ifdef PRAIRIE
+      vec3 asph=vec3(.15);{bool lo=D==3&&k>r1+3.;float x=lo?fract(k/46.)*46.-8.:kr-(r0+r1)*.5,hw=lo?8.:(r1-r0)*.5,roR=.8,crR=1.;vec2 fw=max(fwidth(vW.xz),vec2(.0004));vec3 nR=N; // même enrobé que les routes posées
+        if(abs(x)<hw+.3){route(asph,nR,roR,crR,vW,vec3(x,lon+57.*floor(k/34.)+(ax?0.:131.),smoothstep(hw+2.,hw+9.,abs(abs(lon)-R9-(r0+r1)*.5))),1.,ax?fw:fw.yx,vec4(1.,lo?4.:hw,hw,1.));ao*=crR;}}
+#else
       vec3 asph=vec3(.066,.067,.069)*(.74+.52*n2)*(1.+(vn(vW.xz*47.)-.5)*.50*fi);asph*=1.-.20*step(.84,h21(floor(vec2(lon/6.5,k/2.6))+3.));asph*=1.+.16*cos((kr-r0)/(r1-r0)*12.566);asph*=1.-.30*(1.-smoothstep(.0,.010,abs(vn(vW.xz*.55)*.55+vn(vW.xz*2.9)*.30+vn(vW.xz*9.)*.15-.5)))*mo*smoothstep(.52,.62,vn(vW.xz*.12+4.));
+#endif
       vec2 dl=D==3?vec2(.90,.60):vec2(.60,.60),tq=vW.xz/dl;tq.x+=.5*mod(floor(tq.y),2.);vec2 tf=(.5-abs(fract(tq)-.5))*dl;float jo=1.-smoothstep(.006,.016+px,min(tf.x,tf.y)),id=h21(floor(tq));vec3 trot=vec3(.335,.318,.290)*gr*(.86+.22*n1)*(1.+(id-.5)*.20*mo)*(1.-.30*jo*mo)*(1.+(vn(vW.xz*31.)-.5)*.14*fi);
       if(D==3)a=mix(vec3(.385,.360,.320)/vec3(.335,.318,.290)*trot,trot,smoothstep(0.,.2,k));
       if(kr>r0-2.2&&!ex)a=trot;if(kr>r0&&!ex)a=asph;
-      float mid=abs(kr-(r0+r1)*.5),us=.55+.45*smoothstep(.30,.55,vn(vW.xz*3.7)),pp=abs(abs(lon)-(R9-3.));bool pas=k<r1&&pp<1.7;
+      float mid=abs(kr-(r0+r1)*.5),us=
+#ifdef PRAIRIE
+        .25+.75*usure(vW.xz,px)
+#else
+        .55+.45*smoothstep(.30,.55,vn(vW.xz*3.7))
+#endif
+        ,pp=abs(abs(lon)-(R9-3.));bool pas=k<r1&&pp<1.7;
       if(kr>r0&&kr<r1&&!ex){if(pas&&kr>r0+.5&&kr<r1-.5&&fract(kr-r0+.25)<.5)a=mix(a,vec3(.60,.59,.56),.80*us);else if(!pas&&pp>4.&&mid<.06+w*.5&&fract(lon/6.)<.5)a=mix(a,vec3(.60,.59,.56),.72*us);
         vec2 eg=vec2(fract(lon/31.)*31.-9.,kr-(r0+r1)*.5-1.6);float le=length(eg);if(le<.36)a=mix(vec3(.075),vec3(.13),step(.5,fract(eg.x*9.))*step(.5,fract(eg.y*9.)))*(le>.31?.5:1.);}
       if(kr>r1&&!ex)a=trot;if(kr>r1+(D==3?200.:2.))a=g; if(D==3&&k>r1+3.&&k<r1+200.){float kb=fract(k/46.)*46.;a=kb<16.?asph:trot;if(abs(kb-8.)<.07+w*.5&&fract(lon/6.)<.5&&k>r1+20.)a=mix(a,vec3(.6),.7*us);if(abs(kb-16.)<.10||kb<.10)a=vec3(.36,.35,.33);}
       if(!ex){float b0=min(abs(kr-r0+.09),abs(kr-r1-.09));if(b0<.09)a=vec3(.40,.39,.365)*(.85+.3*n2)*(1.-.4*step(.985,fract(lon)));else if(kr>r0&&kr<r1){float gu=min(kr-r0,r1-kr);a*=1.-.42*(1.-smoothstep(.02,.35,gu));}}
+#ifdef PRAIRIE
+      if(D==2)zH=ex?1.:smoothstep(r1+1.95,r1+2.05,kr);
+#endif
       em4=a*vec3(1.,.66,.34)*uLamp*halo(q)*1.7;
       dur=D==3?1.:step(r0-2.2,k)*step(k,r1+2.);
     }
@@ -446,6 +457,14 @@ void main(){if(uMirror>.5&&vW.y<uWy)discard;
       om=mix(1.,.10+.75*smoothstep(.50,.66,fbm(vW.xz*.33+3.)),smoothstep(26.,52.,r));
     }else if(D==7){float v=smoothstep(uFlat-10.,uFlat-7.,length(q));vec3 te=vec3(.235,.150,.090)*(.7+.6*n2);a=mix(a,mix(te,g,.35*smoothstep(.45,.6,n1)),v*(1.-smoothstep(120.,190.,r)));}
 #endif
+#ifdef PRAIRIE
+    zH=max(zH,zoneH(vW.xz));if(zH>.003){vec3 nH=normalize(vN);float oH=vM.y,bu=D<2?smoothstep(.47,.56,n3+.10*n1)*smoothstep(55.,120.,r)*(1.-.75*smoothstep(250.,600.,r)):0.;vec3 aH=prairie(vW,nH,oH,tap,tc,pc,length(uEye-vW)*1.03/uRes.y),cb=vec3(.035,.050,.022)*(.7+.6*n1);
+      a=mix(a,mix(aH,cb,bu),zH);tc=mix(tc,cb,bu);N=normalize(mix(N,nH,zH));ao=mix(ao,oH,zH);pc=mix(1.,pc,zH);tap*=zH;mo4*=1.-zH;
+#ifdef RUE
+      em4=mix(a,tc,tap)*vec3(1.,.66,.34)*uLamp*halo(q)*1.7;
+#endif
+    }
+#endif
     vec2 f=(vW.xz-uFb.xy)/uFb.zw;if(f.x>0.&&f.y>0.&&f.x<1.&&f.y<1.)ao*=1.-.45*textureLod(uFoot,f,3.).r;
   }else
 #endif
@@ -470,7 +489,7 @@ void main(){if(uMirror>.5&&vW.y<uWy)discard;
   vec4 ind=vec4(0);
 #endif
 #ifdef PRAIRIE
-  vec3 c=a*(uSunC*max(dot(N,uSun),0.)*sh*pc/3.1416+ambient(N)*ao+ind.rgb+lamps(vW,N));if(tap>.004)c=mix(c,lumHerbe(tc,normalize(vN),V,.10,sh,.75,.8,1.)+tc*lamps(vW,N),tap);
+  vec3 c=a*(uSunC*max(dot(N,uSun),0.)*sh*pc/3.1416+ambient(N)*ao+ind.rgb+lamps(vW,N));if(tap>.004)c=mix(c,lumHerbe(tc,normalize(vN),V,.10,sh,.75,.8,1.)+tc*lamps(vW,N),tap);c+=em4;
 #else
   vec3 c=a*(uSunC*max(dot(N,uSun),0.)*sh/3.1416+ambient(N)*ao+ind.rgb+lamps(vW,N))+em4;
 #endif
@@ -1088,8 +1107,11 @@ const prend = (q, pl = 0) => { P = jeux[q+3*pl]; if (q !== Q) hist = 0; Q = q; P
 const bats = {}, rues = {}; let batA = false; const variante = d => FS_DEC.replace('#version 300 es', '#version 300 es\n#define '+d);
 const progPart = (bats, fs) => { const n = Q+3*PL, o = bats[n] || (bats[n] = { l: lance(VS_DEC, fs(), Q, PL) }); if (o.l && pret(o.l)) { const l = o.l; o.l = null; try { o.p = acheve(l); } catch (e) { console.warn('[ambiance] matières des bâtiments refusées :', String(e && e.message).slice(0, 300)); } } batA = batA || !!o.l; return o.p || (bats[Q] && bats[Q].p) || null; };
 /* prairie et routes détaillées (bpo-prairie.js), en option : programmes lancés au premier besoin ; en attendant, ou si la carte les refuse, le rendu d'avant */
-const PRA = window.BPO_prairie || null, pras = {}; let pre = null, praKO = false; const progR = k => { if (!PRA || praKO) return null; const n = k+(Q+3*PL), def = (s, d) => s.replace('#version 300 es', '#version 300 es\n#define '+d), o = pras[n] || (pras[n] = { l: lance(...{ sol: () => [VS_DEC, variante('PRAIRIE').replace('/*PRAIRIE*/', () => PRA.SOL)], brin: () => [LIB+PRA.VS, LIB+SHADOW+PRA.FS], route: () => [def(VS_OBJ, 'ROUTE'), def(FS_OBJ, 'ROUTE').replace('/*ROUTE*/', () => PRA.ROUTE)] }[k](), Q, PL) });
-  if (o.l && pret(o.l)) { const l = o.l; o.l = null; try { o.p = acheve(l); } catch (e) { praKO = true; console.warn('[ambiance] prairie ou route détaillée refusée :', String(e && e.message).slice(0, 600)); } } batA = batA || !!o.l; return o.p || (pras[k+Q] && pras[k+Q].p) || null; };
+const PRA = window.BPO_prairie || null, pras = {}; let pre = null, praKO = false; const progR = k => { if (!PRA || praKO) return null; const b = k === 'sol' ? k+DEC+'-' : k, n = b+(Q+3*PL), def = (s, d) => s.replace('#version 300 es', '#version 300 es\n#define '+d), rue = DEC === 2 || DEC === 3,
+    o = pras[n] || (pras[n] = { l: lance(...{ sol: () => [VS_DEC, variante('PRAIRIE '+DEC+(rue ? '\n#define RUE' : '')).replace('/*PRAIRIE*/', () => PRA.SOL+(rue ? PRA.USURE : ''))], brin: () => [LIB+PRA.VS, LIB+SHADOW+PRA.FS], route: () => [def(VS_OBJ, 'ROUTE'), def(FS_OBJ, 'ROUTE').replace('/*ROUTE*/', () => PRA.ROUTE)] }[k](), Q, PL) });
+  if (o.l && pret(o.l)) { const l = o.l; o.l = null; try { o.p = acheve(l); } catch (e) { praKO = true; console.warn('[ambiance] prairie ou route détaillée refusée :', String(e && e.message).slice(0, 600)); } } batA = batA || !!o.l; return o.p || (pras[b+Q] && pras[b+Q].p) || null; };
+/* carreaux où rien ne pousse (rues, plage, versants…) : inutile de les tirer ; mêmes limites que zoneH */
+const horsHerbe = (x, z, m) => { const X = x-CEN[0], Z = z-CEN[1], l = Math.hypot(X, Z), d = m*1.42; return DEC === 2 ? Math.max(Math.abs(X), Math.abs(Z))-(FLAT-14) > 5.7+m : DEC === 4 ? cote(X, Z) > -2+d : DEC === 5 ? l > FLAT+44+d : DEC === 6 ? l > FLAT+8+d : DEC === 7 && l > FLAT-7.6+d; };
 /* décor sculpté : sol, herbe, arbres lointains et eau ont leurs propres programmes, lancés au premier besoin */
 const persos = {}; let DV = null; const perso = s => s.replace('#version 300 es', '#version 300 es\n#define PERSO').replace('/*PERSO*/', window.BPO_decorVue.LIBP).replace('/*FORETP*/', window.BPO_decorVue.FORETP);
 const progP = k => { const D = window.BPO_decorVue, n = k+(Q+3*PL), o = persos[n] || (persos[n] = { l: lance(...{ dec: [LIB+D.VS_TER, FS_DEC], blade: [VS_BLADE, FS_BLADE], sap: [VS_SAP, FS_VEG], lac: [LIB+D.VS_LAC, LIB+SHADOW+D.FS_LAC] }[k].map(perso), Q, PL) }); if (o.l && pret(o.l)) { const l = o.l; o.l = null; o.p = acheve(l); } batA = batA || !!o.l; for (const q of [n, k+Q, k+1, k+0]) if (persos[q] && persos[q].p) return persos[q].p; return null; };
@@ -1420,7 +1442,7 @@ this.image = (t, dt, immobile) => {
   const UNITE = { uShT: 0, uTex: 1, uRef: 2, uMap: 3, uHole: 4, uFoot: 5, uScn: 6, uShN: 7, uDep: 8, uPrev: 9, uGi: 10, uRel: 3, uN0: 11, uN1: 12, uAbT: 13, uNrm: 14, uRma: 15, uShTz: 16, uShNz: 17, uRt: 18, uHau: 19, uMas: 20, uAcc: 21, uHeC: 22, uHeN: 23 };
   const U = (p, vp, mir, right, upv) => { gl.useProgram(p.p); const u = p.u, m4 = (n, x) => u[n] && gl.uniformMatrix4fv(u[n], false, x), f3 = (n, x) => u[n] && gl.uniform3fv(u[n], x), f1 = (n, x) => u[n] && gl.uniform1f(u[n], x), f4 = (n, x) => u[n] && gl.uniform4fv(u[n], x); m4('uVP', vp); m4('uSh', LVP); m4('uIVP', IVP);
     f3('uEye', mir ? [eye[0], 2*wy-eye[1], eye[2]] : eye); f3('uSun', So.d); f3('uSunC', C.sun); f3('uZen', C.zen); f3('uHor', C.hor); f3('uGlow', C.glow); f3('uR', right || V.x); f3('uU', upv || V.y); f3('uFwd', [-V.z[0],-V.z[1],-V.z[2]]);
-    f1('uTv', tv); f1('uDec', DEC); f1('uDn', low ? .45 : Q ? 1 : .75); f1('uSolD', DEC); f1('uMont', PERSO ? 1+4*ss(35, 420, eye[1]-PERSO.alt(Math.max(-1700, Math.min(1700, eye[0]-CEN[0])), Math.max(-1700, Math.min(1700, eye[2]-CEN[1])))) : +(mont.n > 0 && DEC === 5)); f1('uOmb', +(vp === LVP || !!SNP && vp === SNP)); f1('uTe', te); f1('uVent', ombreFixe && (vp === LVP || (SNP && vp === SNP)) ? 0 : V1); f1('uEau', E1); f1('uLamp', C.lamp); f1('uMirror', +mir); f1('uWy', wy); f1('uFlat', FLAT); f1('uNear', K.r > R*.8 ? K.r-R*.55 : -1e6); f1('uBat', coupeBat(K)); f1('uCone', (R+1.5)/Math.max(1, K.r)); f1('uShR', Rs); u.uCen && gl.uniform2fv(u.uCen, CEN); if (u.uCam2) { const kb = Math.max(Math.max(0, 1-12/Math.max(12, K.r))*.9, DEC === 4 || DEC === 5 || DEC === 6 ? 1-10/Math.max(10, K.r) : 0); gl.uniform2f(u.uCam2, tg[0]+(eye[0]-tg[0])*kb, tg[2]+(eye[2]-tg[2])*kb); }
+    f1('uTv', tv); f1('uDec', DEC); f1('uDn', low ? [.72,.88,1][Q] : Q ? 1 : .75); f4('uGe', PRA && PRA.GENRES[DEC] || [1,0,0,0]); f1('uSolD', DEC); f1('uMont', PERSO ? 1+4*ss(35, 420, eye[1]-PERSO.alt(Math.max(-1700, Math.min(1700, eye[0]-CEN[0])), Math.max(-1700, Math.min(1700, eye[2]-CEN[1])))) : +(mont.n > 0 && DEC === 5)); f1('uOmb', +(vp === LVP || !!SNP && vp === SNP)); f1('uTe', te); f1('uVent', ombreFixe && (vp === LVP || (SNP && vp === SNP)) ? 0 : V1); f1('uEau', E1); f1('uLamp', C.lamp); f1('uMirror', +mir); f1('uWy', wy); f1('uFlat', FLAT); f1('uNear', K.r > R*.8 ? K.r-R*.55 : -1e6); f1('uBat', coupeBat(K)); f1('uCone', (R+1.5)/Math.max(1, K.r)); f1('uShR', Rs); u.uCen && gl.uniform2fv(u.uCen, CEN); if (u.uCam2) { const kb = Math.max(Math.max(0, 1-12/Math.max(12, K.r))*.9, DEC === 4 || DEC === 5 || DEC === 6 ? 1-10/Math.max(10, K.r) : 0); gl.uniform2f(u.uCam2, tg[0]+(eye[0]-tg[0])*kb, tg[2]+(eye[2]-tg[2])*kb); }
     f4('uLp', lp); f4('uLc', lc); f4('uWat', wat); u.uWl && gl.uniform1fv(u.uWl, wl); f4('uHb', trou.bb); f4('uFb', pied.bb); f1('uHon', +!!this.trous); f4('uRb', voie.bb); f1('uRm', 0); f1('uRz', 0); f1('uA2C', +(!mir && T.n > 1)); f1('uRefOn', +eauOn); u.uRes && gl.uniform2f(u.uRes, T.w, T.h); for (const n in UNITE) u[n] && gl.uniform1i(u[n], UNITE[n]);
     if (PL) { f1('uPl', plu); f1('uMo', mou); m4('uAb', abM); f1('uAbR', abR); }
     if (Q > 0) { f1('uSoT', .008*(1+2.5*plu)); m4('uSn', SNP || LVP); f1('uSnR', Rn); f1('uSnOn', +proche); m4('uVPp', VPp || VP); f1('uHist', hist); f1('uPas', nPas()); f1('uNon', +!!ciN); f1('uNk', ciN ? ciN.i/(NT*NT) : 0); u.uNd && gl.uniform4f(u.uNd, ...(ciN ? derive(ciN.c[0]).concat(derive(ciN.c[1])) : [0,0,0,0])); u.uNf && gl.uniform2f(u.uNf, NFp[0], NFp[1]); } };
@@ -1429,7 +1451,7 @@ this.image = (t, dt, immobile) => {
   const objets = (p, genre, rt) => { for (const e of G) { if (rt === 1 && !e.o.rte) continue; for (const l of e.o.lots) { if (rt != null && rt !== +!!l.rte) continue; if (p.u.uRte && l.rte) gl.uniform4fv(p.u.uRte, l.rte); if ((genre === 0 && (l.eau || l.verre)) || (genre === 1 && !l.verre) || (genre === 2 && !l.eau)) continue;
     p.u.uMap && met(3, l.t || null); p.u.uTexOn && gl.uniform1f(p.u.uTexOn, +!!l.t); p.u.uCut && gl.uniform1f(p.u.uCut, +(l.cut && !!l.t)); p.u.uVeg && gl.uniform1f(p.u.uVeg, +l.veg); p.u.uGlass && gl.uniform1f(p.u.uGlass, +(genre === 1)); p.u.uMat && gl.uniform4fv(p.u.uMat, matiere(l.t && !l.cut ? l.tex : null)); if (p.u.uPbr) { gl.uniform1f(p.u.uPbr, +!!(l.pb && l.t)); if (l.pb) { met(14, l.pb.nr); met(15, l.pb.rm); } } if (l.cut && !l.t) continue; if (l.m.n) { gl.bindVertexArray(l.m.vao); l.m.ix ? gl.drawElementsInstanced(gl.TRIANGLES, l.m.n, gl.UNSIGNED_INT, 0, e.n) : gl.drawArraysInstanced(gl.TRIANGLES, 0, l.m.n, e.n); } } } };
   gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); met(0, null); met(2, null); met(6, null); met(1, leafT); met(4, trou.t); met(5, pied.t); met(18, voie.t);
-  if (PRA && !praKO && (DEC === 0 || S.some(e => e.o.rte))) { let m = null; try { pre = pre || new PRA.Pre(gl, low); m = pre.matieres(ANI); } catch (e) { praKO = true; console.warn('[ambiance] matières de sol refusées :', String(e && e.message).slice(0, 600)); } if (m) { met(21, acc.t); m.forEach((t, i) => { gl.activeTexture(gl.TEXTURE22+i); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); }); } }
+  if (PRA && !praKO && (!PERSO && DEC !== 8 || S.some(e => e.o.rte))) { let m = null; try { pre = pre || new PRA.Pre(gl, low); m = pre.matieres(ANI); } catch (e) { praKO = true; console.warn('[ambiance] matières de sol refusées :', String(e && e.message).slice(0, 600)); } if (m) { met(21, acc.t); m.forEach((t, i) => { gl.activeTexture(gl.TEXTURE22+i); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); }); } }
   /* ombres : elles ne dépendent pas de l'œil, on ne les refait que si le soleil ou la scène bouge */
   const cleO = [this.sigV, this.anime, So.d.map(x => x.toFixed(4)), decCle, dernR, S.reduce((n, e) => n+e.o.lots.filter(l => l.t).length, 0)].join('|');
   const batiO = bati.n > 0 && (DEC === 2 || DEC === 3); met(16, null); met(17, null);
@@ -1445,7 +1467,7 @@ this.image = (t, dt, immobile) => {
   const hSol = eye[1]+.03, zSol = voieP && hSol > .02 ? -(VP[2]*eye[0]+VP[6]*eye[1]+VP[10]*eye[2]+VP[14])*voieP/(hSol+voieP) : 0;
   const terre = (p, mir, f) => { const u = p.u; if (mir || !(zSol > 0) || !u.uRm || !u.uRz) return f(); gl.uniform1f(u.uRm, 1); f(); gl.uniform1f(u.uRm, 2); gl.uniform1f(u.uRz, zSol); f(); gl.uniform1f(u.uRm, 0); gl.uniform1f(u.uRz, 0); };
   const lieP = () => DV.lie(met, 3, 19, 20), solP = mir => { const p = progP('dec'); if (!p) return; U(p, VP, mir); lieP(); terre(p, mir, () => DV.sol(p, { eye, VP, cen: CEN, mir, wy, fin: (low || Q === 0 ? .012 : .006)*(mir ? 2.5 : 1) })); };
-  const monde = mir => { batA = false; const pr = S.some(e => e.o.rte) ? progR('route') : null, pS = DEC === 0 ? progR('sol') : null, pB = DEC === 0 ? progR('brin') : null, pra = pS && pB; U(P.obj, VP, mir); A2C(!mir); objets(P.obj, 0, pr ? 0 : null); A2C(false); if (pr) { U(pr, VP, mir); objets(pr, 0, 1); } if (DEC === 8 && !mir) { U(P.ville, VP, false); gl.uniform4fv(P.ville.u.uClip, clip ? [clip[0]-1, clip[1]-1, clip[2]+1, clip[3]+1] : [1e9,1e9,1e9,1e9]); gl.uniform1f(P.ville.u.uPort, window.BPO_ville.portee); V3.dessine(P.ville); } const qu = DEC === 2 || DEC === 3 ? [progPart(rues, () => variante('RUE')), progPart(bats, () => FS_BAT)] : null; if (PERSO) solP(mir); if (pra) { U(pS, VP, mir); terre(pS, mir, () => tri(sol)); } U(P.dec, VP, mir); if (mont.n) met(3, relT); if (!PERSO && !pra) terre(P.dec, mir, () => { if (mont.n) { gl.bindVertexArray(mont.vao); gl.drawElements(gl.TRIANGLES, mont.n, gl.UNSIGNED_INT, 0); } else if (DEC !== 8 && !qu) tri(sol); }); tri(troncs); tri(pil); if (qu) { if (qu[0]) U(qu[0], VP, mir); terre(qu[0] || P.dec, mir, () => tri(sol)); if (qu[1]) U(qu[1], VP, mir); else if (qu[0]) U(P.dec, VP, mir); } if (DEC === 8) terre(P.dec, mir, () => tri(bati)); else tri(bati); if (DEC === 4 && !mir) { U(P.mer, VP, false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); dessineNappe(P.mer.u, eye, [-V.z[0],-V.z[1],-V.z[2]], asp); gl.disable(gl.BLEND); } U(P.leaf, VP, mir); A2C(!mir); ins(feu); A2C(false); if (BV) { U(P.trv, VP, mir); dessinePlantes(null, 1, 0); met(1, atT); U(P.veg, VP, mir); A2C(!mir); dessinePlantes(P.veg, 0, mir ? 2 : 0); if (sap.n) { const p = PERSO && progP('sap') || P.sap; U(p, VP, mir); met(3, relT); if (PERSO) { lieP(); gl.uniform1f(p.u.uDec, 6); } met(1, sapT); dessineSapins(sap.n); } A2C(false); met(1, leafT); } if (!mir && pra) { U(pB, VP, false); pre.herbe(pB, eye, VP, Q, 0); } else if (!mir && DEC !== 3 && DEC !== 8) { const p = PERSO ? progP('blade') : P.blade; if (p) { U(p, VP, false); if (PERSO) lieP(); dessineHerbe(p); } } U(P.sky, VP, false); if (mir) gl.uniform1f(P.sky.u.uMirror, 1); gl.bindVertexArray(vide); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  const monde = mir => { batA = false; const pr = S.some(e => e.o.rte) ? progR('route') : null, pS = PERSO || DEC === 8 ? null : progR('sol'), pB = PERSO || !PRA || !PRA.GENRES[DEC] ? null : progR('brin'), pra = pS && (pB || DEC === 3), solNu = () => { if (mont.n) { gl.bindVertexArray(mont.vao); gl.drawElements(gl.TRIANGLES, mont.n, gl.UNSIGNED_INT, 0); } else tri(sol); }; U(P.obj, VP, mir); A2C(!mir); objets(P.obj, 0, pr ? 0 : null); A2C(false); if (pr) { U(pr, VP, mir); objets(pr, 0, 1); } if (DEC === 8 && !mir) { U(P.ville, VP, false); gl.uniform4fv(P.ville.u.uClip, clip ? [clip[0]-1, clip[1]-1, clip[2]+1, clip[3]+1] : [1e9,1e9,1e9,1e9]); gl.uniform1f(P.ville.u.uPort, window.BPO_ville.portee); V3.dessine(P.ville); } const qu = DEC === 2 || DEC === 3 ? [pra ? pS : PRA && !praKO ? null : progPart(rues, () => variante('RUE')), progPart(bats, () => FS_BAT)] : null; if (PERSO) solP(mir); if (pra && !qu) { U(pS, VP, mir); if (mont.n) met(3, relT); terre(pS, mir, solNu); } U(P.dec, VP, mir); if (mont.n) met(3, relT); if (!PERSO && !pra) terre(P.dec, mir, () => { if (mont.n) { gl.bindVertexArray(mont.vao); gl.drawElements(gl.TRIANGLES, mont.n, gl.UNSIGNED_INT, 0); } else if (DEC !== 8 && !qu) tri(sol); }); tri(troncs); tri(pil); if (qu) { if (qu[0]) U(qu[0], VP, mir); terre(qu[0] || P.dec, mir, () => tri(sol)); if (qu[1]) U(qu[1], VP, mir); else if (qu[0]) U(P.dec, VP, mir); } if (DEC === 8) terre(P.dec, mir, () => tri(bati)); else tri(bati); if (DEC === 4 && !mir) { U(P.mer, VP, false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); dessineNappe(P.mer.u, eye, [-V.z[0],-V.z[1],-V.z[2]], asp); gl.disable(gl.BLEND); } U(P.leaf, VP, mir); A2C(!mir); ins(feu); A2C(false); if (BV) { U(P.trv, VP, mir); dessinePlantes(null, 1, 0); met(1, atT); U(P.veg, VP, mir); A2C(!mir); dessinePlantes(P.veg, 0, mir ? 2 : 0); if (sap.n) { const p = PERSO && progP('sap') || P.sap; U(p, VP, mir); met(3, relT); if (PERSO) { lieP(); gl.uniform1f(p.u.uDec, 6); } met(1, sapT); dessineSapins(sap.n); } A2C(false); met(1, leafT); } if (!mir && pra && pB) { U(pB, VP, false); if (mont.n) met(3, relT); pre.herbe(pB, eye, VP, Q, 0, horsHerbe, Math.max(.5, this.ech)); } else if (!mir && DEC !== 3 && DEC !== 8) { const p = PERSO ? progP('blade') : P.blade; if (p) { U(p, VP, false); if (PERSO) lieP(); dessineHerbe(p); } } U(P.sky, VP, false); if (mir) gl.uniform1f(P.sky.u.uMirror, 1); gl.bindVertexArray(vide); gl.drawArrays(gl.TRIANGLES, 0, 3); };
   if (eauOn || lacP) { gl.bindFramebuffer(gl.FRAMEBUFFER, T.rf.f); gl.viewport(0, 0, T.rf.w, T.rf.h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); monde(true); }
   const resout = fin => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.ms.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.sc.f); gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, T.w, T.h, gl.COLOR_BUFFER_BIT | (Q > 0 && fin ? gl.DEPTH_BUFFER_BIT : 0), gl.NEAREST); };
   gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms.f); gl.viewport(0, 0, T.w, T.h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); monde(false);
