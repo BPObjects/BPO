@@ -266,10 +266,11 @@ function guette(N, essai) {
   ['pointerdown', 'wheel', 'keydown'].forEach(function (n) { W.addEventListener(n, geste, { capture: true, passive: true }); });
   veille = setInterval(function () {
     var A = W.BPO_ambiance, devant = el('bpoAccueil') || el('made-with') || el('mw-boot');
+    if (J) { fin(); return; }   /* ouverte a la main : rien ne vient la remplacer */
     if (!devant && (W.MODE !== 'scene' || (W.SCENE.instances || []).length || R.classList.contains('td-ouverte')) || Date.now() - t0 > 6e5) { fin(); return; }
     if (D.hidden || !libre() || (W.BPO_visite && W.BPO_visite.attend()) || !A || (A.etat.on && A.film.etat() !== 'pret') || R.classList.contains('ck-menu')) { vu = Date.now(); return; }
     if (Date.now() - vu < CALME) return;
-    fin(); textes().then(function () { if (W.MODE === 'scene' && libre()) montre(N, essai); });
+    fin(); textes().then(function () { if (!J && W.MODE === 'scene' && libre()) montre(N, essai); });
   }, 250);
   function fin() { clearInterval(veille); ['pointerdown', 'wheel', 'keydown'].forEach(function (n) { W.removeEventListener(n, geste, { capture: true }); }); }
 }
