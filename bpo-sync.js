@@ -13,7 +13,8 @@
    ajoutent chacun des éléments ne s'écrasent pas ; à id égal, fusion à trois
    voies élément par élément (28/09, voir plus bas). JAMAIS de perte muette : une valeur locale
    jamais synchronisée que le serveur remplacerait est d'abord copiée dans
-   BPO_SYNC_RESCUE_v1 (et dit en console).
+   BPO_SYNC_RESCUE_v1 (et dit en console), puis rangée dans IndexedDB
+   (30/12/2026, voir rangeSauvetage).
 
    SANS TABLE (SQL pas encore exécuté) : une ligne en console, et le site
    fonctionne exactement comme avant — la synchro se désactive seule.
@@ -86,7 +87,8 @@ const TOMB_TTL = 180*24*3600*1000;
    jamais), bpoRef / bpoInterne (attribution / interne), sb-* (session). */
 
 const META_KEY   = "BPO_SYNC_META_v1";     /* { clé: iso du dernier écrit local } */
-const RESCUE_KEY = "BPO_SYNC_RESCUE_v1";   /* copies de sauvetage avant écrasement */
+const RESCUE_KEY = "BPO_SYNC_RESCUE_v1";   /* copies de sauvetage avant écrasement, le temps de passer au coffre */
+const COFFRE     = "BPO_SAUVETAGE";        /* (30/12) IndexedDB : les copies de sauvetage, hors de la place comptée (voir rangeSauvetage) */
 const BOOT_FLAG  = "BPO_SYNC_BOOT";        /* garde anti-boucle du rechargement    */
 const MAX_VAL    = 700000;                 /* ~0,7 Mo par clé : au-delà, écartée   */
 const PUSH_DELAY = 3000;
@@ -316,8 +318,66 @@ function rescue(key, value, quoi){
     if(estGros(value) && !placePour(RESCUE_KEY, s)) return false;
     RAW.set(RESCUE_KEY, s);
     warn((quoi || ("valeur locale « " + key + " » remplacée par celle du compte")) + " — copie de sauvetage dans " + RESCUE_KEY + ".");
+    setTimeout(rangeSauvetage, 1500);
     return true;
   }catch(e){ return false; }
+}
+/* (30/12/2026) LE COFFRE — les copies de sauvetage s'ajoutaient à la place comptée sans jamais en sortir : 1,5 Mo sur les 5
+   de l'iPhone d'AL, et les planches du compte n'entraient plus. rescue() les écrit toujours ici d'abord (synchrone, avant
+   l'écrasement) ; elles passent ensuite dans IndexedDB, sous « clé @ date ». Elles ne partent d'ici qu'une fois relues
+   là-bas à l'identique, et si aucune ne s'est ajoutée entre-temps. IndexedDB absente ou refusée : rien ne bouge. */
+function coffre(mode, f){
+  return new Promise((ok, ko) => {
+    const rq = indexedDB.open(COFFRE, 1);
+    rq.onupgradeneeded = () => { rq.result.createObjectStore("copies"); };
+    rq.onerror = () => ko(rq.error);
+    rq.onsuccess = () => {
+      const db = rq.result;
+      try{
+        const tx = db.transaction("copies", mode);
+        tx.oncomplete = () => { db.close(); ok(); };
+        tx.onerror = tx.onabort = () => { db.close(); ko(tx.error); };
+        f(tx.objectStore("copies"));
+      }catch(e){ db.close(); ko(e); }
+    };
+  });
+}
+function lisCoffre(){
+  const out = {};
+  return coffre("readonly", s => { s.openCursor().onsuccess = e => { const c = e.target.result; if(c){ out[c.key] = c.value; c.continue(); } }; }).then(() => out);
+}
+const sansDate = c => c.replace(/ @ \d{4}-\d\d-\d\dT[\d:.]+Z'*$/, "");
+let rangement = null;                      /* un seul à la fois */
+function rangeSauvetage(){
+  if(rangement) return rangement;
+  if(BRUT.get(RESCUE_KEY) === null) return Promise.resolve(true);
+  rangement = (async () => {
+    for(let essai = 0; essai < 3; essai++){
+      const brut = BRUT.get(RESCUE_KEY);
+      if(brut === null) return true;
+      const r = JSON.parse(desserre(brut)), la = await lisCoffre(), neufs = {};
+      for(const c in r){
+        const nom = sansDate(c), e = r[c];
+        if(Object.keys(la).some(x => sansDate(x) === nom && la[x].v === e.v)) continue;      /* déjà au coffre */
+        let n = nom + " @ " + e.t; while(la[n]) n += "'";
+        la[n] = neufs[n] = e;
+      }
+      await coffre("readwrite", s => { for(const n in neufs) s.put(neufs[n], n); });
+      const relu = await lisCoffre();
+      for(const n in neufs) if(!relu[n] || relu[n].v !== neufs[n].v) throw new Error("relecture différente");
+      if(BRUT.get(RESCUE_KEY) !== brut) continue;                                              /* une copie s'est ajoutée : on refait */
+      BRUT.remove(RESCUE_KEY);
+      log(Object.keys(relu).length + " copie(s) de sauvetage au coffre (IndexedDB « " + COFFRE + " »), " + kcar(brut.length) + " rendus à l'app.");
+      return true;
+    }
+    return false;
+  })().catch(e => { warn("copies de sauvetage laissées en place (" + (e && e.message) + ")."); return false; })
+      .then(v => { rangement = null; return v; });
+  return rangement;
+}
+/* toutes les copies, d'ici et du coffre : { nom: {v,t} } — l'export de l'app les emporte */
+async function sauvetages(){
+  return Object.assign(await lisCoffre(), JSON.parse(RAW.get(RESCUE_KEY) || "{}"));
 }
 /* (26/09) la valeur v tiendrait-elle sous la clé k en laissant MARGE_LOCALE car. à
    l'app ? Sans ce garde, une planche reçue ou une copie de sauvetage prenait la
@@ -468,6 +528,7 @@ export function startSync(sb){
     try{ b = JSON.parse(RAW.get(BASE_KEY)); }catch(e){}
     const ok = !!(b && typeof b === "object"), moi = ok && b.u === S.uid;
     return { u: S.uid, k: (moi && b.k) || {}, e: (moi && b.e) || {}, l: (ok && b.l) || 0, i: (moi && b.i) || {}, j: (moi && b.j) || {},
+             a: (moi && b.a) || {},                /* (30/12) planches trop lourdes, version plus ancienne ici : déjà dit à l'écran { clé: 1 } */
              p: (moi && b.p) || {} };              /* (28/12) clés absentes d'ici faute de place { clé: 1, ou 2 une fois dit à l'écran } */
   }
   function ecrireBase(B){ try{ RAW.set(BASE_KEY, JSON.stringify(B)); }catch(e){} }
@@ -862,7 +923,7 @@ export function startSync(sb){
       }
       try{ if(e.v === null) RAW.remove(k); else RAW.set(k, e.v); }
       catch(err){ warn("clé « " + k + " » : place insuffisante dans ce navigateur (" + String(e.v).length + " car.) — gardée au compte, pas ici."); absente(k); continue; }
-      if(S.pasIci[k] || lireBase().p[k]){ delete S.pasIci[k]; const B = lireBase(); delete B.p[k]; ecrireBase(B); }
+      if(S.pasIci[k] || lireBase().p[k] || lireBase().a[k]){ delete S.pasIci[k]; const B = lireBase(); delete B.p[k]; delete B.a[k]; ecrireBase(B); }
       meta[k] = e.t || now();
       ok.push(k);
     }
@@ -950,7 +1011,7 @@ export function startSync(sb){
           const t = document.createElement("div"); t.textContent = "Synchro de l'atelier : conflit"; t.style.cssText = "font-weight:700;margin-bottom:4px;color:#ffb44d;";
           l = document.createElement("div"); l.id = "bpo-sync-avis-l";
           const p = document.createElement("div"); p.style.cssText = "margin-top:6px;opacity:.75;font-size:11px;";
-          p.textContent = "Copies de sauvetage sur CET appareil (BPO_SYNC_RESCUE_v1) : Préférences (⚙) › Sauvegarde des données › ⬇ Exporter les contient.";
+          p.textContent = "Copies de sauvetage sur CET appareil : Préférences (⚙) › Sauvegarde des données › ⬇ Exporter les contient.";
           el.appendChild(x); el.appendChild(t); el.appendChild(l); el.appendChild(p);
           (document.body || document.documentElement).appendChild(el);
         }
@@ -968,8 +1029,9 @@ export function startSync(sb){
       if(S.dits["avis " + k]) continue;
       S.dits["avis " + k] = 1;
       if(k === PLANCHES){
-        if(B.p[k] === 2) continue;
-        if(B.p[k]){ B.p[k] = 2; n++; }
+        if(B.p[k] === 2 || B.a[k]) continue;
+        if(B.p[k]) B.p[k] = 2; else B.a[k] = 1;    /* (30/12) sans ce repère, l'avis revenait à chaque ouverture */
+        n++;
         lignes.push("Les planches sont trop lourdes pour cet appareil : elles restent sur le compte, à ouvrir sur l'ordinateur. Une planche créée ici ne quittera pas cet appareil.");
       } else if(D_ABORD.indexOf(k) >= 0){
         lignes.push(({ BPO_SCENES_v1: "Les scènes", BPO_CONFIGS_v1: "Les configurations" }[k] || "Les gabarits") +
@@ -1068,8 +1130,10 @@ export function startSync(sb){
     let row = null;
     const t0 = Date.now();
     S.lecture = uid;
+    const place = withTimeout(rangeSauvetage(), 5000);   /* (30/12) les copies de sauvetage libèrent leur place AVANT la fusion */
     try{
       const r = await lireLigne();
+      await place;
       if(S.uid !== uid) return;
       if(r.__timeout){ warn("lecture du compte sans réponse — rien ne part tant qu'il n'est pas lu ; nouvel essai à la prochaine modification (puis espacé)."); return; }
       if(r.error){
@@ -1254,6 +1318,7 @@ export function startSync(sb){
   window.BPO_SYNC = {
     pull: () => pull(),
     flush: () => push(),
+    sauvetages: sauvetages,
     status: () => ({ uid: S.uid, disabled: S.disabled, dirty: [...S.dirty], serveur: Object.keys(S.server), ecartees: S.ecartees || [], pasIci: Object.keys(Object.assign({}, lireBase().p, S.pasIci)),
                      gros: (S.avecGros === null) ? "?" : (S.avecGros ? Object.keys(S.gros).map(k => k + " " + ((S.gros[k] && S.gros[k].n) || "?")) : ("colonne `gros` : " + (S.pourquoi || "absente au compte"))),
                      aRecharger: Object.keys(S.nonVus).concat(Object.keys(S.nonVusIds).filter(k => Object.keys(S.nonVusIds[k]).length)),
