@@ -3698,6 +3698,7 @@ BPO_I18N_PLUS("pl",{
 "Tous les planchers •":"Wszystkie stropy •",
 "Tout RAL ou texture par élément dans Finition.":"Dowolny RAL lub tekstura dla każdego elementu w Wykończeniu.",
 "Tout rétablir":"Resetuj wszystko",
+"☑ Tout sélectionner":"Zaznacz wszystko",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"Wszystko ustawia się w panelu (interfejs z ekranem lub klawiaturą wyboru).",
 "Tout se règle dans le panneau.":"Wszystko ustawia się w panelu.",
 "Toute autre dimension est libre.":"Każdy inny wymiar jest dowolny.",

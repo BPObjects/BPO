@@ -3725,6 +3725,7 @@ BPO_I18N_PLUS("sv",{
 "Tous les planchers •":"Alla golv •",
 "Tout RAL ou texture par élément dans Finition.":"Valfri RAL-kulör eller textur per element under Ytbehandling.",
 "Tout rétablir":"Återställ alla",
+"☑ Tout sélectionner":"Markera allt",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"Allt ställs in i panelen (gränssnitt med skärm eller knappsats).",
 "Tout se règle dans le panneau.":"Allt ställs in i panelen.",
 "Toute autre dimension est libre.":"Alla andra mått är fria.",

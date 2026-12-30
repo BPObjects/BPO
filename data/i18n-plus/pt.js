@@ -3657,6 +3657,7 @@ BPO_I18N_PLUS("pt",{
 "Tous les planchers •":"Todos os pisos •",
 "Tout RAL ou texture par élément dans Finition.":"Qualquer RAL ou textura por elemento em Acabamento.",
 "Tout rétablir":"Repor tudo",
+"☑ Tout sélectionner":"Selecionar tudo",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"Tudo se regula no painel (interface de ecrã ou teclado de seleções).",
 "Tout se règle dans le panneau.":"Tudo se regula no painel.",
 "Toute autre dimension est libre.":"Qualquer outra dimensão é livre.",

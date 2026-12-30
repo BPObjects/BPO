@@ -3673,6 +3673,7 @@ BPO_I18N_PLUS("zh",{
 "Tous les planchers •":"所有楼板 •",
 "Tout RAL ou texture par élément dans Finition.":"各部件可在“饰面”中选用任意 RAL 色或贴图。",
 "Tout rétablir":"全部重置",
+"☑ Tout sélectionner":"全选",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"一切均可在面板中设置（屏幕或选择键盘界面）。",
 "Tout se règle dans le panneau.":"一切均可在面板中设置。",
 "Toute autre dimension est libre.":"其他任何尺寸均可自由设定。",

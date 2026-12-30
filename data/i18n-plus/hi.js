@@ -3676,6 +3676,7 @@ BPO_I18N_PLUS("hi",{
 "Tous les planchers •":"सभी फ़र्श •",
 "Tout RAL ou texture par élément dans Finition.":"हर तत्व का कोई भी RAL या टेक्सचर फ़िनिश में।",
 "Tout rétablir":"सब रीसेट करें",
+"☑ Tout sélectionner":"सभी चुनें",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"सब कुछ पैनल में सेट होता है (स्क्रीन या चयन कीपैड इंटरफ़ेस)।",
 "Tout se règle dans le panneau.":"सब कुछ पैनल में सेट होता है।",
 "Toute autre dimension est libre.":"कोई भी अन्य माप स्वतंत्र है।",

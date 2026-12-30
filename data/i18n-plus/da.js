@@ -3743,6 +3743,7 @@ BPO_I18N_PLUS("da",{
 "Tous les planchers •":"Alle etageadskillelser •",
 "Tout RAL ou texture par élément dans Finition.":"Vilkårlig RAL-farve eller tekstur pr. element under Overflade.",
 "Tout rétablir":"Nulstil alle",
+"☑ Tout sélectionner":"Vælg alt",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"Alt indstilles i panelet (skærm- eller valgtastaturgrænseflade).",
 "Tout se règle dans le panneau.":"Alt indstilles i panelet.",
 "Toute autre dimension est libre.":"Alle andre mål er frie.",

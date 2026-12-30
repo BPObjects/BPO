@@ -3697,6 +3697,7 @@ BPO_I18N_PLUS("ar",{
 "Tout RAL ou texture par élément dans Finition.":"أي RAL أو نسيج لكل عنصر في التشطيب.",
 "Tout remettre en tôle":"إعادة الكل إلى الصفيحة",
 "Tout rétablir":"إعادة تعيين الكل",
+"☑ Tout sélectionner":"تحديد الكل",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"كل شيء يُضبط في اللوحة (واجهة بشاشة أو بلوحة مفاتيح اختيارات).",
 "Tout se règle dans le panneau.":"كل شيء يُضبط في اللوحة.",
 "Toute autre dimension est libre.":"أي بُعد آخر حر.",

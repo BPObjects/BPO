@@ -3534,6 +3534,7 @@ BPO_I18N_PLUS("de",{
 "Tous les planchers •":"Alle Geschossdecken •",
 "Tout RAL ou texture par élément dans Finition.":"Beliebiger RAL-Ton oder Textur je Element unter „Oberfläche“.",
 "Tout rétablir":"Alles zurücksetzen",
+"☑ Tout sélectionner":"Alles auswählen",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"Alles wird im Bedienfeld eingestellt (Bedienoberfläche mit Bildschirm oder Auswahltastatur).",
 "Tout se règle dans le panneau.":"Alles wird im Bedienfeld eingestellt.",
 "Toute autre dimension est libre.":"Alle anderen Maße sind frei wählbar.",

@@ -3679,6 +3679,7 @@ BPO_I18N_PLUS("hu",{
 "Tous les planchers •":"Minden padló •",
 "Tout RAL ou texture par élément dans Finition.":"Bármely RAL vagy textúra elemenként a Felület fülön.",
 "Tout rétablir":"Mind visszaállítása",
+"☑ Tout sélectionner":"Összes kijelölése",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"Minden a panelen állítható (képernyős kezelőfelület vagy választógombos billentyűzet).",
 "Tout se règle dans le panneau.":"Minden a panelen állítható.",
 "Toute autre dimension est libre.":"Bármely más méret szabadon választható.",

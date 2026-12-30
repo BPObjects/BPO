@@ -3740,6 +3740,7 @@ BPO_I18N_PLUS("no",{
 "Tous les planchers •":"Alle etasjeskillere •",
 "Tout RAL ou texture par élément dans Finition.":"Valgfri RAL eller tekstur per element i Overflate.",
 "Tout rétablir":"Tilbakestill alle",
+"☑ Tout sélectionner":"Velg alt",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"Alt justeres i panelet (skjerm- eller tastaturgrensesnitt for valg).",
 "Tout se règle dans le panneau.":"Alt justeres i panelet.",
 "Toute autre dimension est libre.":"Alle andre mål er frie.",

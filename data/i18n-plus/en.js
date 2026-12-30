@@ -3510,6 +3510,7 @@ BPO_I18N_PLUS("en",{
 "Tous les planchers •":"All floors •",
 "Tout RAL ou texture par élément dans Finition.":"Any RAL or texture per element in Finish.",
 "Tout rétablir":"Reset all",
+"☑ Tout sélectionner":"Select all",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"Everything is set in the panel (screen or selection keypad interface).",
 "Tout se règle dans le panneau.":"Everything is set in the panel.",
 "Toute autre dimension est libre.":"Any other size is free.",

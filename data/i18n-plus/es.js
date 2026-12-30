@@ -3587,6 +3587,7 @@ BPO_I18N_PLUS("es",{
 "Tous les planchers •":"Todos los forjados •",
 "Tout RAL ou texture par élément dans Finition.":"Cualquier RAL o textura por elemento en Acabado.",
 "Tout rétablir":"Restablecer todo",
+"☑ Tout sélectionner":"Seleccionar todo",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"Todo se ajusta en el panel (interfaz de pantalla o teclado de selecciones).",
 "Tout se règle dans le panneau.":"Todo se ajusta en el panel.",
 "Toute autre dimension est libre.":"Cualquier otra dimensión es libre.",

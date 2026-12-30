@@ -3534,6 +3534,7 @@ BPO_I18N_PLUS("it",{
 "Tous les planchers •":"Tutti i solai •",
 "Tout RAL ou texture par élément dans Finition.":"Qualsiasi RAL o texture per elemento in Finitura.",
 "Tout rétablir":"Ripristina tutto",
+"☑ Tout sélectionner":"Seleziona tutto",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"Tutto si regola nel pannello (interfaccia a schermo o tastiera di selezioni).",
 "Tout se règle dans le panneau.":"Tutto si regola nel pannello.",
 "Toute autre dimension est libre.":"Qualsiasi altra dimensione è libera.",

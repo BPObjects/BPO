@@ -3730,6 +3730,7 @@ BPO_I18N_PLUS("ro",{
 "Tous les planchers •":"Toate planșeele •",
 "Tout RAL ou texture par élément dans Finition.":"Orice RAL sau textură pe element în Finisaj.",
 "Tout rétablir":"Resetați tot",
+"☑ Tout sélectionner":"Selectează tot",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"Totul se reglează în panou (interfață cu ecran sau tastatură de selecții).",
 "Tout se règle dans le panneau.":"Totul se reglează în panou.",
 "Toute autre dimension est libre.":"Orice altă dimensiune este liberă.",

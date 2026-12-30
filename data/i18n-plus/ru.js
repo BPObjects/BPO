@@ -3652,6 +3652,7 @@ BPO_I18N_PLUS("ru",{
 "Tous les planchers •":"Все перекрытия •",
 "Tout RAL ou texture par élément dans Finition.":"Любой RAL или текстура по элементам в разделе «Отделка».",
 "Tout rétablir":"Сбросить всё",
+"☑ Tout sélectionner":"Выбрать всё",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"Всё настраивается в панели (интерфейс с экраном или клавиатурой выбора).",
 "Tout se règle dans le panneau.":"Всё настраивается в панели.",
 "Toute autre dimension est libre.":"Любые другие размеры свободны.",

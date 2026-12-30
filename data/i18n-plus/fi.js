@@ -3774,6 +3774,7 @@ BPO_I18N_PLUS("fi",{
 "Tous les planchers •":"Kaikki lattiat •",
 "Tout RAL ou texture par élément dans Finition.":"Mikä tahansa RAL-väri tai tekstuuri elementeittäin kohdassa Pintakäsittely.",
 "Tout rétablir":"Palauta kaikki",
+"☑ Tout sélectionner":"Valitse kaikki",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"Kaikki säädetään paneelissa (näyttö- tai valintanäppäimistökäyttöliittymä).",
 "Tout se règle dans le panneau.":"Kaikki säädetään paneelissa.",
 "Toute autre dimension est libre.":"Kaikki muut mitat ovat vapaat.",

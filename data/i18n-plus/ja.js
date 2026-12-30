@@ -3642,6 +3642,7 @@ BPO_I18N_PLUS("ja",{
 "Tous les planchers •":"すべての床 •",
 "Tout RAL ou texture par élément dans Finition.":"RAL 色またはテクスチャーは、仕上げで部位ごとに指定できます。",
 "Tout rétablir":"すべてリセット",
+"☑ Tout sélectionner":"すべて選択",
 "Tout se règle dans le panneau (interface écran ou clavier de sélections).":"すべてパネルで設定します（画面または選択キーパッドのインターフェース）。",
 "Tout se règle dans le panneau.":"すべてパネルで設定します。",
 "Toute autre dimension est libre.":"これ以外の寸法も自由です。",
