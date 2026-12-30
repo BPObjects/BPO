@@ -28,6 +28,8 @@
   .d{color:var(--dm);font-size:13px;grid-column:2;overflow-wrap:anywhere;} .k .d{grid-column:1/-1;}
   .e{font-size:12px;color:var(--dm);align-self:center;} .e.actif{color:var(--am);}
   .b{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px;} .b button{font-size:14px;} .b button.conf{border-color:var(--am);color:var(--am);} .b span{font-size:13px;color:var(--dm);}
+  .don{margin-top:16px;padding:14px;background:var(--pn);border:1px solid var(--ln);border-radius:10px;} .don h2{margin:0 0 8px;color:var(--tx);font-size:15px;}
+  .don form{display:flex;flex-wrap:wrap;gap:8px;} .don input{flex-basis:240px;} @media(max-width:600px){#db{flex:1;}} .don p{margin:10px 0 0;font-size:13px;color:var(--dm);} .don h3{margin:14px 0 4px;font-size:13px;color:var(--dm);font-weight:600;}
   [hidden]{display:none!important;}
   #msg{margin:24px 0;} a{color:var(--cy);}
 </style>
@@ -38,6 +40,16 @@
   <p id="msg" role="status">Chargement…</p>
   <div id="page" hidden>
     <div class="chiffres"><div><b id="n1"></b><span>visiteurs aujourd’hui</span></div><div><b id="n7"></b><span>sur 7 jours</span></div><div><b id="nc"></b><span id="nct">comptes créés</span></div></div>
+    <section class="don" aria-labelledby="dt">
+      <h2 id="dt">Donner une NFR</h2>
+      <form id="don">
+        <input id="dn" placeholder="Nom" aria-label="Nom de la personne" autocomplete="off" maxlength="120">
+        <input id="de" type="email" placeholder="Email" aria-label="Email de la personne" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" required>
+        <button id="db">Donner la NFR</button>
+      </form>
+      <p id="di" role="status" hidden></p>
+      <div id="da" hidden></div>
+    </section>
     <div class="outils">
       <button type="button" id="vV" aria-pressed="true">Visites</button><button type="button" id="vC" aria-pressed="false">Comptes</button>
       <select id="jours" aria-label="Période"><option value="7">7 jours</option><option value="30" selected>30 jours</option><option value="90">3 mois</option><option value="366">12 mois</option></select>
@@ -87,6 +99,35 @@ function actions(r, l){
   };
   z.append(b, non, info); return z;
 }
+/* Donner une NFR par nom et email : tout de suite si le compte existe, sinon en attente jusqu'à l'inscription (supabase/2026-12-30-nfr-par-email.sql). */
+const info = t => { $("di").hidden = !t; $("di").textContent = t; };
+async function attente(){
+  const { data, error } = await sb.rpc("lire_invitations_nfr"), A = $("da"); A.replaceChildren(); A.hidden = true;
+  if(error){ $("don").hidden = error.code === "PGRST202"; info(error.code === "PGRST202" ? "À installer une fois dans Supabase : le script 2026-12-30-nfr-par-email.sql." : "La liste des NFR en attente ne répond pas."); return; }
+  if($("don").hidden){ $("don").hidden = false; info(""); } if(!data.length) return;
+  A.append(el("h3", "", "En attente d’inscription (" + data.length + ")")); A.hidden = false;
+  for(const r of data){
+    const l = el("div", "l k"), z = el("div", "b"), b = el("button", "", "Annuler cette NFR"), non = el("button", "", "Garder"); b.type = non.type = "button"; non.hidden = true;
+    l.append(el("span", "q", r.nom || r.email), el("span", "e", "En attente"), el("span", "d", [r.nom && r.email, "ajoutée : " + court(r.cree_le)].filter(Boolean).join(" · ")), z); z.append(b, non);
+    non.onclick = () => { b.className = ""; b.textContent = "Annuler cette NFR"; non.hidden = true; b.focus(); };
+    b.onclick = async () => {
+      if(!b.className){ b.className = "conf"; b.textContent = "Confirmer l’annulation"; non.hidden = false; return; }
+      b.disabled = non.disabled = true; let ok = false; try{ ok = !(await sb.rpc("annuler_invitation_nfr", { p_email: r.email })).error; }catch(e){}
+      b.disabled = non.disabled = false; if(!ok){ non.onclick(); return info("L’annulation n’a pas été enregistrée. Réessayez."); }
+      info("NFR annulée pour " + r.email + "."); await charge().catch(() => {});
+    };
+    A.append(l);
+  }
+}
+$("don").onsubmit = async ev => {
+  ev.preventDefault(); const n = $("dn").value.trim(), m = $("de").value.trim().toLowerCase(), q = n || m; let rep = null;
+  $("db").disabled = true; info("Enregistrement…");
+  try{ const { data, error } = await sb.rpc("inviter_nfr", { p_email: m, p_nom: n || null }); if(!error) rep = data; }catch(e){}
+  $("db").disabled = false;
+  if(rep !== "nfr" && rep !== "attente") return info(rep === "payant" ? "Ce compte a un abonnement payant : rien n’a été changé." : rep === "email" ? "Cette adresse email n’est pas valide." : "La NFR n’a pas été enregistrée. Réessayez.");
+  $("don").reset(); await charge().catch(() => {});
+  info(rep === "nfr" ? "C’est fait : " + q + " a une NFR." : "Pas encore de compte confirmé avec " + m + ". La NFR s’activera toute seule à l’inscription avec cette adresse. Aucun email n’est envoyé : pensez à prévenir " + (n || "cette personne") + ".");
+};
 function totaux(){ $("nc").textContent = D.comptes.length; $("nct").textContent = "comptes, dont " + D.comptes.filter(estNfr).length + " NFR"; }
 function peint(){
   const q = $("cherche").value.trim().toLowerCase(), va = r => !q || ((r.nom || "") + " " + (r.email || "")).toLowerCase().includes(q), L = $("liste"); L.replaceChildren();
@@ -104,7 +145,7 @@ async function charge(){
   if(error) return dire(error.code === "42501" ? "Cette page est réservée au compte propriétaire." : error.code === "PGRST202" ? "Le journal n’est pas encore installé dans la base Supabase." : "Le journal ne répond pas. Réessayez dans un instant.", error.code === "42501");
   D = data; MOI = (session.user.email || "").toLowerCase(); const m = new Date(); m.setHours(0,0,0,0);
   $("n1").textContent = uniques(m); $("n7").textContent = uniques(new Date(Date.now() - 7*864e5)); totaux();
-  $("msg").hidden = true; $("page").hidden = false; peint();
+  $("msg").hidden = true; $("page").hidden = false; peint(); await attente();
 }
 const lance = () => charge().catch(() => dire("Le journal ne répond pas. Vérifiez votre connexion et rechargez la page."));
 $("vV").onclick = () => { vue = "V"; peint(); }; $("vC").onclick = () => { vue = "C"; peint(); };
