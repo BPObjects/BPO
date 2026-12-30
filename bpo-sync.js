@@ -911,6 +911,16 @@ export function startSync(sb){
       t[id] = { a: pb[id], p: (l.indexOf(p) < 0 ? l.concat([p]) : l).slice(-4) };
     }
   }
+  /* (30/12) les deux avis sur téléphone (html.tel, bpo-mobile.js) : au-dessus de la barre du bas et de l'œil, à droite des boutons
+     ronds ; --pile : hauteur de l'avis de conflit, sous celui de la place */
+  function styleTel(){
+    if(document.getElementById("bpo-sync-tel")) return;
+    const st = document.createElement("style"), q = ":is(#bpo-sync-avis,#bpo-sync-place)"; st.id = "bpo-sync-tel";
+    st.textContent = "html.tel " + q + "{left:60px!important;margin-left:auto;bottom:calc(var(--ong,0px) + var(--occ,0px) + 26px + var(--pile,0px))!important}" +
+      "html.tel.dem " + q + "{bottom:calc(var(--ong,0px) + var(--occ,0px) + 66px + var(--pile,0px))!important}html.tel #bpo-sync-avis{max-height:38vh!important}" +
+      "@media(orientation:landscape){html.tel " + q + "{left:auto!important;max-width:min(440px,calc(100vw - 140px))!important;bottom:calc(92px + var(--pile,0px))!important}html.tel.dem " + q + "{bottom:calc(124px + var(--pile,0px))!important}}";
+    (document.head || document.documentElement).appendChild(st);
+  }
   /* (28/09) CONFLIT ANNONCÉ À L'ÉCRAN — une copie de sauvetage ne sert que si l'on sait qu'elle
      existe : bandeau en bas de page (fenêtre SketchUp comprise) jusqu'à ce qu'on le ferme,
      évènement « bpo-sync-conflit » pour l'app, BPO_SYNC.status().conflits. Une fois par
@@ -930,6 +940,7 @@ export function startSync(sb){
       try{
         let el = document.getElementById("bpo-sync-avis"), l = document.getElementById("bpo-sync-avis-l");
         if(!el || !l){
+          styleTel();
           el = document.createElement("div"); el.id = "bpo-sync-avis"; el.setAttribute("role", "alert");
           el.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:2147483000;max-width:440px;max-height:60vh;overflow:auto;box-sizing:border-box;" +
             "font:12px/1.4 system-ui,sans-serif;color:#f4e7d0;background:rgba(30,23,14,.97);border:1px solid #d08a2c;border-radius:10px;padding:10px 30px 10px 12px;box-shadow:0 6px 22px rgba(0,0,0,.5);";
@@ -971,7 +982,9 @@ export function startSync(sb){
       try{
         const autre = document.getElementById("bpo-sync-avis"), el = document.createElement("div"), x = document.createElement("button"), t = document.createElement("div");
         el.id = "bpo-sync-place"; el.setAttribute("role", "status");
-        el.style.cssText = "position:fixed;right:12px;bottom:" + (12 + (autre ? (autre.offsetHeight || 0) + 8 : 0)) + "px;z-index:2147483000;max-width:min(440px,calc(100vw - 24px));box-sizing:border-box;" +
+        styleTel();
+        const pile = autre ? (autre.offsetHeight || 0) + 8 : 0;
+        el.style.cssText = "--pile:" + pile + "px;position:fixed;right:12px;bottom:" + (12 + pile) + "px;z-index:2147483000;max-width:min(440px,calc(100vw - 24px));box-sizing:border-box;" +
           "font:13px/1.45 system-ui,sans-serif;color:#f4e7d0;background:rgba(30,23,14,.97);border:1px solid #d08a2c;border-radius:10px;padding:10px 46px 10px 12px;box-shadow:0 6px 22px rgba(0,0,0,.5);";
         x.textContent = "×"; x.title = "Fermer"; x.setAttribute("aria-label", "Fermer");
         x.style.cssText = "position:absolute;top:0;right:0;width:44px;height:44px;border:0;background:none;color:#f4e7d0;font:22px/1 system-ui,sans-serif;cursor:pointer;";
