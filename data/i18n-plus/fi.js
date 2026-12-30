@@ -3775,6 +3775,8 @@ BPO_I18N_PLUS("fi",{
 "Tout RAL ou texture par élément dans Finition.":"Mikä tahansa RAL-väri tai tekstuuri elementeittäin kohdassa Pintakäsittely.",
 "Tout rétablir":"Palauta kaikki",
 "☑ Tout sélectionner":"Valitse kaikki",
+"Ctrl/⌘+glisser dans la vue : rectangle de sélection":"Ctrl/⌘+vedä näkymässä: valintasuorakulmio",
+"Vers la droite : les objets entièrement dans le rectangle. Vers la gauche : aussi ceux qu'il touche.":"Oikealle: kokonaan suorakulmion sisällä olevat kohteet. Vasemmalle: myös ne, joita se koskettaa.",
 "Copier":"Kopioi",
 "Copier la sélection pour la coller dans une autre scène":"Kopioi valinta liitettäväksi toiseen näkymään",
 "Coller":"Liitä",

@@ -3643,6 +3643,8 @@ BPO_I18N_PLUS("ja",{
 "Tout RAL ou texture par élément dans Finition.":"RAL 色またはテクスチャーは、仕上げで部位ごとに指定できます。",
 "Tout rétablir":"すべてリセット",
 "☑ Tout sélectionner":"すべて選択",
+"Ctrl/⌘+glisser dans la vue : rectangle de sélection":"ビューで Ctrl/⌘+ドラッグ：矩形選択",
+"Vers la droite : les objets entièrement dans le rectangle. Vers la gauche : aussi ceux qu'il touche.":"右へ：矩形に完全に入る物体。左へ：矩形に触れる物体も含む。",
 "Copier":"コピー",
 "Copier la sélection pour la coller dans une autre scène":"選択をコピーして別のシーンに貼り付ける",
 "Coller":"貼り付け",

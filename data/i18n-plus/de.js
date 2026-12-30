@@ -3535,6 +3535,8 @@ BPO_I18N_PLUS("de",{
 "Tout RAL ou texture par élément dans Finition.":"Beliebiger RAL-Ton oder Textur je Element unter „Oberfläche“.",
 "Tout rétablir":"Alles zurücksetzen",
 "☑ Tout sélectionner":"Alles auswählen",
+"Ctrl/⌘+glisser dans la vue : rectangle de sélection":"Strg/⌘+Ziehen in der Ansicht: Auswahlrechteck",
+"Vers la droite : les objets entièrement dans le rectangle. Vers la gauche : aussi ceux qu'il touche.":"Nach rechts: Objekte, die ganz im Rechteck liegen. Nach links: auch die, die es berührt.",
 "Copier":"Kopieren",
 "Copier la sélection pour la coller dans une autre scène":"Auswahl kopieren, um sie in eine andere Szene einzufügen",
 "Coller":"Einfügen",

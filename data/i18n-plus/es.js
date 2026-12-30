@@ -3588,6 +3588,8 @@ BPO_I18N_PLUS("es",{
 "Tout RAL ou texture par élément dans Finition.":"Cualquier RAL o textura por elemento en Acabado.",
 "Tout rétablir":"Restablecer todo",
 "☑ Tout sélectionner":"Seleccionar todo",
+"Ctrl/⌘+glisser dans la vue : rectangle de sélection":"Ctrl/⌘+arrastrar en la vista: rectángulo de selección",
+"Vers la droite : les objets entièrement dans le rectangle. Vers la gauche : aussi ceux qu'il touche.":"Hacia la derecha: los objetos totalmente dentro del rectángulo. Hacia la izquierda: también los que toca.",
 "Copier":"Copiar",
 "Copier la sélection pour la coller dans une autre scène":"Copiar la selección para pegarla en otra escena",
 "Coller":"Pegar",

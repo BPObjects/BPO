@@ -3653,6 +3653,8 @@ BPO_I18N_PLUS("ru",{
 "Tout RAL ou texture par élément dans Finition.":"Любой RAL или текстура по элементам в разделе «Отделка».",
 "Tout rétablir":"Сбросить всё",
 "☑ Tout sélectionner":"Выбрать всё",
+"Ctrl/⌘+glisser dans la vue : rectangle de sélection":"Ctrl/⌘+перетаскивание в виде: рамка выделения",
+"Vers la droite : les objets entièrement dans le rectangle. Vers la gauche : aussi ceux qu'il touche.":"Вправо: объекты целиком внутри рамки. Влево: также те, которых она касается.",
 "Copier":"Копировать",
 "Copier la sélection pour la coller dans une autre scène":"Копировать выделение, чтобы вставить его в другую сцену",
 "Coller":"Вставить",

@@ -3731,6 +3731,8 @@ BPO_I18N_PLUS("ro",{
 "Tout RAL ou texture par élément dans Finition.":"Orice RAL sau textură pe element în Finisaj.",
 "Tout rétablir":"Resetați tot",
 "☑ Tout sélectionner":"Selectează tot",
+"Ctrl/⌘+glisser dans la vue : rectangle de sélection":"Ctrl/⌘+tragere în vedere: dreptunghi de selecție",
+"Vers la droite : les objets entièrement dans le rectangle. Vers la gauche : aussi ceux qu'il touche.":"Spre dreapta: obiectele aflate complet în dreptunghi. Spre stânga: și cele pe care le atinge.",
 "Copier":"Copiază",
 "Copier la sélection pour la coller dans une autre scène":"Copiază selecția pentru a o lipi în altă scenă",
 "Coller":"Lipește",

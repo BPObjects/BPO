@@ -3744,6 +3744,8 @@ BPO_I18N_PLUS("da",{
 "Tout RAL ou texture par élément dans Finition.":"Vilkårlig RAL-farve eller tekstur pr. element under Overflade.",
 "Tout rétablir":"Nulstil alle",
 "☑ Tout sélectionner":"Vælg alt",
+"Ctrl/⌘+glisser dans la vue : rectangle de sélection":"Ctrl/⌘+træk i visningen: markeringsrektangel",
+"Vers la droite : les objets entièrement dans le rectangle. Vers la gauche : aussi ceux qu'il touche.":"Mod højre: objekter helt inden for rektanglet. Mod venstre: også dem, det rører.",
 "Copier":"Kopiér",
 "Copier la sélection pour la coller dans une autre scène":"Kopiér markeringen for at indsætte den i en anden scene",
 "Coller":"Indsæt",

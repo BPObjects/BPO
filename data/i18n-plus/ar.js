@@ -3698,6 +3698,8 @@ BPO_I18N_PLUS("ar",{
 "Tout remettre en tôle":"إعادة الكل إلى الصفيحة",
 "Tout rétablir":"إعادة تعيين الكل",
 "☑ Tout sélectionner":"تحديد الكل",
+"Ctrl/⌘+glisser dans la vue : rectangle de sélection":"Ctrl/⌘+سحب في العرض: مستطيل التحديد",
+"Vers la droite : les objets entièrement dans le rectangle. Vers la gauche : aussi ceux qu'il touche.":"نحو اليمين: العناصر الواقعة بالكامل داخل المستطيل. نحو اليسار: وأيضًا التي يلمسها.",
 "Copier":"نسخ",
 "Copier la sélection pour la coller dans une autre scène":"نسخ التحديد للصقه في مشهد آخر",
 "Coller":"لصق",

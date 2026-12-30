@@ -3677,6 +3677,8 @@ BPO_I18N_PLUS("hi",{
 "Tout RAL ou texture par élément dans Finition.":"हर तत्व का कोई भी RAL या टेक्सचर फ़िनिश में।",
 "Tout rétablir":"सब रीसेट करें",
 "☑ Tout sélectionner":"सभी चुनें",
+"Ctrl/⌘+glisser dans la vue : rectangle de sélection":"दृश्य में Ctrl/⌘+खींचें: चयन आयत",
+"Vers la droite : les objets entièrement dans le rectangle. Vers la gauche : aussi ceux qu'il touche.":"दाईं ओर: आयत के पूरी तरह अंदर की वस्तुएँ। बाईं ओर: वे भी जिन्हें आयत छूता है।",
 "Copier":"कॉपी करें",
 "Copier la sélection pour la coller dans une autre scène":"चयन को दूसरे दृश्य में चिपकाने के लिए कॉपी करें",
 "Coller":"चिपकाएँ",

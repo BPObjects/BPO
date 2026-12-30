@@ -3726,6 +3726,8 @@ BPO_I18N_PLUS("sv",{
 "Tout RAL ou texture par élément dans Finition.":"Valfri RAL-kulör eller textur per element under Ytbehandling.",
 "Tout rétablir":"Återställ alla",
 "☑ Tout sélectionner":"Markera allt",
+"Ctrl/⌘+glisser dans la vue : rectangle de sélection":"Ctrl/⌘+dra i vyn: markeringsrektangel",
+"Vers la droite : les objets entièrement dans le rectangle. Vers la gauche : aussi ceux qu'il touche.":"Åt höger: objekt helt inom rektangeln. Åt vänster: även de som den vidrör.",
 "Copier":"Kopiera",
 "Copier la sélection pour la coller dans une autre scène":"Kopiera markeringen för att klistra in den i en annan scen",
 "Coller":"Klistra in",

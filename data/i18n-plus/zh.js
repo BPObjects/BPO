@@ -3674,6 +3674,8 @@ BPO_I18N_PLUS("zh",{
 "Tout RAL ou texture par élément dans Finition.":"各部件可在“饰面”中选用任意 RAL 色或贴图。",
 "Tout rétablir":"全部重置",
 "☑ Tout sélectionner":"全选",
+"Ctrl/⌘+glisser dans la vue : rectangle de sélection":"在视图中按 Ctrl/⌘ 拖动：矩形选择",
+"Vers la droite : les objets entièrement dans le rectangle. Vers la gauche : aussi ceux qu'il touche.":"向右：完全位于矩形内的对象。向左：还包括矩形接触到的对象。",
 "Copier":"复制",
 "Copier la sélection pour la coller dans une autre scène":"复制所选内容以粘贴到另一个场景",
 "Coller":"粘贴",

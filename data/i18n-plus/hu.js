@@ -3680,6 +3680,8 @@ BPO_I18N_PLUS("hu",{
 "Tout RAL ou texture par élément dans Finition.":"Bármely RAL vagy textúra elemenként a Felület fülön.",
 "Tout rétablir":"Mind visszaállítása",
 "☑ Tout sélectionner":"Összes kijelölése",
+"Ctrl/⌘+glisser dans la vue : rectangle de sélection":"Ctrl/⌘+húzás a nézetben: kijelölő téglalap",
+"Vers la droite : les objets entièrement dans le rectangle. Vers la gauche : aussi ceux qu'il touche.":"Jobbra: a teljesen a téglalapon belüli objektumok. Balra: azok is, amelyeket érint.",
 "Copier":"Másolás",
 "Copier la sélection pour la coller dans une autre scène":"A kijelölés másolása, hogy másik jelenetbe illessze",
 "Coller":"Beillesztés",

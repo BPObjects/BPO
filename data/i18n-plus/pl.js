@@ -3699,6 +3699,8 @@ BPO_I18N_PLUS("pl",{
 "Tout RAL ou texture par élément dans Finition.":"Dowolny RAL lub tekstura dla każdego elementu w Wykończeniu.",
 "Tout rétablir":"Resetuj wszystko",
 "☑ Tout sélectionner":"Zaznacz wszystko",
+"Ctrl/⌘+glisser dans la vue : rectangle de sélection":"Ctrl/⌘+przeciąganie w widoku: prostokąt zaznaczenia",
+"Vers la droite : les objets entièrement dans le rectangle. Vers la gauche : aussi ceux qu'il touche.":"W prawo: obiekty całkowicie w prostokącie. W lewo: także te, których dotyka.",
 "Copier":"Kopiuj",
 "Copier la sélection pour la coller dans une autre scène":"Kopiuj zaznaczenie, aby wkleić je do innej sceny",
 "Coller":"Wklej",
