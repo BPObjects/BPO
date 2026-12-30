@@ -14,6 +14,9 @@
      referment quand on les déplace ou qu'on les gomme. Leur format est décrit dans bpo-table-convertit.js, qui en fait des éléments BPO.
    - LE POCHAGE remplit la zone fermée sous le pointeur : une annotation hachurée de BPO, marquée poche:1, rangée avant les traits pour
      rester dessous. Un mur poché est lu tel quel par la conversion ; une menuiserie posée dedans l'ouvre, ôtée elle le referme.
+   - LES OUTILS AU POINT (polyligne, spline, cotes, choix, dessin importé) sont dans bpo-table-outils.js. Tant qu'un outil est en main
+     (T.outil), les instruments sont rangés et la feuille est à lui ; sans ce module, la table marche comme avant.
+   - UNITÉS : celles des Préférences, partout. En impérial, pieds et pouces, pas et papier en pouces, échelles d'architecte américaines.
    Styles sous #td, couleurs du Cockpit (Nuit, et Studio par html.ck-studio). Un seul nom global : BPO_tabledessin. */
 (function () {
 'use strict';
@@ -25,12 +28,14 @@ const ENCRE = '#1b1d22', ORANGE = '#ff8a3d', POLICE = 'Jost, Futura, "Century Go
 /* plumes : épaisseur en mm sur le papier, bague de couleur normalisée (ISO 9175) */
 const PLUMES = [[.13, '#7b4fa3'], [.18, '#d0342c'], [.25, '#ffffff'], [.35, '#f2c21a'], [.5, '#7a4a2a'], [.7, '#1f5fb5']];
 const ECHELLES = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+const PO = .0254, ECH_US = [[1, '1:1'], [2, '6" = 1\''], [4, '3" = 1\''], [8, '1 1/2" = 1\''], [12, '1" = 1\''], [16, '3/4" = 1\''], [24, '1/2" = 1\''], [48, '1/4" = 1\''], [96, '1/8" = 1\''], [192, '1/16" = 1\''], [480, '1" = 40\''], [1200, '1" = 100\''], [2400, '1" = 200\''], [6000, '1" = 500\'']];
+const imp = () => typeof PREFS !== 'undefined' && PREFS.units === 'imperial', echelles = () => imp() ? ECH_US : ECHELLES.map(n => [n, '1:' + n]);
 
 const T = {
   vue: { k: 75.6, x: 0, z: 0 }, items: [], autres: [], etage: 0, v: 0, n: 0, r: 0,                        /* n, r : pas à annuler, à rétablir, faits ici */
-  plume: .35, ls: 'plain', gomme: false, bloc: null, poche: false, motif: 'noir',   /* bloc : le modèle de porte ou de fenêtre en main ; poche : on remplit, avec ce motif */
+  plume: .35, coul: {}, ls: 'plain', gomme: false, bloc: null, outil: null, poche: false, motif: 'noir',   /* bloc : le modèle de porte ou de fenêtre en main ; poche : on remplit, avec ce motif */
   aimant: true, plan: true,
-  regle: { z: 1.2 }, eq: { type: '45', x: -1.4, miroir: false, couche: false, ang: 37 }, compas: { on: false, x: 0, z: 0, r: 1, a: 0 }
+  regle: { z: 1.2 }, eq: { type: '45', x: -1.4, miroir: false, couche: false, ang: 37, k: 1, pas: 0, cache: null }, compas: { on: false, x: 0, z: 0, r: 1, a: 0 }
 };
 let OUV = false, SRC = null, FOTO = null, tPhoto = 0, CONV = null;             /* CONV : le panneau de conversion ouvert {neuf, plan} */
 const API = window.BPO_tabledessin = {};
@@ -192,18 +197,19 @@ function enItem(base, chaine) {
   if (K.some(k => k)) it.bulge = K; return it;
 }
 /* un trait seul se gomme en partie ; un texte part entier ; hachures, trous, angles arrondis, flèches et groupes se modifient dans la vue en plan */
-const simple = it => (it.t === 'line' || it.t === 'circle') && !it.hf && !it.holes && !it.round && !it.arr && !it.g && !it.bloc;
+const simple = it => (it.t === 'line' || it.t === 'circle') && !it.hf && !it.holes && !it.round && !it.arr && !it.g && !it.bloc && !it.cote;
+const entier = it => it.t === 'text' || !!it.bloc || !!it.cote || !!it.arr && !it.g;                    /* la gomme l'emporte d'un coup */
 
 /* ==================== vue, accrochage ==================== */
 const P = { x: 0, y: 0, w: 1, h: 1 };                                    /* la feuille, en pixels de la table */
 let W = 1, H = 1, dpr = 1;
 const toE = m => [P.x + P.w / 2 + (m[0] - T.vue.x) * T.vue.k, P.y + P.h / 2 + (m[1] - T.vue.z) * T.vue.k];
 const toM = p => [(p[0] - P.x - P.w / 2) / T.vue.k + T.vue.x, (p[1] - P.y - P.h / 2) / T.vue.k + T.vue.z];
-const pas = () => [.001, .005, .01, .05, .1, .5, 1, 5].find(s => s * T.vue.k >= .7) || 10, arrondi = v => { const s = pas(); return Math.round(Math.round(v / s) * s * 1e4) / 1e4; }, fines = () => pas() < .01 ? 3 : 2;
+const PAS_M = [.001, .005, .01, .05, .1, .5, 1, 5], PAS_US = [1 / 16, 1 / 8, 1 / 4, 1 / 2, 1, 3, 6, 12, 60, 120].map(v => v * PO), pas = () => (imp() ? PAS_US : PAS_M).find(s => s * T.vue.k >= .7) || (imp() ? 600 * PO : 10), arrondi = v => { const s = pas(); return Math.round(Math.round(v / s) * s * 1e6) / 1e6; }, fines = () => pas() < .01 ? 3 : 2;
 const dansPapier = p => p[0] >= P.x && p[0] <= P.x + P.w && p[1] >= P.y && p[1] <= P.y + P.h;
 let mTous = null, mPts = null, mV = -1;
 const dessous = () => T.plan && SRC ? SRC.seg : [];
-function traits() { if (mV !== T.v || !mTous) { mV = T.v; mTous = T.items.flatMap(i => i.bloc || i.poche ? [] : prims(i)).concat(dessous()); mPts = mTous.flatMap(p => p.r ? [debut(p), fin(p), [p.cx, p.cz]] : [debut(p), fin(p)]).concat(T.items.flatMap(i => i.bloc ? i.bloc.p.map(n => i.pts[n]) : [])); } return mTous; }
+function traits() { if (mV !== T.v || !mTous) { mV = T.v; mTous = T.items.flatMap(i => i.bloc || i.poche || i.cote ? [] : prims(i)).concat(dessous()); mPts = mTous.flatMap(p => p.r ? [debut(p), fin(p), [p.cx, p.cz]] : [debut(p), fin(p)]).concat(T.items.flatMap(i => i.bloc ? i.bloc.p.map(n => i.pts[n]) : [])); } return mTous; }
 function points() { traits(); return mPts; }
 /* bout, centre ou croisement le plus proche du point m */
 function accroche(m, px) {
@@ -222,16 +228,18 @@ const yRegle = () => toE([0, T.regle.z])[1];
 function bordsRegle() { const y = yRegle(); return [bord([P.x, y], [P.x + P.w, y], [0, -1], 'haut'), bord([P.x, y + HR], [P.x + P.w, y + HR], [0, 1], 'bas')]; }
 /* repère propre à l'équerre : origine au pied, sur la règle, y vers le haut ; retourner = changer le signe de x */
 function geoEq() {
-  const e = T.eq; if (!e.type) return null; const S = taille(), o = toE([e.x, T.regle.z]), g = e.miroir ? -1 : 1, f = q => [o[0] + g * q[0], o[1] - q[1]], n = (x, y) => { const L = Math.hypot(x, y); return [g * x / L, -y / L]; };
+  const e = T.eq; if (!e.type) return null; const S = taille() * e.k, o = toE([e.x, T.regle.z]), g = e.miroir ? -1 : 1, f = q => [o[0] + g * q[0], o[1] - q[1]], n = (x, y) => { const L = Math.hypot(x, y); return [g * x / L, -y / L]; };
   if (e.type === 'var') {
     const t = e.ang / DEG, L = S * 1.25, l = Math.min(26, .5 * L * Math.tan(Math.min(t, 1.5))), c = Math.cos(t), s = Math.sin(t), Rp = S * .66, B = S * .92;
     const lame = [[0, 0], [-c * L, s * L], [-c * L - s * l, s * L - c * l], [-l / s, 0]], base = [[10, 0], [10, 26], [-B, 26], [-B, 0]], arc = [[0, 0]]; for (let i = 0; i <= 24; i++) arc.push([-Math.cos(i / 24 * Math.PI / 2) * (Rp + 18), Math.sin(i / 24 * Math.PI / 2) * (Rp + 18)]);
-    return { S, o, g, f, Rp, lame: lame.map(f), polys: [base.map(f), arc.map(f), lame.map(f)], bouton: f([-c * Rp - s * l / 2, s * Rp - c * l / 2]), bords: [bord(f([0, 0]), f([-c * L, s * L]), n(s, c), 'lame')] };
+    return { S, o, g, f, Rp, H: L, chaud: chaud(o, f([-c * L, s * L])), lame: lame.map(f), polys: [base.map(f), arc.map(f), lame.map(f)], bouton: f([-c * Rp - s * l / 2, s * Rp - c * l / 2]), bords: [bord(f([0, 0]), f([-c * L, s * L]), n(s, c), 'lame')] };
   }
   const court = S * .7, W1 = e.type === '45' ? S : e.couche ? court * Math.sqrt(3) : court, H1 = e.type === '45' ? S : e.couche ? court : court * Math.sqrt(3), hy = Math.hypot(W1, H1);
   const r = W1 * H1 / (W1 + H1 + hy), q = 1 - S * .15 / r, tr = [[0, 0], [W1, 0], [0, H1]], trou = tr.map(v => [r + (v[0] - r) * q, r + (v[1] - r) * q]);
-  return { S, o, g, f, W1, H1, polys: [tr.map(f)], trou: trou.map(f), bords: [bord(f([0, 0]), f([0, H1]), [-g, 0], 'droit'), bord(f([W1, 0]), f([0, H1]), n(H1, W1), 'pente')] };
+  return { S, o, g, f, W1, H1, H: H1, chaud: chaud(o, f([0, H1])), polys: [tr.map(f)], trou: trou.map(f), bords: [bord(f([0, 0]), f([0, H1]), [-g, 0], 'droit'), bord(f([W1, 0]), f([0, H1]), n(H1, W1), 'pente')] };
 }
+/* le point chaud qui agrandit l'équerre : juste au-delà du sommet s, pour laisser le bord libre ; ramené sur la feuille si le sommet en sort */
+function chaud(o, s) { const L = hyp(o, s) || 1, u = [(s[0] - o[0]) / L, (s[1] - o[1]) / L], m = 16; let d = L + 12; if (u[1] < -1e-6) d = Math.min(d, (o[1] - P.y - m) / -u[1]); if (u[0] > 1e-6) d = Math.min(d, (P.x + P.w - m - o[0]) / u[0]); if (u[0] < -1e-6) d = Math.min(d, (o[0] - P.x - m) / -u[0]); d = Math.max(30, d); return { p: [o[0] + u[0] * d, o[1] + u[1] * d], u }; }
 function geoCompas() {
   const c = T.compas, A = toE([c.x, c.z]), r = c.r * T.vue.k, u = [Math.cos(c.a), Math.sin(c.a)], B = [A[0] + r * u[0], A[1] + r * u[1]], L = Math.max(taille() * .62, r * .62), h = Math.sqrt(L * L - r * r / 4);
   return { A, B, H: [A[0] + r / 2 * u[0] + h * u[1], A[1] + r / 2 * u[1] - h * u[0]], L, r };
@@ -240,9 +248,10 @@ function dans(p, Q) { let d = false; for (let i = 0, j = Q.length - 1; i < Q.len
 /* ce qu'il y a sous le pointeur ; m : marge plus large au doigt */
 function sous(p, m) {
   const longe = L => { let b = null, d = 1e9; L.forEach(k => { const w = [p[0] - k.a[0], p[1] - k.a[1]], e = w[0] * k.n[0] + w[1] * k.n[1], t = w[0] * k.u[0] + w[1] * k.u[1]; if (e < 13 * m && e > -4 * m && t > -9 && t < k.L + 9 && Math.abs(e) < d) { d = Math.abs(e); b = k; } }); return b; };
+  if (T.outil) return { q: dansPapier(p) ? 'outil' : 'table' };
   if (T.compas.on) { const g = geoCompas(), L = [['tete', g.H, 20], ['mine', g.B, 14], ['pointe', g.A, 14]].map(x => [x[0], hyp(p, x[1]) / (x[2] * m)]).sort((a, b) => a[1] - b[1]); if (L[0][1] < 1) return { q: L[0][0] }; }
   const e = geoEq(); let b;
-  if (e && e.bouton && hyp(p, e.bouton) < 17 * m) return { q: 'angle' };
+  if (e && hyp(p, e.chaud.p) < 14 * m) return { q: 'grandir' }; if (e && e.bouton && hyp(p, e.bouton) < 17 * m) return { q: 'angle' };
   const sur = e && e.polys.some(Q => dans(p, Q)), y = yRegle();
   if (T.bloc && dansPapier(p)) { const c = sur || (p[1] > y - 4 && p[1] < y + HR + 4) ? murSous(toM(p)) : null; if (c ? c.d * T.vue.k < 8 : !sur && !(p[1] > y - 4 && p[1] < y + HR + 4)) return { q: 'bloc' }; }
   if (T.poche && dansPapier(p)) return { q: p[1] >= y && p[1] <= y + HR ? 'regle' : 'poche' };
@@ -258,8 +267,8 @@ function ramene() { const hE = T.eq.type ? 40 : 6; T.regle.z = borne(T.regle.z, 
 
 /* ==================== les annotations de BPO : lecture, enregistrement, historique ==================== */
 const copie = o => JSON.parse(JSON.stringify(o));
-function garde() { try { localStorage.setItem(CLE, JSON.stringify({ plume: T.plume, ls: T.ls, aimant: T.aimant, plan: T.plan, eq: { type: T.eq.type, miroir: T.eq.miroir, couche: T.eq.couche, ang: T.eq.ang }, motif: T.motif, note: !el('Note').hidden })); } catch (e) { } }
-function lis() { T.items = []; T.autres = []; ANNOT.items.forEach(i => (voit(i) ? T.items : T.autres).push(i)); change(); }
+function garde() { try { localStorage.setItem(CLE, JSON.stringify({ plume: T.plume, coul: T.coul, ls: T.ls, aimant: T.aimant, plan: T.plan, eq: { type: T.eq.type, miroir: T.eq.miroir, couche: T.eq.couche, ang: T.eq.ang, k: T.eq.k }, motif: T.motif, note: !el('Note').hidden })); } catch (e) { } }
+function lis() { if (API.oublie) API.oublie(); T.items = []; T.autres = []; ANNOT.items.forEach(i => (voit(i) ? T.items : T.autres).push(i)); change(); }
 function change() { T.v++; mV = -1; sale.papier = sale.outils = true; if (CONV) { clearTimeout(tConv); tConv = setTimeout(analyse, 150); } }
 function pousse() { ANNOT.items = T.autres.concat(T.items); annotClearSel(); annotStore(); }
 function valide(avant) { if (JSON.stringify(T.items) !== avant) { pousse(); T.n++; T.r = 0; } change(); etats(); }
@@ -276,18 +285,28 @@ function ajoute(it) {
   }
   T.items.push(it);
 }
-const style = () => ({ col: ENCRE, lw: Math.round(T.plume * MM * 100) / 100, ls: T.ls, arr: 0, floor: avecEtage(annotFloor) });
+const encreDe = p => T.coul[p] || ENCRE;
+const style = () => ({ col: encreDe(T.plume), lw: Math.round(T.plume * MM * 100) / 100, ls: T.ls, arr: 0, floor: avecEtage(annotFloor) });
 
 /* ==================== la cote : lue pendant le geste, tapée pendant ou après ==================== */
 let CIBLE = null, tCote = 0, tMot = 0;                                                /* {val, unite, extra, fixe(v)} ; 'm' : une longueur, montrée et tapée dans l'unité des Préférences */
+/* pieds et pouces, au huitième de pouce ; à la saisie : 12' 6", 12'6 1/2, 12 6, 6", 12,5 (un nombre seul est en pieds) */
+function piedsPouces(m) { const t = Math.round(Math.abs(m) / PO * 8), p = Math.floor(t / 96), i = Math.floor(t % 96 / 8), h = t % 8, d = h % 4 === 0 ? 2 : h % 2 === 0 ? 4 : 8; return p + "' " + i + (h ? ' ' + h * d / 8 + '/' + d : '') + '"'; }
+function litPieds(s) {
+  s = s.trim().replace(/,/g, '.').replace(/[’′]/g, "'").replace(/[”″]|''/g, '"').replace(/ft|pi/gi, "'").replace(/in|po/gi, '"'); const fr1 = t => { const m = /^(?:(\d*\.?\d+)(?:[\s-]+|$))?(?:(\d+)\/(\d+))?$/.exec(t.trim()); return !m || !t.trim() || m[1] == null && !m[2] || m[3] === '0' ? NaN : +(m[1] || 0) + (m[2] ? m[2] / m[3] : 0); };
+  let m = /^([\d.]+)\s*'[\s-]*(.*?)\s*"?$/.exec(s); if (m) { const i = m[2] ? fr1(m[2]) : 0; return (+m[1] * 12 + i) * PO; } if (/"$/.test(s)) return fr1(s.slice(0, -1)) * PO;
+  m = /^(\d+)\s+(\d.*)$/.exec(s); if (m) return m[2].indexOf('/') > 0 && !/\s/.test(m[2]) ? (+m[1] + fr1(m[2])) * PO : (+m[1] * 12 + fr1(m[2])) * PO; return fr1(s) * 12 * PO;
+}
+const enClair = m => imp() ? piedsPouces(m) : fmtLen(m);                                /* une longueur, écrite dans l'unité des Préférences */
+function litLongueur(s) { if (imp()) return litPieds(s); const m = /^\s*([\d.,]+)\s*(mm|cm|m)?\s*$/i.exec(s), v = m ? parseFloat(m[1].replace(',', '.')) : NaN; return m && m[2] ? v / { mm: 1000, cm: 100, m: 1 }[m[2].toLowerCase()] : v / mesure()[1]; }
 function mesure() { const p = typeof PREFS === 'undefined' ? {} : PREFS; return p.units === 'imperial' ? ['ft', 3.28084] : p.metricUnit === 'm' ? ['m', 1] : p.metricUnit === 'mm' ? ['mm', 1000] : ['cm', 100]; }
-function lue(c) { if (c.unite === '°') return nombre(c.val, Math.abs(c.val - Math.round(c.val)) < .05 ? 0 : 1); const [n, f] = mesure(), v = c.val * f; return nombre(v, f < 10 ? (f > 1 ? 2 : fines()) : f > 100 || Math.abs(v - Math.round(v)) < .05 ? 0 : 1); }
+function lue(c) { if (c.unite === '°') return nombre(c.val, Math.abs(c.val - Math.round(c.val)) < .05 ? 0 : 1); if (imp()) return piedsPouces(c.val); const [n, f] = mesure(), v = c.val * f; return nombre(v, f < 10 ? fines() : f > 100 || Math.abs(v - Math.round(v)) < .05 ? 0 : 1); }
 function cible(c, p) {
   CIBLE = c; clearTimeout(tCote); const b = el('Cote'); b.hidden = !c; if (!c) { if (D.activeElement === el('CoteVal')) el('CoteVal').blur(); return; }
-  if (D.activeElement !== el('CoteVal')) el('CoteVal').value = lue(c); el('CoteU').textContent = c.unite === 'm' ? mesure()[0] : c.unite; el('CoteX').textContent = c.extra || ''; el('CoteX').hidden = !c.extra;
+  const us = imp() && c.unite === 'm'; b.classList.toggle('td-us', us); el('CoteVal').inputMode = us ? 'text' : 'decimal'; if (D.activeElement !== el('CoteVal')) { el('CoteVal').value = lue(c); el('CoteU').textContent = us ? '' : c.unite === 'm' ? mesure()[0] : c.unite; } el('CoteX').textContent = c.extra || ''; el('CoteX').hidden = !c.extra;
   if (p) { b.style.left = borne(p[0] + 20, 8, W - b.offsetWidth - 8) + 'px'; b.style.top = borne(p[1] - 58, 8, H - b.offsetHeight - 8) + 'px'; }
 }
-function tape() { const v = parseFloat(el('CoteVal').value.replace(',', '.')); if (CIBLE && v > 0) { CIBLE.fige = true; CIBLE.fixe(CIBLE.unite === 'm' ? v / mesure()[1] : v); sale.papier = sale.outils = true; } }
+function tape() { const s = el('CoteVal').value, m = CIBLE && CIBLE.unite === 'm', v = m ? litLongueur(s) : parseFloat(s.replace(',', '.')); if (m && imp()) el('CoteU').textContent = /['’′"”″]|\d\s+\d/.test(s) ? '' : 'ft'; if (CIBLE && v > 0) { CIBLE.fige = true; CIBLE.fixe(v); sale.papier = sale.outils = true; } }
 function dit(s) { const m = el('Mot'); m.textContent = s; m.hidden = !s; clearTimeout(tMot); if (s) tMot = setTimeout(() => dit(''), 4500); }
 
 /* ==================== gestes ==================== */
@@ -328,6 +347,18 @@ function gEquerre(p) {
     }, fin() { if (!c.val) cible(null); }, annule() { T.eq.x = x0; cible(null); }
   };
 }
+/* tirer le sommet : l'équerre grandit en gardant ses proportions, son pied ne bouge pas */
+function gGrandir(p) {
+  const k0 = T.eq.k, g0 = geoEq(), u = g0.chaud.u, H0 = g0.H, lit = q => (q[0] - g0.o[0]) * u[0] + (q[1] - g0.o[1]) * u[1], d0 = lit(p), met = H => { T.eq.k = borne(k0 * H / H0, 80 / taille(), 5); };
+  const c = { unite: 'm', extra: fr(T.eq.type === 'var' ? 'longueur' : 'hauteur'), val: H0 / T.vue.k, fixe(v) { met(v * T.vue.k); } };
+  return { bouge(q) { if (c.fige) return; met(arrondi((H0 + lit(q) - d0) / T.vue.k) * T.vue.k); c.val = geoEq().H / T.vue.k; cible(c, q); }, fin() { garde(); }, annule() { T.eq.k = k0; cible(null); } };
+}
+/* un seul bouton par équerre : la cacher, la remontrer, la changer de côté, et ainsi de suite ; une autre équerre arrive montrée */
+function cycleEq(t) {
+  const e = T.eq, outil = T.outil; if (API.quitte) API.quitte(); if (outil && e.type === t) return ramene();                 /* les instruments étaient rangés : ils reviennent */
+  if (e.type !== t && !(e.type == null && e.cache === t)) { e.type = t; e.pas = 0; e.cache = null; }
+  else if (e.pas === 0) { e.cache = t; e.type = null; e.pas = 1; } else if (e.pas === 1) { e.type = t; e.cache = null; e.pas = 2; } else { e.miroir = !e.miroir; e.pas = 0; } ramene();
+}
 function gAngle(p) {
   const a0 = T.eq.ang, g0 = geoEq(), lit = q => Math.atan2(g0.o[1] - q[1], -g0.g * (q[0] - g0.o[0])) * DEG, d0 = lit(p) - a0, c = { unite: '°', val: a0, extra: '', fixe(v) { T.eq.ang = borne(v, 2, 90); garde(); } };
   return { bouge(q, ev) { if (c.fige) return; let a = lit(q) - d0, b = null, d = 5; if (T.aimant && !ev.altKey) points().forEach(m => { const s = toE(m), r = hyp(s, g0.o), t = lit(s); if (r < 25 || r > g0.S * 1.25 || !dansPapier(s)) return; const e = Math.abs(t - a) / DEG * r; if (e < d) { d = e; b = t; } }); T.eq.ang = borne(b == null ? Math.round(a) : b, 2, 90); c.val = T.eq.ang; cible(c, q); }, fin() { garde(); }, annule() { T.eq.ang = a0; cible(null); } };
@@ -342,7 +373,7 @@ function gTete(p) {
   const X = T.aimant ? traits().filter(q => !(q.r && Math.abs(q.r - c.r) < 1e-6 && hyp([q.cx, q.cz], [c.x, c.z]) < 1e-6)).flatMap(q => inter(q, C)).map(m => Math.atan2(m[1] - c.z, m[0] - c.x)) : [];
   const item = () => Math.abs(tot) >= TAU - 1e-6 ? { t: 'circle', cx: c.x, cz: c.z, r: c.r, ...st } : enItem(st, [{ r: c.r, cx: c.x, cz: c.z, t0: a0, dt: tot }]);
   const pose = () => { T.items = JSON.parse(avant); if (Math.abs(tot) > .01) T.items.push(item()); };
-  const k = { unite: '°', extra: 'R ' + fmtLen(c.r), val: 0, fixe(v) { tot = (tot < 0 ? -1 : 1) * Math.min(v, 360) / DEG; c.a = a0 + tot; if (fini) { pose(); amende(); } } };
+  const k = { unite: '°', extra: 'R ' + enClair(c.r), val: 0, fixe(v) { tot = (tot < 0 ? -1 : 1) * Math.min(v, 360) / DEG; c.a = a0 + tot; if (fini) { pose(); amende(); } } };
   return {
     bouge(q, ev) {
       if (k.fige || hyp(q, A) < 14) return; const n = ang(q); brut += mod(n - d + Math.PI, TAU) - Math.PI; d = n; tot = Math.round(brut * DEG) / DEG; cale = false; let e = 9 / (c.r * T.vue.k);
@@ -363,7 +394,7 @@ function gGomme(p) {
     L.forEach(o => { const m = moins(o, c, ro); if (!m) { if (ouvert) ch.push([]); ouvert = false; ch[ch.length - 1].push(o); return; } vu = true; m.forEach(x => { if (!x.d || ouvert) ch.push([]); ch[ch.length - 1].push(x.p); if (!x.d) bouts.push(debut(x.p)); if (!x.f) bouts.push(fin(x.p)); ouvert = !x.f; }); if (!m.length) ouvert = true; });
     return vu ? ch.filter(x => x.length).map(x => enItem(it, x)) : null;
   };
-  const frotte = px => { const c = toM(px), ro = RG / T.vue.k; let vu = false; O.forEach((it, i) => { if (it.t === 'text' || it.bloc) { if (!M[i] && (it.bloc ? prims(it).some(o => distance(o, c) < ro) : surTexte(it, px))) { M[i] = []; vu = true; } } else if (!M[i]) { const m = mord(it, c, ro); if (m) { M[i] = m; vu = true; } } else M[i] = M[i].flatMap(x => { const m = mord(x, c, ro); if (m) vu = true; return m || [x]; }); }); if (vu) refait(); };
+  const frotte = px => { const c = toM(px), ro = RG / T.vue.k; let vu = false; O.forEach((it, i) => { if (entier(it)) { if (!M[i] && (it.t === 'text' ? surTexte(it, px) : it.cote ? API.surCote && API.surCote(it, px, RG) : prims(it).some(o => distance(o, c) < ro))) { M[i] = []; vu = true; } } else if (!M[i]) { const m = mord(it, c, ro); if (m) { M[i] = m; vu = true; } } else M[i] = M[i].flatMap(x => { const m = mord(x, c, ro); if (m) vu = true; return m || [x]; }); }); if (vu) refait(); };
   let appui = pocheSous(toM(p)) >= 0; if (!appui) frotte(p);               /* posée dans un pochage : un simple appui l'ôte, un frottement gomme les traits */
   return {
     bouge(n) { if (appui) { if (hyp(n, p) < 4) return; appui = false; frotte(p); } const d = hyp(n, q), k = Math.ceil(d / 5); for (let i = 1; i <= k; i++) frotte([q[0] + (n[0] - q[0]) * i / k, q[1] + (n[1] - q[1]) * i / k]); q = n; }, annule() { T.items = JSON.parse(avant); change(); }, pointe: () => q,
@@ -371,7 +402,7 @@ function gGomme(p) {
     fin() {
       if (appui) { T.items.splice(pocheSous(toM(p)), 1); valide(avant); return; }
       const k = T.vue.k, som = L => L.flatMap(prims).reduce((s, o) => s + longueur(o), 0), perdu = O.map((it, i) => M[i] ? som([it]) - som(M[i]) : 0), max = Math.max(0, ...perdu);
-      O.forEach((it, i) => { if (!M[i] || it.t === 'text' || it.bloc || perdu[i] * k > RG * 2.9 || max < perdu[i] * 1.5) return; const L = prims(it), a = debut(L[0]), b = fin(L[L.length - 1]), tient = q => M[i].some(x => x.pts.some(y => hyp(y, q) < 1e-7)); if (it.t === 'circle' || it.closed || tient(a) && tient(b)) M[i] = null; });
+      O.forEach((it, i) => { if (!M[i] || entier(it) || perdu[i] * k > RG * 2.9 || max < perdu[i] * 1.5) return; const L = prims(it), a = debut(L[0]), b = fin(L[L.length - 1]), tient = q => M[i].some(x => x.pts.some(y => hyp(y, q) < 1e-7)); if (it.t === 'circle' || it.closed || tient(a) && tient(b)) M[i] = null; });
       O.forEach((it, i) => { if (M[i]) M[i] = M[i].filter(x => som([x]) * k > 3); });
       if (T.aimant) { const reste = O.map((it, i) => (M[i] || [it]).flatMap(prims)); O.forEach((it, i) => { if (!M[i]) return; const autres = reste.flatMap((x, j) => j === i ? [] : x).concat(dessous());
         M[i] = M[i].map(it => { const n = it.pts.length, N = copie(it); let ok = false;
@@ -394,7 +425,7 @@ function symbole(M, a, c, ep, n) {
   else { const e = Math.max(ep, .12) / 2, q = e * .4; P = [at(0, e), at(w, e), at(w, -e), at(0, -e), at(0, e)].concat(M.s === 'glisse' ? [at(0, q), at(r, q), at(r, -q), at(w, -q)] : M.s === 'vitre2' ? [at(0, 0), at(r, 0), at(r, q), at(r, -q), at(r, 0), at(w, 0)] : [at(0, 0), at(w, 0)]); p = [0, 1, 3, 2]; }
   const it = { t: 'line', pts: P.map(m => [+m[0].toFixed(5), +m[1].toFixed(5)]), col: ENCRE, lw: .94, ls: 'plain', arr: 0, floor: avecEtage(annotFloor), bloc: { m: M.id, p } }; if (B) it.bulge = B; if (b != null) it.bloc.b = b; return it;
 }
-const murable = it => simple(it) && !it.main && it.ls !== 'dash';
+const murable = it => simple(it) && !it.main && (!it.ls || it.ls === 'plain');
 /* le mur sous le point m : un trait, ses deux faces s'il en a deux, ou un mur du bâtiment ouvert ; ramené à son axe */
 function murSous(m) {
   const C = []; T.items.forEach(it => { if (murable(it)) prims(it).forEach(p => { if (!p.r) C.push({ a: [p.x1, p.z1], b: [p.x2, p.z2], ep: 0 }); }); }); const nT = C.length; if (T.plan && SRC) C.push(...SRC.murs);
@@ -442,10 +473,10 @@ function gBloc(p) {
 function fantome(g, B) { g.save(); if (B.faux) g.globalAlpha = .4; trace(g, { ...B.it, col: B.faux ? ENCRE : '#d95f0e', lw: 1.8 }); g.restore(); }
 
 /* ==================== pocher : remplir une zone fermée ==================== */
-const MOTIFS = { noir: 'Noir', gris: 'Gris', hach: 'Hachures' };
+const MOTIFS = { noir: 'Noir', gris: 'Gris', hach: 'Hachures', crois: 'Hachures croisées', carr: 'Carrelage', parq: 'Parquet', chev: 'Chevron' };
 /* des motifs que BPO sait déjà dessiner et modifier ; les hachures gardent 1,6 mm d'écart sur le papier, à l'échelle du moment */
-const motif = m => m === 'hach' ? { pat: 'lignes', sub: 'simple', sp: Math.max(2, Math.round(160 * MM / T.vue.k)), ang: 135, lw: 1, op: 1 } : { pat: 'gris', sub: '100', op: m === 'gris' ? .35 : 1 };
-const memeMotif = (a, b) => a.pat === b.pat && (a.pat !== 'gris' || a.op === b.op), encre = () => ({ ...style(), lw: .5, ls: 'plain', hf: motif(T.motif) });
+const motif = m => m === 'hach' || m === 'crois' ? { pat: 'lignes', sub: m === 'hach' ? 'simple' : 'croisees', sp: Math.max(2, Math.round((m === 'hach' ? 160 : 220) * MM / T.vue.k)), ang: 135, lw: 1, op: 1 } : m === 'carr' ? { pat: 'carrelage', sub: '', sp: 30, sp2: 0, ang: 0, lw: 1, op: .85 } : m === 'parq' ? { pat: 'parquet', sub: 'droit', sp: 12, len: 90, ang: 0, lw: 1, op: .85 } : m === 'chev' ? { pat: 'parquet', sub: 'chevron', sp: 9, len: 45, ang: 0, lw: 1, op: .85 } : { pat: 'gris', sub: '100', op: m === 'gris' ? .35 : 1 };
+const memeMotif = (a, b) => a.pat === b.pat && (a.pat === 'gris' ? a.op === b.op : (a.sub || '') === (b.sub || '')), encre = () => ({ ...style(), lw: .5, ls: 'plain', hf: motif(T.motif) });
 let gZ = null, gV = -1, gK = 0;
 /* le dessin découpé en zones ; un jeu de quelques pixels, 12 cm au plus, n'ouvre pas une zone */
 function zones() { if (!gZ || gV !== T.v || gK !== T.vue.k) { gV = T.v; gK = T.vue.k; gZ = API.graphe(T.items, Math.min(10 / gK, .12), Math.min(14 / gK, .3)); } return gZ; }
@@ -467,8 +498,9 @@ function peintZone(g, p) {
   if (!z) { trace(g, { ...T.items[i], col: '#d95f0e', lw: 2 }); (T.items[i].holes || []).forEach((h, n) => trace(g, { t: 'line', closed: 1, pts: h, bulge: T.items[i].holeBulge && T.items[i].holeBulge[n] || undefined, col: '#d95f0e', lw: 2 })); return; }
   g.save(); g.beginPath(); tour(z.pts); z.trous.forEach(t => tour(t.pts)); g.fillStyle = 'rgba(217,95,14,.42)'; g.fill('evenodd'); g.restore();
 }
+const TRAMES = { hach: 'width="5" height="5" patternTransform="rotate(45)"><path d="M0 0V5"/>', crois: 'width="6" height="6" patternTransform="rotate(45)"><path d="M0 0V6M0 0H6"/>', carr: 'width="9" height="9"><path d="M0 0V9M0 0H9"/>', parq: 'width="22" height="10"><path d="M0 0H22M0 5H22M2 0V5M13 5V10"/>', chev: 'width="12" height="6"><path d="M0 6L6 0L12 6"/>' };
 /* un angle de mur sur du papier, rempli du motif */
-const echantillon = m => '<svg viewBox="0 0 84 60" aria-hidden="true" style="stroke:' + ENCRE + '">' + (m === 'hach' ? '<pattern id="tdHach" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><path d="M0 0V5"/></pattern>' : '') + '<path d="M0 0H84V60H0Z" style="fill:#f3f3ef;stroke:none"/><path d="M16 60V14H84M34 60V32H84" style="fill:none"/><path d="M16 60V14H84V32H34V60Z" style="stroke:none;fill:' + (m === 'hach' ? 'url(#tdHach)' : m === 'gris' ? '#a5a6a5' : ENCRE) + '"/></svg>';
+const echantillon = m => '<svg viewBox="0 0 84 60" aria-hidden="true" style="stroke:' + encreDe(T.plume) + '">' + (TRAMES[m] ? '<pattern id="tdT' + m + '" patternUnits="userSpaceOnUse" ' + TRAMES[m] + '</pattern>' : '') + '<path d="M0 0H84V60H0Z" style="fill:#f3f3ef;stroke:none"/><path d="M16 60V14H84M34 60V32H84" style="fill:none"/><path d="M16 60V14H84V32H34V60Z" style="stroke:none;fill:' + (TRAMES[m] ? 'url(#tdT' + m + ')' : encreDe(T.plume)) + (m === 'gris' ? ';fill-opacity:.4' : '') + '"/></svg>';
 
 /* ==================== convertir en éléments BPO ==================== */
 let tConv = 0;
@@ -477,12 +509,12 @@ function analyse() {
   if (!CONV) return; const lw = parseFloat(el('ConvLw').value) || 0; let P = null; const lit = neuf => { try { return API.lire(T.items, { lw, sansContour: !neuf, zone: neuf ? null : SRC && SRC.zone }); } catch (e) { if (window.console) console.warn('table à dessin : lecture', e); return null; } };
   if (CONV.neuf == null) { P = lit(true); CONV.neuf = !ouvert() || !!(P && P.contour && usine()); if (!CONV.neuf) P = null; } if (!P) P = lit(CONV.neuf); CONV.plan = P; const n = CONV.neuf, M = modeles(), t = k => P ? P.ouvertures.filter(o => (M.find(m => m.id === o.m) || {}).kind === k).length : 0, e = P ? P.ecartes : {}, reste = (e.tiret || 0) + (e.main || 0) + (e.autre || 0) + (e.serie || 0) + (e.dehors || 0);
   el('ConvQuoi').hidden = !ouvert(); el('ConvNeuf').setAttribute('aria-pressed', n); el('ConvAjout').setAttribute('aria-pressed', !n);
-  const L = [['Surface au sol', P && P.contour ? nombre(P.aire, 1) + ' m²' : '–', !n], ['Façades', P && P.contour ? P.contour.length : 0, !n], ['Murs pochés', e.poches, !e.poches], ['Cloisons', P ? P.cloisons.length : 0], ['Portes', t('porte')], ['Fenêtres', t('fenetre')], ['Traits laissés de côté', reste, !reste]];
+  const L = [['Surface au sol', P && P.contour ? fmtArea(P.aire) : '–', !n], ['Façades', P && P.contour ? P.contour.length : 0, !n], ['Murs pochés', e.poches, !e.poches], ['Cloisons', P ? P.cloisons.length : 0], ['Portes', t('porte')], ['Fenêtres', t('fenetre')], ['Traits laissés de côté', reste, !reste]];
   el('ConvListe').innerHTML = L.filter(l => !l[2]).map(l => '<dt>' + l[0] + '</dt><dd>' + l[1] + '</dd>').join('');
   const rien = !P || (n ? !P.contour : !P.cloisons.length && !P.ouvertures.length), h = el('ConvMot'); h.textContent = !T.items.length ? 'Dessinez d’abord les murs : un trait pour l’axe, ou deux traits pour les deux faces.' : n && rien ? 'Aucun contour fermé. Refermez les murs extérieurs.' : n && !usine() ? 'La maison remplace le bâtiment en cours. « Annuler » le rétablit.' : rien ? 'Aucun mur ni aucune menuiserie à ajouter à ce niveau.' : ''; h.hidden = !h.textContent;
   el('ConvVa').disabled = rien; el('ConvVa').textContent = n ? 'Créer la maison' : 'Ajouter au bâtiment'; sale.papier = true;
 }
-function convertit(v) { CONV = v ? { neuf: null, plan: null } : null; el('Conv').hidden = !v; if (v) { el('Note').hidden = true; blocs(null); T.bloc = null; T.poche = false; const L = [...new Set(T.items.filter(i => i.t === 'line' && !i.bloc && !i.main && !i.hf).map(i => i.lw || 2))].sort((a, b) => a - b); el('ConvLw').innerHTML = '<option value="0">Tous les traits</option>' + L.slice(1).map(w => '<option value="' + w + '">' + nombre(w / MM) + ' mm +</option>').join(''); el('ConvTri').hidden = L.length < 2; analyse(); } sale.papier = sale.outils = true; etats(); }
+function convertit(v) { if (v && API.quitte) API.quitte(); CONV = v ? { neuf: null, plan: null } : null; el('Conv').hidden = !v; if (v) { el('Note').hidden = true; blocs(null); T.bloc = null; T.poche = false; const L = [...new Set(T.items.filter(i => i.t === 'line' && !i.bloc && !i.main && !i.hf).map(i => i.lw || 2))].sort((a, b) => a - b); el('ConvLw').innerHTML = '<option value="0">Tous les traits</option>' + L.slice(1).map(w => '<option value="' + w + '">' + nombre(w / MM) + ' mm +</option>').join(''); el('ConvTri').hidden = L.length < 2; analyse(); } sale.papier = sale.outils = true; etats(); }
 function construis() {
   if (!CONV || !CONV.plan) return; const n = CONV.neuf, P = CONV.plan, o = { neuf: n, etage: T.etage, murs: SRC ? SRC.murs : [] }; let R = null; ferme();
   try { R = API.applique(P, o); } catch (e) { if (window.console) console.error('table à dessin : conversion', e); avis(fr('La conversion n’a pas abouti. « Annuler » rétablit le bâtiment.')); return; }
@@ -500,10 +532,10 @@ let FAM = null;
 function vignette(M) { const w = M.w / 100, it = symbole(M, [0, 0], [w, 0], .14, [0, -1]), Q = prims(it).map(p => { const n = p.r ? 8 : 1, o = []; for (let i = 0; i <= n; i++) o.push(p.r ? surArc(p, p.t0 + p.dt * i / n) : i ? fin(p) : debut(p)); return o; }), Z = Q.flat(), x = Z.map(q => q[0]), y = Z.map(q => q[1]), W1 = w + .5, h = Math.max(...y) - Math.min(...y), H1 = Math.max(h + .1, W1 * .5), y0 = (Math.max(...y) + Math.min(...y) - H1) / 2;
   return '<svg viewBox="' + [-.25, y0, W1, H1].map(v => v.toFixed(3)).join(' ') + '" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M-.25 .07H0M-.25-.07H0M' + w + ' .07h.25M' + w + '-.07h.25"/><path vector-effect="non-scaling-stroke" d="' + Q.map(o => 'M' + o.map(q => q[0].toFixed(3) + ' ' + q[1].toFixed(3)).join('L')).join('') + '"/></svg>'; }
 function blocs(f) {
-  const b = el('Blocs'); FAM = f && FAM !== f ? f : null; b.hidden = !FAM; if (FAM) {
-    b.innerHTML = FAM === 'poche' ? '<p>Cliquez dans une zone fermée pour la remplir : entre les deux traits d’un mur, ou dans une pièce. Cliquez de nouveau pour la vider.</p><div>' + Object.keys(MOTIFS).map(m => '<button type="button" data-f="' + m + '" aria-pressed="' + (m === T.motif) + '">' + echantillon(m) + '<span>' + MOTIFS[m] + '</span></button>').join('') + '</div><button type="button" class="td-tous" data-f="">Tous les murs</button>'
-      : '<p>' + (FAM === 'porte' ? 'Choisissez, puis cliquez sur un trait ou sur un mur. Cliquez de nouveau dessus pour changer son sens.' : 'Choisissez, puis cliquez sur un trait ou sur un mur.') + '</p><div>' + modeles().filter(m => m.kind === FAM).map(m => '<button type="button" data-m="' + m.id + '">' + vignette(m) + '<span>' + m.l + '</span><small>' + m.w + ' cm</small></button>').join('') + '</div>';
-    const r = el(FAM === 'porte' ? 'Portes' : FAM === 'poche' ? 'Pocher' : 'Fenetres').getBoundingClientRect(), z = el('Table').getBoundingClientRect(); b.style.left = borne(r.left + r.width / 2 - z.left - b.offsetWidth / 2, 8, Math.max(8, W - b.offsetWidth - 8)) + 'px';
+  const b = el('Blocs'); FAM = f && FAM !== f ? f : null; b.hidden = !FAM; if (FAM) { cible(null);
+    const tir = API.tiroirs && API.tiroirs[FAM]; b.dataset.fam = FAM; b.innerHTML = tir ? tir.html() : FAM === 'poche' ? '<p>Cliquez dans une zone fermée pour la remplir : entre les deux traits d’un mur, ou dans une pièce. Cliquez de nouveau pour la vider.</p><div>' + Object.keys(MOTIFS).map(m => '<button type="button" data-f="' + m + '" aria-pressed="' + (m === T.motif) + '">' + echantillon(m) + '<span>' + MOTIFS[m] + '</span></button>').join('') + '</div><button type="button" class="td-tous" data-f="">Tous les murs</button>'
+      : '<p>' + (FAM === 'porte' ? 'Choisissez, puis cliquez sur un trait ou sur un mur. Cliquez de nouveau dessus pour changer son sens.' : 'Choisissez, puis cliquez sur un trait ou sur un mur.') + '</p><div>' + modeles().filter(m => m.kind === FAM).map(m => '<button type="button" data-m="' + m.id + '">' + vignette(m) + '<span>' + m.l + '</span><small>' + enClair(m.w / 100) + '</small></button>').join('') + '</div>';
+    const r = el(tir ? tir.ancre() : FAM === 'porte' ? 'Portes' : FAM === 'poche' ? 'Pocher' : 'Fenetres').getBoundingClientRect(), z = el('Table').getBoundingClientRect(); b.style.left = borne(r.left + r.width / 2 - z.left - b.offsetWidth / 2, 8, Math.max(8, W - b.offsetWidth - 8)) + 'px';
   } etats();
 }
 
@@ -511,25 +543,25 @@ function gFeuille(p) { const v = { ...T.vue }; return { bouge(q) { T.vue.x = v.x
 function bougeVue() { ramene(); sale.papier = sale.outils = true; ecrisEchelle(); demandePhoto(); }
 function echelle(k, p) { const m = toM(p); T.vue.k = borne(k, MM * 1000 / 10000, MM * 1000); const n = toM(p); T.vue.x += m[0] - n[0]; T.vue.z += m[1] - n[1]; bougeVue(); }
 
-const FAIT = { regle: gRegle, equerre: gEquerre, angle: gAngle, pointe: gPointe, mine: gMine, tete: gTete, gomme: gGomme, libre: gLibre, table: gFeuille, bloc: gBloc, poche: gPoche };
+const FAIT = { outil: (p, e) => API.outil.geste(p, e), grandir: gGrandir, regle: gRegle, equerre: gEquerre, angle: gAngle, pointe: gPointe, mine: gMine, tete: gTete, gomme: gGomme, libre: gLibre, table: gFeuille, bloc: gBloc, poche: gPoche };
 let espace = false, PINCE = null;
 function lePoint(e) { const r = el('Outils').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
 function appuie(e) {
   const p = lePoint(e), tact = e.pointerType === 'touch', s = sous(p, tact ? 1.6 : 1); e.preventDefault(); if (D.activeElement && D.activeElement !== D.body) D.activeElement.blur(); cible(null); dit(''); if (FAM) blocs(null);
   try { el('Outils').setPointerCapture(e.pointerId); } catch (x) { }
   /* deux doigts sur le papier : on déplace et on agrandit la feuille ; un doigt sur un instrument laisse l'autre main tracer */
-  if (tact && /^(libre|bord|gomme|table|bloc|poche)$/.test(s.q)) for (const [id, g] of G) if (g.tact && g.papier) { g.annule(); const a = g.p, v = { ...T.vue }; PINCE = { v, m0: [(a[0] + p[0]) / 2, (a[1] + p[1]) / 2], d0: hyp(a, p), q: { [id]: a, [e.pointerId]: p } }; const f = { bouge() { }, fin() { PINCE = null; }, annule() { PINCE = null; }, pince: true }; G.set(id, f); G.set(e.pointerId, { ...f }); return; }
-  let g; if (e.button === 1 || e.button === 2 || espace) g = gFeuille(p); else if (e.button) return; else if (s.q === 'bord') g = gTrait(s.b, p, e); else g = FAIT[s.q](p);
-  g.p = p; g.tact = tact; g.papier = /^(libre|bord|gomme|table|bloc|poche)$/.test(s.q); g.q = espace || e.button ? 'table' : s.q; G.set(e.pointerId, g); LIBRE = null; sale.outils = true; curseur();
+  if (tact && /^(libre|bord|gomme|table|bloc|poche|outil)$/.test(s.q)) for (const [id, g] of G) if (g.tact && g.papier) { g.annule(); const a = g.p, v = { ...T.vue }; PINCE = { v, m0: [(a[0] + p[0]) / 2, (a[1] + p[1]) / 2], d0: hyp(a, p), q: { [id]: a, [e.pointerId]: p } }; const f = { bouge() { }, fin() { PINCE = null; }, annule() { PINCE = null; }, pince: true }; G.set(id, f); G.set(e.pointerId, { ...f }); return; }
+  let g; if (e.button === 1 || e.button === 2 || espace) { g = gFeuille(p); if (e.button === 2 && T.outil) { const f = g.fin; g.fin = () => { f(); if (hyp(g.p, p) < 4) API.outil.termine(); }; } } else if (e.button) return; else if (s.q === 'bord') g = gTrait(s.b, p, e); else g = FAIT[s.q](p, e); if (!g) return;
+  g.p = p; g.tact = tact; g.papier = /^(libre|bord|gomme|table|bloc|poche|outil)$/.test(s.q); g.q = espace || e.button ? 'table' : s.q; G.set(e.pointerId, g); LIBRE = null; sale.outils = true; curseur();
 }
 function bouge(e) {
   const p = lePoint(e), g = G.get(e.pointerId); sale.outils = true;
-  if (!g) { if (e.pointerType !== 'touch') { LIBRE = { p, s: sous(p, 1) }; curseur(); } return; }
+  if (!g) { if (e.pointerType !== 'touch') { LIBRE = { p, s: sous(p, 1) }; if (LIBRE.s.q === 'outil') API.outil.survole(p, e); el('Outils').title = LIBRE.s.q === 'grandir' ? fr('Tirez pour agrandir l’équerre') : ''; curseur(); } return; }
   if (g.pince && PINCE) { PINCE.q[e.pointerId] = p; const [a, b] = Object.values(PINCE.q), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; Object.assign(T.vue, PINCE.v); T.vue.x -= (m[0] - PINCE.m0[0]) / T.vue.k; T.vue.z -= (m[1] - PINCE.m0[1]) / T.vue.k; echelle(PINCE.v.k * hyp(a, b) / Math.max(20, PINCE.d0), m); return; }
   g.p = p; g.bouge(p, e);
 }
-function lache(e, annule) { const g = G.get(e.pointerId); if (!g) return; G.delete(e.pointerId); if (g.pince) { for (const [id, h] of G) if (h.pince) G.delete(id); } g[annule ? 'annule' : 'fin'](); sale.outils = true; if (CIBLE) tCote = setTimeout(() => { if (!G.size && D.activeElement !== el('CoteVal')) cible(null); }, 6000); if (e.pointerType !== 'touch') { const p = lePoint(e); LIBRE = { p, s: sous(p, 1) }; } curseur(); }
-function curseur() { const g = [...G.values()][0], q = g ? g.q : LIBRE ? LIBRE.s.q : ''; el('Outils').style.cursor = espace || q === 'table' ? (g ? 'grabbing' : 'grab') : q === 'poche' ? 'crosshair' : /^(bord|libre|gomme|bloc)$/.test(q) ? 'none' : q === 'regle' ? 'ns-resize' : q === 'equerre' ? 'ew-resize' : g ? 'grabbing' : 'grab'; }
+function lache(e, annule) { const g = G.get(e.pointerId); if (!g) return; G.delete(e.pointerId); if (g.pince) { for (const [id, h] of G) if (h.pince) G.delete(id); } g[annule ? 'annule' : 'fin'](); sale.outils = true; if (CIBLE && !T.outil) tCote = setTimeout(() => { if (!G.size && D.activeElement !== el('CoteVal')) cible(null); }, 6000); if (e.pointerType !== 'touch') { const p = lePoint(e); LIBRE = { p, s: sous(p, 1) }; } curseur(); }
+function curseur() { const g = [...G.values()][0], q = g ? g.q : LIBRE ? LIBRE.s.q : ''; el('Outils').style.cursor = espace || q === 'table' ? (g ? 'grabbing' : 'grab') : q === 'outil' ? API.outil.curseur() : q === 'grandir' ? 'ns-resize' : q === 'poche' ? 'crosshair' : /^(bord|libre|gomme|bloc)$/.test(q) ? 'none' : q === 'regle' ? 'ns-resize' : q === 'equerre' ? 'ew-resize' : g ? 'grabbing' : 'grab'; }
 
 /* ==================== dessin ==================== */
 const sale = { fond: true, papier: true, outils: true };
@@ -537,6 +569,7 @@ const clair = () => R.classList.contains('cockpit') && R.classList.contains('ck-
 function chemin(g, Q) { g.moveTo(Q[0][0], Q[0][1]); for (let i = 1; i < Q.length; i++) g.lineTo(Q[i][0], Q[i][1]); g.closePath(); }
 function pave(g, x, y, w, h, a, b) { const r = a, s = b == null ? a : b; g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - s, y); g.arcTo(x + w, y, x + w, y + s, s); g.lineTo(x + w, y + h - s); g.arcTo(x + w, y + h, x + w - s, y + h, s); g.lineTo(x + r, y + h); g.arcTo(x, y + h, x, y + h - r, r); g.lineTo(x, y + r); g.arcTo(x, y, x + r, y, r); g.closePath(); }   /* a : rayon à gauche, b : à droite */
 function trace(g, it) {
+  if (it.ls && it.ls !== 'plain' && it.ls !== 'dash') return traceBPO(g, [it]);                      /* double, zigzag, ondulé, nuage : le trait de BPO */
   g.save(); g.strokeStyle = it.col; g.lineWidth = it.lw; g.lineCap = it.ls === 'dash' ? 'butt' : 'round'; g.lineJoin = 'round'; if (it.ls === 'dash') g.setLineDash([9, 5]); g.beginPath(); let q = null;
   prims(it).forEach(p => { const a = toE(debut(p)); if (!q || hyp(a, q) > .01) g.moveTo(a[0], a[1]); if (p.r) { const c = toE([p.cx, p.cz]); g.arc(c[0], c[1], p.r * T.vue.k, p.t0, p.t0 + p.dt, p.dt < 0); } else g.lineTo(...toE([p.x2, p.z2])); q = toE(fin(p)); });
   g.stroke(); g.restore();
@@ -562,8 +595,9 @@ function peintPapier() {
   const g = el('Papier').getContext('2d'), k = T.vue.k; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.save(); g.beginPath(); g.rect(P.x, P.y, P.w, P.h); g.clip();
   const d = g.createLinearGradient(P.x, P.y, P.x + P.w * .3, P.y + P.h); d.addColorStop(0, '#f9f9f6'); d.addColorStop(1, '#ebebe6'); g.fillStyle = d; g.fillRect(P.x, P.y, P.w, P.h);
   /* papier millimétré */
-  const a = toM([P.x, P.y]), b = toM([P.x + P.w, P.y + P.h]), base = [.001, .01, .1, 1, 10].find(s => s * k >= 6) || 100;
-  [[base, .07, .6], [base * 5, .12, .7], [base * 10, .22, .9]].forEach(([s, o, l]) => { g.strokeStyle = 'rgba(58,74,92,' + o + ')'; g.lineWidth = l; g.beginPath(); for (let i = Math.ceil(a[0] / s); i * s <= b[0]; i++) { const x = Math.round(toE([i * s, 0])[0]) + .5; g.moveTo(x, P.y); g.lineTo(x, P.y + P.h); } for (let i = Math.ceil(a[1] / s); i * s <= b[1]; i++) { const y = Math.round(toE([0, i * s])[1]) + .5; g.moveTo(P.x, y); g.lineTo(P.x + P.w, y); } g.stroke(); });
+  const a = toM([P.x, P.y]), b = toM([P.x + P.w, P.y + P.h]), base = imp() ? [[1 / 8, 4, 8], [1, 6, 12], [12, 5, 10], [120, 5, 10]].find(t => t[0] * PO * k >= 6) || [1200, 5, 10] : [[.001, .01, .1, 1, 10].find(s => s * k >= 6) || 100, 5, 10], fin1 = imp() ? base[0] * PO : base[0];
+  [[fin1, .07, .6], [fin1 * base[1], .12, .7], [fin1 * base[2], .22, .9]].forEach(([s, o, l]) => { g.strokeStyle = 'rgba(58,74,92,' + o + ')'; g.lineWidth = l; g.beginPath(); for (let i = Math.ceil(a[0] / s); i * s <= b[0]; i++) { const x = Math.round(toE([i * s, 0])[0]) + .5; g.moveTo(x, P.y); g.lineTo(x, P.y + P.h); } for (let i = Math.ceil(a[1] / s); i * s <= b[1]; i++) { const y = Math.round(toE([0, i * s])[1]) + .5; g.moveTo(P.x, y); g.lineTo(P.x + P.w, y); } g.stroke(); });
+  if (API.fond) API.fond(g);
   if (T.plan && SRC) {
     if (FOTO) { const p = toE([FOTO.x, FOTO.z]), s = k / FOTO.q; g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = .46; g.imageSmoothingQuality = 'high'; g.drawImage(FOTO.cv, p[0], p[1], FOTO.cv.width * s, FOTO.cv.height * s); g.restore(); }
     if (SRC.coupe != null || !FOTO) { g.strokeStyle = 'rgba(62,78,96,.62)'; g.lineWidth = 1; g.beginPath(); SRC.seg.forEach(s => { g.moveTo(...toE([s.x1, s.z1])); g.lineTo(...toE([s.x2, s.z2])); }); g.stroke(); }
@@ -585,9 +619,9 @@ function grave(g, t, x, y, s, gros, coul) { g.save(); g.translate(x, y); g.font 
 function vis(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, TAU); const d = g.createRadialGradient(x - r / 3, y - r / 3, 1, x, y, r); d.addColorStop(0, '#f4f5f6'); d.addColorStop(1, '#7f858c'); g.fillStyle = d; g.fill(); g.strokeStyle = '#2a2d31'; g.lineWidth = 1; g.stroke(); g.beginPath(); g.moveTo(x - r * .6, y - r * .3); g.lineTo(x + r * .6, y + r * .3); g.stroke(); }
 /* graduations au pas de l'échelle, chiffrées en mètres ; n : vers l'intérieur */
 function gradue(g, a, u, n, L, orig, chiffres, coul) {
-  const k = T.vue.k, s = [.001, .01, .1, 1, 10].find(q => q * k >= 5) || 100; g.save(); g.strokeStyle = coul || GRAVE; g.lineWidth = .9; g.beginPath(); const i0 = Math.ceil(-orig / s), i1 = Math.floor((L / k - orig) / s), C = [];
-  for (let i = i0; i <= i1; i++) { const t = (i * s + orig) * k, h = i % 10 ? i % 5 ? 5 : 8 : 12, x = a[0] + t * u[0], y = a[1] + t * u[1]; g.moveTo(x, y); g.lineTo(x + n[0] * h, y + n[1] * h); if (!(i % 10) && chiffres && t > 8 && t < L - 8) C.push([Math.abs(i * s), x + n[0] * 21, y + n[1] * 21]); }
-  g.stroke(); g.restore(); C.forEach(([v, x, y]) => grave(g, nombre(v, s < .01 ? 2 : s < .1 ? 1 : 0), x, y, 13, 500, coul));
+  const k = T.vue.k, us = imp() ? [[1 / 8, 4, 8, 1, '"'], [1, 6, 12, 12, "'"], [12, 5, 10, 12, "'"], [120, 5, 10, 12, "'"]].find(q => q[0] * PO * k >= 5) || [1200, 5, 10, 12, "'"] : null, s = us ? us[0] * PO : [.001, .01, .1, 1, 10].find(q => q * k >= 5) || 100, n5 = us ? us[1] : 5, n10 = us ? us[2] : 10; g.save(); g.strokeStyle = coul || GRAVE; g.lineWidth = .9; g.beginPath(); const i0 = Math.ceil(-orig / s), i1 = Math.floor((L / k - orig) / s), C = [];
+  for (let i = i0; i <= i1; i++) { const t = (i * s + orig) * k, h = i % n10 ? i % n5 ? 5 : 8 : 12, x = a[0] + t * u[0], y = a[1] + t * u[1]; g.moveTo(x, y); g.lineTo(x + n[0] * h, y + n[1] * h); if (!(i % n10) && chiffres && t > 8 && t < L - 8) C.push([Math.abs(i * s), x + n[0] * 21, y + n[1] * 21]); }
+  g.stroke(); g.restore(); C.forEach(([v, x, y]) => grave(g, us ? Math.round(v / PO / us[3]) + us[4] : nombre(v, s < .01 ? 2 : s < .1 ? 1 : 0), x, y, 13, 500, coul));
 }
 /* le bord qu'on longe s'allume */
 function allume(g, b) { if (!b) return; g.save(); g.strokeStyle = ORANGE; g.lineWidth = 2; g.beginPath(); g.moveTo(b.a[0], b.a[1]); g.lineTo(b.a[0] + b.u[0] * b.L, b.a[1] + b.u[1] * b.L); g.stroke(); g.restore(); }
@@ -609,12 +643,18 @@ function peintEquerre(g) {
   acrylique(g, e.polys[0], e.trou, 5); const f = e.f, S = e.S; gradue(g, e.bords[0].a, e.bords[0].u, [e.g, 0], e.H1, 0, false);
   const a = Math.round(Math.atan2(e.H1, e.W1) * DEG), m = S * .075; grave(g, a + '°', ...f([e.W1 - S * (a > 50 ? .17 : a < 40 ? .36 : .25), m]), 16, 600); grave(g, (90 - a) + '°', ...f([m * 1.15, e.H1 - S * (a > 50 ? .36 : a < 40 ? .17 : .25)]), 16, 600); grave(g, 'BPO', ...f([e.W1 * .36, m]), 13, 500);
 }
+/* le point chaud : une pastille orange à double flèche, au sommet */
+function peintChaud(g) {
+  const e = geoEq(); if (!e) return; const [x, y] = e.chaud.p, u = e.chaud.u, vif = LIBRE && LIBRE.s.q === 'grandir' || [...G.values()].some(k => k.q === 'grandir'), r = vif ? 12 : 10, a = r * .62, h = 3.2;
+  g.save(); g.shadowColor = 'rgba(8,12,18,.5)'; g.shadowBlur = 6; g.shadowOffsetY = 2; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = ORANGE; g.fill(); g.restore();
+  g.save(); g.translate(x, y); g.rotate(Math.atan2(u[1], u[0])); g.strokeStyle = '#1c0d02'; g.lineWidth = 1.8; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(-a, 0); g.lineTo(a, 0); g.moveTo(a - h, -h); g.lineTo(a, 0); g.lineTo(a - h, h); g.moveTo(h - a, -h); g.lineTo(-a, 0); g.lineTo(h - a, h); g.stroke(); g.restore();
+}
 function peintCompas(g) {
   if (!T.compas.on) return; const { A, B, H: K, L } = geoCompas(), jambe = (q, mine) => {
     const u = [(q[0] - K[0]) / L, (q[1] - K[1]) / L], n = [-u[1], u[0]], at = (s, w) => [K[0] + u[0] * s + n[0] * w, K[1] + u[1] * s + n[1] * w], c = L - 34, Q = [at(4, -5), at(4, 5), at(c, 4), at(c, -4)];
     g.save(); g.translate(5, 7); g.globalAlpha = .28; g.fillStyle = '#0c1016'; g.beginPath(); chemin(g, Q); g.fill(); g.lineWidth = 2; g.strokeStyle = '#0c1016'; g.beginPath(); g.moveTo(...at(c, 0)); g.lineTo(q[0] - 4, q[1] - 5); g.stroke(); g.restore();
     const d = g.createLinearGradient(...at(L / 2, -5), ...at(L / 2, 5)); d.addColorStop(0, '#5a5f66'); d.addColorStop(.45, '#2a2d31'); d.addColorStop(1, '#101113'); g.fillStyle = d; g.beginPath(); chemin(g, Q); g.fill(); g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = .8; g.stroke();
-    g.fillStyle = '#a9aeb4'; g.beginPath(); chemin(g, [at(c - 6, -5), at(c - 6, 5), at(c + 10, 4), at(c + 10, -4)]); g.fill(); g.beginPath(); chemin(g, mine ? [at(c + 10, -3), at(c + 10, 3), at(L, 0)] : [at(c + 10, -1.4), at(c + 10, 1.4), at(L, 0)]); g.fillStyle = mine ? '#1b1d22' : '#5b6067'; g.fill(); if (mine) { g.fillStyle = bague(); g.beginPath(); chemin(g, [at(c, -5), at(c, 5), at(c + 5, 4.6), at(c + 5, -4.6)]); g.fill(); }
+    g.fillStyle = '#a9aeb4'; g.beginPath(); chemin(g, [at(c - 6, -5), at(c - 6, 5), at(c + 10, 4), at(c + 10, -4)]); g.fill(); g.beginPath(); chemin(g, mine ? [at(c + 10, -3), at(c + 10, 3), at(L, 0)] : [at(c + 10, -1.4), at(c + 10, 1.4), at(L, 0)]); g.fillStyle = mine ? encreDe(T.plume) : '#5b6067'; g.fill(); if (mine) { g.fillStyle = bague(); g.beginPath(); chemin(g, [at(c, -5), at(c, 5), at(c + 5, 4.6), at(c + 5, -4.6)]); g.fill(); }
   };
   const t = .52, a = [K[0] + (A[0] - K[0]) * t, K[1] + (A[1] - K[1]) * t], b = [K[0] + (B[0] - K[0]) * t, K[1] + (B[1] - K[1]) * t]; g.strokeStyle = '#a9aeb4'; g.lineWidth = 3; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); g.save(); g.setLineDash([1.5, 1.5]); g.strokeStyle = '#3a3e44'; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); g.restore();
   jambe(A, false); jambe(B, true); vis(g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 7);
@@ -624,15 +664,16 @@ function peintCompas(g) {
 const bague = () => (PLUMES.find(x => x[0] === T.plume) || PLUMES[3])[1];
 function peintPlume(g, p) {
   const L = 128; g.save(); g.translate(p[0], p[1]); g.save(); g.translate(5, 9); g.rotate(.98); g.globalAlpha = .2; g.fillStyle = '#0c1016'; g.fillRect(12, -5, L, 11); g.restore(); g.rotate(.86);
-  g.fillStyle = '#7f858c'; g.fillRect(0, -Math.max(.6, T.plume * 1.6), 13, Math.max(1.2, T.plume * 3.2)); g.fillStyle = '#d6d9dc'; g.beginPath(); g.moveTo(9, -2); g.lineTo(24, -5); g.lineTo(24, 5); g.lineTo(9, 2); g.fill(); g.fillStyle = bague(); g.fillRect(24, -6, 9, 12); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = .6; g.strokeRect(24, -6, 9, 12);
+  g.fillStyle = T.coul[T.plume] || '#7f858c'; g.fillRect(0, -Math.max(.6, T.plume * 1.6), 13, Math.max(1.2, T.plume * 3.2)); g.fillStyle = '#d6d9dc'; g.beginPath(); g.moveTo(9, -2); g.lineTo(24, -5); g.lineTo(24, 5); g.lineTo(9, 2); g.fill(); g.fillStyle = bague(); g.fillRect(24, -6, 9, 12); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = .6; g.strokeRect(24, -6, 9, 12);
   const d = g.createLinearGradient(0, -6.5, 0, 6.5); d.addColorStop(0, '#4b4f55'); d.addColorStop(.3, '#83888f'); d.addColorStop(.5, '#2b2e32'); d.addColorStop(1, '#131416'); g.fillStyle = d; pave(g, 33, -6.5, L - 33, 13, 0, 5); g.fill(); g.restore();
 }
 function peintGomme(g, p) { g.save(); g.translate(p[0], p[1]); g.beginPath(); g.arc(0, 0, RG, 0, TAU); g.strokeStyle = 'rgba(27,29,34,.7)'; g.lineWidth = 1; g.setLineDash([3, 3]); g.stroke(); g.setLineDash([]); g.rotate(.7); g.shadowColor = 'rgba(8,12,18,.45)'; g.shadowBlur = 7; g.shadowOffsetY = 4; g.fillStyle = '#f1f1ed'; pave(g, 6, -13, 34, 26, 7, 0); g.fill(); g.fillStyle = '#1f2125'; pave(g, 40, -13, 26, 26, 0, 5); g.fill(); g.restore(); }
 let dernier = null;                                                      /* le bord que montre le cadran */
 function peintOutils() {
-  const g = el('Outils').getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.save(); g.beginPath(); g.rect(P.x, P.y, P.w, P.h); g.clip(); G.forEach(x => { if (x.dessine) x.dessine(g); }); g.restore();
+  const g = el('Outils').getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.save(); g.beginPath(); g.rect(P.x, P.y, P.w, P.h); g.clip(); G.forEach(x => { if (x.dessine) x.dessine(g); }); if (T.outil) API.outil.dessine(g); g.restore();
+  if (T.outil) { const d = API.outil.direction(); cadran(d ? { u: d } : null); return; }                 /* outil au point : les instruments sont rangés */
   let actif = null; G.forEach(x => { if (x.b) actif = x.b; }); if (!actif && LIBRE && !G.size && !espace && LIBRE.s.q === 'bord') actif = sous(LIBRE.p, 1).b;
-  peintRegle(g); if (actif && /haut|bas/.test(actif.nom)) allume(g, actif); peintEquerre(g); if (actif && !/haut|bas/.test(actif.nom)) allume(g, actif); peintCompas(g);
+  peintRegle(g); if (actif && /haut|bas/.test(actif.nom)) allume(g, actif); peintEquerre(g); if (actif && !/haut|bas/.test(actif.nom)) allume(g, actif); if (!T.gomme && !T.poche && !T.bloc) peintChaud(g); peintCompas(g);
   const main = p => T.gomme ? peintGomme(g, p) : peintPlume(g, p); G.forEach(x => { if (x.pointe && !x.tact) main(x.pointe()); });
   if (LIBRE && !G.size && !espace) { const s = LIBRE.s; if (s.q === 'bord' && actif) { const o = surBord(actif, LIBRE.p), p = toE([o.a[0] + o.s * o.u[0], o.a[1] + o.s * o.u[1]]); if (o.cale) anneau(g, p); main(p); } else if (s.q === 'libre' || s.q === 'gomme') main(LIBRE.p); else if (s.q === 'poche') peintZone(g, LIBRE.p); else if (s.q === 'bloc') { const i = blocSous(toM(LIBRE.p)); if (i >= 0) trace(g, { ...T.items[i], col: '#d95f0e', lw: 2.4 }); else fantome(g, situe(LIBRE.p, modele(T.bloc))); } }
   const e = geoEq(); cadran(actif || (e ? e.bords[e.bords.length - 1] : null));
@@ -646,28 +687,28 @@ function taillePlanche() {
 }
 
 /* ==================== tableau de bord ==================== */
-function ecrisEchelle() { const n = MM * 1000 / T.vue.k, s = el('Echelle'), v = String(Math.round(n * 10) / 10); let o = el('EchelleLibre'); if (ECHELLES.some(e => Math.abs(e / n - 1) < .004)) { if (o) o.remove(); s.value = String(ECHELLES.find(e => Math.abs(e / n - 1) < .004)); return; } if (!o) { o = D.createElement('option'); o.id = 'tdEchelleLibre'; s.appendChild(o); } const t = n < 10 ? v : String(Math.round(n)); o.value = t; o.textContent = '1:' + t.replace('.', ','); s.value = t; }
+function ecrisEchelle() { const n = MM * 1000 / T.vue.k, s = el('Echelle'), v = String(Math.round(n * 10) / 10); let o = el('EchelleLibre'); if (s.dataset.us !== String(imp())) { s.dataset.us = imp(); s.innerHTML = echelles().map(([e, t]) => '<option value="' + e + '">' + t + '</option>').join(''); o = null; } const juste = echelles().find(([e]) => Math.abs(e / n - 1) < .004); if (juste) { if (o) o.remove(); s.value = String(juste[0]); return; } if (!o) { o = D.createElement('option'); o.id = 'tdEchelleLibre'; s.appendChild(o); } const t = n < 10 ? v : String(Math.round(n)); o.value = t; o.textContent = '1:' + t.replace('.', ','); s.value = t; }
 function etats() {
-  const on = (i, v) => el(i).setAttribute('aria-pressed', !!v); PLUMES.forEach(([e], i) => on('Plume' + i, !T.gomme && !T.bloc && !T.poche && e === T.plume)); on('Gomme', T.gomme); on('Pocher', T.poche); const fb = T.bloc && (modele(T.bloc) || {}).kind; on('Portes', FAM ? FAM === 'porte' : fb === 'porte'); on('Fenetres', FAM ? FAM === 'fenetre' : fb === 'fenetre'); el('Convertit').setAttribute('aria-expanded', !!CONV); on('Tiret', T.ls === 'dash'); ['45', '60', 'var'].forEach(t => on('Eq' + t, T.eq.type === t)); on('Compas', T.compas.on); on('Aimant', T.aimant); on('Plan', T.plan); el('Aide').setAttribute('aria-expanded', !el('Note').hidden);
-  el('Retourne').disabled = !T.eq.type; el('Bascule').disabled = T.eq.type !== '60'; el('Annule').disabled = !T.n; el('Refait').disabled = !T.r; el('Neuve').disabled = !effacables().length;
+  const on = (i, v) => el(i).setAttribute('aria-pressed', !!v); PLUMES.forEach(([e], i) => { on('Plume' + i, !T.gomme && !T.bloc && !T.poche && e === T.plume); el('Plume' + i).style.setProperty('--encre', T.coul[e] || 'currentColor'); el('Plume' + i).classList.toggle('td-teint', !!T.coul[e]); }); on('Gomme', T.gomme); on('Pocher', T.poche); const fb = T.bloc && (modele(T.bloc) || {}).kind; on('Portes', FAM ? FAM === 'porte' : fb === 'porte'); on('Fenetres', FAM ? FAM === 'fenetre' : fb === 'fenetre'); el('Convertit').setAttribute('aria-expanded', !!CONV); on('Tiret', T.ls === 'dash'); ['45', '60', 'var'].forEach(t => on('Eq' + t, T.eq.type === t)); on('Compas', T.compas.on); on('Aimant', T.aimant); on('Plan', T.plan); el('Aide').setAttribute('aria-expanded', !el('Note').hidden);
+  if (API.etatsOutils) API.etatsOutils(on, FAM); el('Bascule').disabled = T.eq.type !== '60'; el('Annule').disabled = !T.n; el('Refait').disabled = !T.r; el('Neuve').disabled = !effacables().length;
 }
 /* « Tout effacer » ne touche qu'aux traits propres à ce niveau : ceux que BPO montre à tous les étages restent */
 function effacables() { const f = avecEtage(annotFloor); return T.items.filter(i => MODE !== 'immeuble' || i.floor === f); }
 const clic = (i, f) => el(i).addEventListener('click', () => { f(); sale.outils = true; etats(); garde(); });
-function sortCompas() { const c = T.compas; c.on = !c.on; if (!c.on) return cible(null); if (!dansPapier(toE([c.x, c.z]))) { const m = toM([P.x + P.w * .5, P.y + P.h * .6]).map(arrondi); c.x = m[0]; c.z = m[1]; } const r = c.r * T.vue.k; if (r < 40 || r > P.w * .45) c.r = arrondi(110 / T.vue.k); }
+function sortCompas() { const c = T.compas, outil = T.outil; if (API.quitte) API.quitte(); if (outil && c.on) return; c.on = !c.on; if (!c.on) return cible(null); if (!dansPapier(toE([c.x, c.z]))) { const m = toM([P.x + P.w * .5, P.y + P.h * .6]).map(arrondi); c.x = m[0]; c.z = m[1]; } const r = c.r * T.vue.k; if (r < 40 || r > P.w * .45) c.r = arrondi(110 / T.vue.k); }
 function centre() {
-  const b = SRC && SRC.bb || { x0: -5, z0: -3.5, x1: 5, z1: 3.5 }, w = Math.max(.02, b.x1 - b.x0), h = Math.max(.02, b.z1 - b.z0), k = Math.min(P.w / w, P.h / h) * .94, n = ECHELLES.find(s => MM * 1000 / s <= k) || 10000;
+  const b = SRC && SRC.bb || { x0: -5, z0: -3.5, x1: 5, z1: 3.5 }, w = Math.max(.02, b.x1 - b.x0), h = Math.max(.02, b.z1 - b.z0), k = Math.min(P.w / w, P.h / h) * .94, n = (echelles().find(([s]) => MM * 1000 / s <= k) || [10000])[0];
   T.vue.k = MM * 1000 / n; T.vue.x = (b.x0 + b.x1) / 2; T.vue.z = (b.z0 + b.z1) / 2; bougeVue();
 }
 function rangeOutils() { const a = toM([P.x + P.w * .36, P.y + P.h * .66]).map(arrondi); T.eq.x = a[0]; T.regle.z = a[1]; T.compas.on = false; const c = toM([P.x + P.w * .5, P.y + P.h * .5]).map(arrondi); T.compas.x = c[0]; T.compas.z = c[1]; T.compas.a = 0; ramene(); }
-function regleAngle(a, miroir) { T.eq.type = 'var'; if (miroir != null) T.eq.miroir = miroir; T.eq.ang = borne(Math.round(a), 2, 90); sale.outils = true; etats(); }
+function regleAngle(a, miroir) { if (API.quitte) API.quitte(); if (T.eq.type !== 'var') { T.eq.pas = 0; T.eq.cache = null; } T.eq.type = 'var'; if (miroir != null) T.eq.miroir = miroir; T.eq.ang = borne(Math.round(a), 2, 90); sale.outils = true; etats(); }
 
 /* icônes au trait du Cockpit */
 const IC = {
   annule: '<path d="M8 5 3.5 9.5 8 14M4 9.5h10.5a5 5 0 0 1 0 10H9"/>', refait: '<path d="m16 5 4.5 4.5L16 14M20 9.5H9.5a5 5 0 0 0 0 10H15"/>',
   tiret: '<path d="M3 12h4M10 12h4M17 12h4"/>', pocher: '<path d="M3.5 7h17v10h-17zM3.5 12l5-5M5.5 17l10-10M12.5 17l8-8M18 17l2.5-2.5"/>', gomme: '<path d="m8 20-4.3-4.3a1.5 1.5 0 0 1 0-2.1L13 4.3a1.5 1.5 0 0 1 2.1 0l4.6 4.6a1.5 1.5 0 0 1 0 2.1L10.7 20zM8.4 8.9l6.7 6.7M10 20h10"/>',
   eq45: '<path d="M5 20V5l15 15zM8.5 16.5v-3l3 3z"/>', eq60: '<path d="M6.5 21V3l10.5 18zM9.5 18v-4.5l2.6 4.5z"/>', eqvar: '<path d="M4 20h16M4 20 16.5 6M12.5 20a8.5 8.5 0 0 0-2.2-5.9"/>',
-  retourne: '<path d="M12 3v18M9 7 3 17h6zM15 7l6 10h-6z"/>', bascule: '<path d="M4 20V9.5L11 20zM12 5a8 8 0 0 1 7.5 7.5M19.5 12.5l-2.8-2M19.5 12.5l2-2.8"/>',
+  bascule: '<path d="M4 20V9.5L11 20zM12 5a8 8 0 0 1 7.5 7.5M19.5 12.5l-2.8-2M19.5 12.5l2-2.8"/>',
   compas: '<circle cx="12" cy="4.5" r="1.8"/><path d="M11.3 6.2 6 20.5M12.7 6.2 18 20.5M8.3 14.5a8 8 0 0 0 7.4 0"/>', plan: '<path d="M4 4h16v16H4zM4 13h6M10 4v5M14 20v-7h6"/>',
   porte: '<path d="M3 20h3M18 20h3M6 20V8a12 12 0 0 1 12 12"/>', fenetre: '<path d="M2.5 12H5M19 12h2.5M5 8.5h14v7H5zM5 12h14"/>', convertit: '<path d="M3.5 20V9L12 4l8.5 5v11zM9.5 20v-6h5v6"/>',
   aimant: '<path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4"/>', neuve: '<path d="M6 3h8l4 4v14H6zM14 3v4h4M9.8 12l4.4 4.4M14.2 12l-4.4 4.4"/>',
@@ -695,6 +736,7 @@ const CSS = [
   '#tdMot{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:calc(100% - 32px);padding:9px 14px;border:1px solid var(--ln);border-radius:8px;background:var(--pn);color:var(--tx);font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.35)}',
   '#tdCote{position:absolute;display:flex;align-items:baseline;gap:6px;padding:6px 11px;border:1px solid var(--ln);border-radius:8px;background:var(--pn);color:var(--dm);font-size:12px;white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,.35)}',
   '#td #tdCoteVal{width:66px;height:28px;margin:0;padding:0;border:0;border-bottom:1px solid var(--ln);border-radius:0;background:none;color:var(--tx);font:500 19px/1 Jost,Futura,"Century Gothic",system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:end;outline:0;box-shadow:none}#td #tdCoteVal:focus{border-color:var(--am)}',
+  '#td .td-us #tdCoteVal{width:118px}',
   '#tdNote{position:absolute;top:54px;inset-inline-end:12px;width:300px;max-width:calc(100% - 24px);max-height:calc(100% - 66px);overflow:auto;box-sizing:border-box;padding:14px 16px 16px;border:1px solid var(--ln);border-radius:9px;background:var(--pn);color:var(--tx);box-shadow:0 12px 32px rgba(0,0,0,.4)}#tdNote h3{margin:0 0 8px;font:500 15px/1.2 Jost,Futura,"Century Gothic",system-ui,sans-serif}#tdNote p{margin:0 0 8px;color:var(--dm);line-height:1.45}#tdNote p:last-of-type{margin-bottom:12px}#td #tdNoteFerme{height:36px;padding:0 16px;border-color:var(--am);background:var(--am);color:var(--sur);font-weight:600}#td #tdNoteFerme:hover{background:var(--am);color:var(--sur);filter:brightness(1.08)}',
   '#td #tdConvertit{border-color:var(--am);background:var(--am);color:var(--sur);font-weight:600}#td #tdHaut #tdConvertit:hover{background:var(--am);color:var(--sur);filter:brightness(1.08)}#td #tdHaut #tdConvertit{border-color:var(--am);background:var(--am);color:var(--sur)}',
   '#tdConv{position:absolute;top:54px;inset-inline-end:12px;width:300px;max-width:calc(100% - 24px);max-height:calc(100% - 66px);overflow:auto;box-sizing:border-box;padding:14px 16px 16px;border:1px solid var(--ln);border-radius:9px;background:var(--pn);color:var(--tx);box-shadow:0 12px 32px rgba(0,0,0,.4)}#tdConv h3{margin:0 0 12px;font:500 15px/1.2 Jost,Futura,"Century Gothic",system-ui,sans-serif}#tdConv p{margin:0 0 12px;color:var(--dm);line-height:1.45}',
@@ -714,42 +756,50 @@ const CSS = [
   '@media (max-width:759px),(max-height:520px){#tdBord{display:flex;justify-content:flex-start;height:66px;gap:0;padding:0 6px calc(env(safe-area-inset-bottom)/2);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}#tdBord .td-g,#tdBord .td-g>*{flex:none}#tdCadran{display:none}#tdHaut{inset:7px 8px auto;gap:6px}#tdHaut h2,#tdHaut .td-l,#tdMoins,#tdPlus{display:none!important}#td #tdHaut button{min-width:40px;height:38px}#td #tdHaut select{height:38px;font-size:16px;max-width:104px}#td #tdCoteVal{font-size:18px}}'
 ].join('\n');
 let BOITE = null, PAS = null;   /* PAS : les pas annulables à la fermeture, rendus si rien n'a changé depuis */
+const CYCLE = 'Clics successifs : cacher, montrer, changer de côté';
 function construit() {
   const st = D.createElement('style'); st.id = 'tdStyle'; st.textContent = CSS; D.head.appendChild(st);
   const b = BOITE = D.createElement('section'); b.id = 'td'; b.tabIndex = -1; b.hidden = true; b.setAttribute('aria-labelledby', 'tdTitre');
   const B = (i, ic, t, x, c) => '<button type="button" id="td' + i + '"' + (c ? ' class="' + c + '"' : '') + (x ? ' title="' + x + '"' : '') + '>' + ico(ic) + (t ? '<span>' + t + '</span>' : '') + '</button>';
   let tk = ''; for (let a = 0; a < 360; a += 15) { const L = a % 45 ? 5 : 9; tk += '<path d="M' + (42 - L) + ' 0H42" transform="rotate(' + a + ')"' + (a % 45 ? ' opacity=".55"' : '') + '/>'; }
   b.innerHTML = '<div id="tdTable"><canvas id="tdFond"></canvas><canvas id="tdPapier"></canvas><canvas id="tdOutils"></canvas>'
-    + '<div id="tdHaut"><h2 id="tdTitre">Table à dessin</h2><label id="tdNiv"><span class="td-l">Niveau</span><select id="tdNiveau" title="Niveau"></select></label><label><span class="td-l">Échelle</span><select id="tdEchelle" title="Échelle">' + ECHELLES.map(n => '<option value="' + n + '">1:' + n + '</option>').join('') + '</select></label><button type="button" id="tdMoins" title="Réduire">−</button><button type="button" id="tdPlus" title="Agrandir">+</button>' + B('Centre', 'centre', '', 'Recentrer')
-    + '<button type="button" id="tdVue" title="Voir dans la vue en plan">' + ico('vue') + '<span class="td-l td-m">Voir dans la vue en plan</span></button>' + '<i></i><div id="tdPas">' + B('Annule', 'annule', '', 'Annuler (Ctrl+Z)') + B('Refait', 'refait', '', 'Rétablir (Ctrl+Y)') + '</div><button type="button" id="tdConvertit" title="Convertir en éléments BPO">' + ico('convertit') + '<span class="td-l">Convertir en éléments BPO</span></button>' + B('Aide', 'aide', '', 'Prise en main') + '<button type="button" id="tdFerme" title="Fermer">' + ico('ferme') + '<span class="td-l">Fermer</span></button></div>'
-    + '<div id="tdNote" hidden><h3>Prise en main</h3><p>Longez un bord de la règle ou de l’équerre pour tracer droit. Ailleurs, le trait est à main levée.</p><p>Saisissez la règle, l’équerre ou le compas par son corps pour le déplacer. Le bouton orange de l’équerre réglable change son angle, celui du compas le fait tourner.</p><p>Pour une cote exacte, tapez la valeur juste après le trait.</p><p>Molette ou deux doigts : agrandir et déplacer la feuille.</p><p>Portes et fenêtres se posent sur les traits. « Convertir » fait ensuite des murs, des cloisons et des menuiseries.</p><p>« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.</p><p>Vos traits sont aussi dans la vue en plan, avec les annotations.</p><button type="button" id="tdNoteFerme">Compris</button></div>'
-    + '<div id="tdConv" hidden><h3>Convertir en éléments BPO</h3><div id="tdConvQuoi"><button type="button" id="tdConvNeuf">Nouvelle maison</button><button type="button" id="tdConvAjout">Bâtiment ouvert</button></div><label id="tdConvTri"><span>Traits à convertir</span><select id="tdConvLw"></select></label><dl id="tdConvListe"></dl><p id="tdConvMot"></p><div class="td-bas"><button type="button" id="tdConvVa"></button><button type="button" id="tdConvFerme">Fermer</button></div></div><div id="tdBlocs" hidden></div>'
+    + '<div id="tdHaut"><h2 id="tdTitre">Table à dessin</h2><label id="tdNiv"><span class="td-l">Niveau</span><select id="tdNiveau" title="Niveau"></select></label><label><span class="td-l">Échelle</span><select id="tdEchelle" title="Échelle"></select></label><button type="button" id="tdMoins" title="Réduire">−</button><button type="button" id="tdPlus" title="Agrandir">+</button>' + B('Centre', 'centre', '', 'Recentrer')
+    + '<button type="button" id="tdVue" title="Voir dans la vue en plan">' + ico('vue') + '<span class="td-l td-m">Voir dans la vue en plan</span></button>' + '<i></i><div id="tdPas">' + B('Annule', 'annule', '', 'Annuler (Ctrl+Z)') + B('Refait', 'refait', '', 'Rétablir (Ctrl+Y)') + '</div><button type="button" id="tdConvertit" title="Convertir en éléments BPO">' + ico('convertit') + '<span class="td-l">Convertir en éléments BPO</span></button>' + (API.haut ? API.haut(ico) : '') + B('Aide', 'aide', '', 'Prise en main') + '<button type="button" id="tdFerme" title="Fermer">' + ico('ferme') + '<span class="td-l">Fermer</span></button></div>'
+    + '<div id="tdNote" hidden><h3>Prise en main</h3><p>Longez un bord de la règle ou de l’équerre pour tracer droit. Ailleurs, le trait est à main levée.</p><p>Saisissez la règle, l’équerre ou le compas par son corps pour le déplacer. Le bouton orange de l’équerre réglable change son angle, celui du compas le fait tourner.</p><p>Tirez le point orange au sommet de l’équerre pour l’agrandir. Son bouton la cache, la remontre, puis la change de côté.</p><p>Pour une cote exacte, tapez la valeur juste après le trait.</p><p>Molette ou deux doigts : agrandir et déplacer la feuille.</p><p>Portes et fenêtres se posent sur les traits. « Convertir » fait ensuite des murs, des cloisons et des menuiseries.</p><p>« Pocher » remplit une zone fermée. Un mur poché se convertit en mur de la même épaisseur.</p><p>Vos traits sont aussi dans la vue en plan, avec les annotations.</p>' + (API.note || '') + '<button type="button" id="tdNoteFerme">Compris</button></div>'
+    + '<div id="tdConv" hidden><h3>Convertir en éléments BPO</h3><div id="tdConvQuoi"><button type="button" id="tdConvNeuf">Nouvelle maison</button><button type="button" id="tdConvAjout">Bâtiment ouvert</button></div><label id="tdConvTri"><span>Traits à convertir</span><select id="tdConvLw"></select></label><dl id="tdConvListe"></dl><p id="tdConvMot"></p><div class="td-bas"><button type="button" id="tdConvVa"></button><button type="button" id="tdConvFerme">Fermer</button></div></div><div id="tdBlocs" hidden></div>' + (API.boites || '')
     + '<div id="tdCote" hidden><input id="tdCoteVal" inputmode="decimal" autocomplete="off" title="Valeur exacte"><span id="tdCoteU"></span><span id="tdCoteX"></span></div><div id="tdMot" role="status" hidden></div></div>'
     + '<div id="tdBord"><div class="td-g">'
-    + PLUMES.map(([e, c], i) => '<button type="button" id="tdPlume' + i + '" class="td-p" title="Épaisseur du trait, en millimètres"><svg viewBox="0 0 16 32" aria-hidden="true"><rect x="4" y="0" width="8" height="17" rx="2" fill="currentColor" opacity=".55"/><rect x="3" y="17" width="10" height="5" fill="' + c + '" stroke="rgba(128,132,138,.7)" stroke-width=".7"/><path d="M4 22h8l-2.5 5h-3z" fill="currentColor" opacity=".8"/><rect x="' + (8 - .6 - e) + '" y="27" width="' + (1.2 + e * 2) + '" height="5" fill="currentColor"/></svg><span>' + nombre(e) + '</span></button>').join('') + '<s></s>' + B('Tiret', 'tiret', 'Tireté') + B('Gomme', 'gomme', 'Gomme') + '<s></s>' + B('Pocher', 'pocher', 'Pocher', 'Remplir une zone fermée') + B('Portes', 'porte', 'Portes', 'Poser une porte') + B('Fenetres', 'fenetre', 'Fenêtres', 'Poser une fenêtre') + '</div>'
+    + PLUMES.map(([e, c], i) => '<button type="button" id="tdPlume' + i + '" class="td-p" title="' + (API.tiroirs ? 'Clic : l’épaisseur, en millimètres. Appui long : la couleur.' : 'Épaisseur du trait, en millimètres') + '"><svg viewBox="0 0 16 32" aria-hidden="true"><rect class="td-corps" x="4" y="0" width="8" height="17" rx="2" fill="currentColor" opacity=".55"/><rect x="3" y="17" width="10" height="5" fill="' + c + '" stroke="rgba(128,132,138,.7)" stroke-width=".7"/><path d="M4 22h8l-2.5 5h-3z" fill="currentColor" opacity=".8"/><rect x="' + (8 - .6 - e) + '" y="27" width="' + (1.2 + e * 2) + '" height="5" fill="currentColor" class="td-mine"/></svg><span>' + nombre(e) + '</span></button>').join('') + '<s></s>' + B('Tiret', 'tiret', 'Tireté') + B('Gomme', 'gomme', 'Gomme') + '<s></s>' + (API.boutons ? API.boutons(ico) + '<s></s>' : '') + B('Pocher', 'pocher', 'Pocher', 'Remplir une zone fermée') + B('Portes', 'porte', 'Portes', 'Poser une porte') + B('Fenetres', 'fenetre', 'Fenêtres', 'Poser une fenêtre') + '</div>'
     + '<div id="tdCadran" role="slider" tabindex="0" title="Angle de l’équerre réglable" aria-valuemin="2" aria-valuemax="90"><svg viewBox="-46 -46 92 92" aria-hidden="true"><circle r="46" fill="#17181a"/><circle r="43" fill="#0a0b0c"/><g stroke="#d5d6d3" stroke-width="1.4">' + tk + '</g><g id="tdAig" stroke="#ff8a3d" stroke-width="3" stroke-linecap="round"><path d="M-40 0H40"/></g><circle r="21" fill="#0a0b0c"/><text id="tdDeg" y="6" x="2" text-anchor="middle" fill="#f4f4f1"></text></svg></div>'
-    + '<div class="td-g">' + B('Eq45', 'eq45', '45°') + B('Eq60', 'eq60', '30/60°') + B('Eqvar', 'eqvar', 'Réglable') + B('Retourne', 'retourne', 'Retourner') + B('Bascule', 'bascule', 'Basculer') + '<s></s>' + B('Compas', 'compas', 'Compas') + '<s></s>' + B('Plan', 'plan', 'Plan', 'Montrer le plan de l’objet sous la feuille') + B('Aimant', 'aimant', 'Aimant', 'Accrocher aux bouts et aux croisements') + B('Neuve', 'neuve', 'Effacer', 'Effacer tous les traits de ce niveau') + '</div></div>';
+    + '<div class="td-g">' + B('Eq45', 'eq45', '45°', CYCLE) + B('Eq60', 'eq60', '30/60°', CYCLE) + B('Eqvar', 'eqvar', 'Réglable', CYCLE) + B('Bascule', 'bascule', 'Basculer') + '<s></s>' + B('Compas', 'compas', 'Compas') + '<s></s>' + B('Plan', 'plan', 'Plan', 'Montrer le plan de l’objet sous la feuille') + B('Aimant', 'aimant', 'Aimant', 'Accrocher aux bouts et aux croisements') + B('Neuve', 'neuve', 'Effacer', 'Effacer tous les traits de ce niveau') + '</div></div>';
   D.getElementById('app').appendChild(b);
   /* les icônes gardent leur dessin quelle que soit la langue ; le clic d'un bouton ne lui prend pas le clavier */
   b.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
-  PLUMES.forEach(([e], i) => clic('Plume' + i, () => { T.plume = e; T.gomme = T.poche = false; T.bloc = null; blocs(null); }));
-  clic('Gomme', () => { T.gomme = !T.gomme; T.poche = false; T.bloc = null; blocs(null); }); clic('Tiret', () => { T.ls = T.ls === 'dash' ? 'plain' : 'dash'; T.gomme = T.poche = false; T.bloc = null; blocs(null); });
-  clic('Portes', () => blocs('porte')); clic('Fenetres', () => blocs('fenetre')); clic('Pocher', () => { if (CONV) convertit(false); T.poche = true; T.gomme = false; T.bloc = null; blocs('poche'); });
-  el('Blocs').addEventListener('click', e => { const c = e.target.closest('button'); if (!c) return; if (c.dataset.f != null) { if (c.dataset.f) T.motif = c.dataset.f; else pocheMurs(); garde(); } else { T.bloc = c.dataset.m; T.poche = false; } T.gomme = false; blocs(null); BOITE.focus({ preventScroll: true }); });
+  /* un clic prend le stylo ; un appui long, le clic droit, ou un clic sur le stylo déjà en main ouvre ses couleurs. Un outil au point garde la main */
+  PLUMES.forEach(([e], i) => {
+    const b = el('Plume' + i); let t = 0, long = false; const prend = () => { T.plume = e; T.gomme = T.poche = false; T.bloc = null; if (API.reteint) API.reteint(); }, teinte = () => { prend(); if (API.tiroirs && !(FAM === 'encre')) blocs('encre'); etats(); garde(); };
+    b.addEventListener('pointerdown', v => { long = false; clearTimeout(t); if (!v.button) t = setTimeout(() => { long = true; if (FAM === 'encre') blocs(null); teinte(); }, 420); }); ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => b.addEventListener(n, () => clearTimeout(t)));
+    b.addEventListener('contextmenu', v => { v.preventDefault(); clearTimeout(t); if (!long) { long = v.pointerType === 'touch'; teinte(); } });
+    b.addEventListener('click', () => { clearTimeout(t); if (long) { long = false; return; } const deja = b.getAttribute('aria-pressed') === 'true', ouv = FAM === 'encre'; prend(); if (deja && !ouv && API.tiroirs) blocs('encre'); else blocs(null); sale.outils = true; etats(); garde(); });
+  });
+  clic('Gomme', () => { if (API.quitte) API.quitte(); T.gomme = !T.gomme; T.poche = false; T.bloc = null; blocs(null); }); clic('Tiret', () => { T.ls = T.ls === 'dash' ? 'plain' : 'dash'; T.gomme = T.poche = false; T.bloc = null; if (API.reteint) API.reteint(); blocs(null); });
+  clic('Portes', () => blocs('porte')); clic('Fenetres', () => blocs('fenetre')); clic('Pocher', () => { if (API.quitte) API.quitte(); if (CONV) convertit(false); T.poche = true; T.gomme = false; T.bloc = null; blocs('poche'); });
+  el('Blocs').addEventListener('click', e => { const c = e.target.closest('button'); if (!c) return; if (API.tiroirs && API.tiroirs[FAM]) return API.tiroirs[FAM].clic(c); if (API.quitte) API.quitte(); if (c.dataset.f != null) { if (c.dataset.f) T.motif = c.dataset.f; else pocheMurs(); garde(); } else { T.bloc = c.dataset.m; T.poche = false; } T.gomme = false; blocs(null); BOITE.focus({ preventScroll: true }); });
   clic('Convertit', () => convertit(!CONV)); clic('ConvFerme', () => convertit(false)); clic('ConvNeuf', () => { CONV.neuf = true; analyse(); }); clic('ConvAjout', () => { CONV.neuf = false; analyse(); }); el('ConvLw').addEventListener('change', analyse); el('ConvVa').addEventListener('click', construis);
-  ['45', '60', 'var'].forEach(t => clic('Eq' + t, () => { T.eq.type = T.eq.type === t ? null : t; ramene(); })); clic('Retourne', () => { T.eq.miroir = !T.eq.miroir; }); clic('Bascule', () => { T.eq.couche = !T.eq.couche; });
+  ['45', '60', 'var'].forEach(t => clic('Eq' + t, () => cycleEq(t))); clic('Bascule', () => { if (API.quitte) API.quitte(); T.eq.couche = !T.eq.couche; });
   clic('Compas', sortCompas); clic('Aimant', () => { T.aimant = !T.aimant; }); clic('Plan', () => { T.plan = !T.plan; change(); if (T.plan) demandePhoto(0); });
   ['Annule', 'Refait'].forEach(i => { const e = el(i), nom = () => { const t = e.title.replace(/\s*[(（].*$/, ''); if (t && e.dataset.nom !== t) e.dataset.nom = t; }; nom(); if (window.MutationObserver) new MutationObserver(nom).observe(e, { attributes: true, attributeFilter: ['title'] }); });
   clic('Annule', () => revient(-1)); clic('Refait', () => revient(1)); clic('Neuve', () => { const a = JSON.stringify(T.items), X = effacables(); T.items = T.items.filter(i => X.indexOf(i) < 0); cible(null); valide(a); dit(fr('Traits effacés. « Annuler » les rétablit.')); });
   clic('Centre', centre); clic('Plus', () => echelle(T.vue.k * 1.25, [P.x + P.w / 2, P.y + P.h / 2])); clic('Moins', () => echelle(T.vue.k / 1.25, [P.x + P.w / 2, P.y + P.h / 2]));
   el('Echelle').addEventListener('change', e => { echelle(MM * 1000 / parseFloat(e.target.value), [P.x + P.w / 2, P.y + P.h / 2]); });
-  el('Niveau').addEventListener('change', e => { T.etage = +e.target.value; T.n = T.r = 0; cible(null); lis(); source(); demandePhoto(0); etats(); });
+  el('Niveau').addEventListener('change', e => { T.etage = +e.target.value; T.n = T.r = 0; cible(null); lis(); source(); demandePhoto(0); etats(); if (API.surOuvre) API.surOuvre(); });
   clic('Aide', () => { const v = el('Note').hidden; if (CONV) convertit(false); el('Note').hidden = !v; }); clic('NoteFerme', () => { el('Note').hidden = true; });
   el('Ferme').addEventListener('click', ferme); el('Vue').addEventListener('click', versPlan);
-  const o = el('Outils'); o.addEventListener('pointerdown', appuie); o.addEventListener('pointermove', bouge); o.addEventListener('pointerup', e => lache(e)); o.addEventListener('pointercancel', e => lache(e, true)); o.addEventListener('pointerleave', () => { LIBRE = null; sale.outils = true; }); o.addEventListener('contextmenu', e => e.preventDefault());
+  const o = el('Outils'); o.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });   /* sinon Chrome prend un trait vif pour un défilement lancé, et avale l'appui suivant */
+  o.addEventListener('pointerdown', appuie); o.addEventListener('pointermove', bouge); o.addEventListener('pointerup', e => lache(e)); o.addEventListener('pointercancel', e => lache(e, true)); o.addEventListener('pointerleave', () => { LIBRE = null; sale.outils = true; }); o.addEventListener('contextmenu', e => e.preventDefault());
   o.addEventListener('dblclick', e => { const s = sous(lePoint(e), 1); if (s.q === 'equerre') { T.eq.miroir = !T.eq.miroir; sale.outils = true; garde(); } });
   o.addEventListener('wheel', e => { e.preventDefault(); if (G.size) return; echelle(T.vue.k * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0014)), lePoint(e)); LIBRE = { p: lePoint(e), s: sous(lePoint(e), 1) }; }, { passive: false });
-  el('CoteVal').addEventListener('input', tape);
+  el('CoteVal').addEventListener('input', tape); if (API.branche) API.branche();
   /* le cadran se tourne : l'équerre réglable suit la main */
   const c = el('Cadran'); let tourne = false; const suit = e => { const r = c.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2; if (Math.hypot(x, y) < 8) return; const a = mod(-Math.atan2(y, x) * DEG, 180); regleAngle(a > 90 ? 180 - a : a, a <= 90); };
   c.addEventListener('pointerdown', e => { if (e.button) return; tourne = true; try { c.setPointerCapture(e.pointerId); } catch (x) { } suit(e); }); c.addEventListener('pointermove', e => { if (tourne) suit(e); }); ['pointerup', 'pointercancel'].forEach(n => c.addEventListener(n, () => { if (tourne) { tourne = false; garde(); } }));
@@ -757,18 +807,18 @@ function construit() {
   /* changer de vue par la barre du haut referme la table ; le thème repeint la planche */
   D.addEventListener('click', e => { if (OUV && e.target.closest && e.target.closest('#pt-params,#pt-scene,#pt-mep,#ckObjet,#ckScene,#ckMep')) ferme(); }, true);
   if (window.MutationObserver) new MutationObserver(() => { if (OUV) sale.fond = true; }).observe(R, { attributes: true, attributeFilter: ['class'] });
-  try { const s = JSON.parse(localStorage.getItem(CLE)); if (s) { if (PLUMES.some(p => p[0] === s.plume)) T.plume = s.plume; if (s.ls === 'dash') T.ls = 'dash'; if (MOTIFS[s.motif]) T.motif = s.motif; T.aimant = s.aimant !== false; T.plan = s.plan !== false; if (s.eq) Object.assign(T.eq, { type: /^(45|60|var)$/.test(s.eq.type) ? s.eq.type : null, miroir: !!s.eq.miroir, couche: !!s.eq.couche, ang: borne(+s.eq.ang || 37, 2, 90) }); el('Note').hidden = s.note !== true; } else el('Note').hidden = false; } catch (e) { }
+  try { const s = JSON.parse(localStorage.getItem(CLE)); if (s) { if (PLUMES.some(p => p[0] === s.plume)) T.plume = s.plume; if (/^(dash|double|zigzag|wavy|cloud)$/.test(s.ls)) T.ls = s.ls; if (s.coul) PLUMES.forEach(([p]) => { if (/^#[0-9a-f]{6}$/i.test(s.coul[p])) T.coul[p] = s.coul[p]; }); if (MOTIFS[s.motif]) T.motif = s.motif; T.aimant = s.aimant !== false; T.plan = s.plan !== false; if (s.eq) Object.assign(T.eq, { type: /^(45|60|var)$/.test(s.eq.type) ? s.eq.type : null, miroir: !!s.eq.miroir, couche: !!s.eq.couche, ang: borne(+s.eq.ang || 37, 2, 90), k: borne(+s.eq.k || 1, .3, 5) }); el('Note').hidden = s.note !== true; } else el('Note').hidden = false; } catch (e) { }
 }
 
 /* ==================== clavier : table ouverte, il est à elle ; ni les outils ni la sélection de la scène ne le reçoivent ==================== */
 function touche(e) {
   if (!OUV || R.classList.contains('ck-pal')) return; const n = e.target, ici = n === D.body || n === R || BOITE.contains(n), saisie = n && (/^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName) || n.isContentEditable), c = e.ctrlKey || e.metaKey, z = (e.key || '').toLowerCase();
   if (!ici) return;
-  if (n.id === 'tdCoteVal') { e.stopImmediatePropagation(); if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); cible(null); } return; }
-  if (saisie) { e.stopImmediatePropagation(); return; }
-  if (c && z === 's') return; e.stopImmediatePropagation();
+  if (n.id === 'tdCoteVal') { e.stopImmediatePropagation(); if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); const c = CIBLE; cible(null); if (c && c.valide) { if (e.key === 'Enter') c.valide(); else API.outil.lache(); } } return; }
+  if (saisie) { e.stopImmediatePropagation(); if (API.saisie) API.saisie(e, n); return; }
+  if (c && z === 's') return; e.stopImmediatePropagation(); if (T.outil && API.outil.touche(e, z, c)) { e.preventDefault(); sale.papier = sale.outils = true; return; }
   if (c && z === 'z') { e.preventDefault(); revient(e.shiftKey ? 1 : -1); } else if (c && z === 'y') { e.preventDefault(); revient(1); } else if (c) return;
-  else if (e.key === 'Escape') { e.preventDefault(); if (G.size) { G.forEach(g => g.annule()); G.clear(); cible(null); sale.outils = true; } else if (CIBLE) cible(null); else if (FAM) blocs(null); else if (T.bloc || T.poche) { T.bloc = null; T.poche = false; etats(); sale.outils = true; } else if (CONV) convertit(false); else if (!el('Note').hidden) { el('Note').hidden = true; etats(); garde(); } else ferme(); }
+  else if (e.key === 'Escape') { e.preventDefault(); if (G.size) { G.forEach(g => g.annule()); G.clear(); cible(null); sale.outils = true; } else if (CIBLE) cible(null); else if (FAM) blocs(null); else if (T.outil) { API.quitte(); etats(); } else if (T.bloc || T.poche) { T.bloc = null; T.poche = false; etats(); sale.outils = true; } else if (CONV) convertit(false); else if (!el('Note').hidden) { el('Note').hidden = true; etats(); garde(); } else ferme(); }
   else if (/^Arrow/.test(e.key)) {
     e.preventDefault(); const f = e.shiftKey ? 10 : 1;
     if (n.id === 'tdCadran') { regleAngle(T.eq.ang + (/Up|Right/.test(e.key) ? 1 : -1) * (f > 1 ? 15 : 1)); garde(); return; }
@@ -789,11 +839,11 @@ function ouvre() {
   if (OUV || !D.getElementById('app')) return; if (!BOITE) construit();
   try { if (MEP_MODE) setMEP(false); } catch (e) { }
   if (_annPrev === null) _annPrev = JSON.stringify(ANNOT.items);          /* l'historique de BPO ne connaît pas l'état d'avant la première annotation : sans lui, le premier trait ne s'annulerait pas */
-  OUV = true; BOITE.hidden = false; R.classList.add('td-ouverte'); G.clear(); LIBRE = null; espace = false; T.gomme = T.poche = false; T.bloc = null; T.n = T.r = 0; W = 1; CONV = null; el('Conv').hidden = true; if (D.getElementById('tdAvis')) D.getElementById('tdAvis').hidden = true; FAM = null; el('Blocs').hidden = true; cible(null); dit('');
-  el('Vue').hidden = MODE === 'quadripod'; niveaux(); if (PAS && PAS.etage === T.etage && PAS.items === JSON.stringify(ANNOT.items)) { T.n = PAS.n; T.r = PAS.r; } taillePlanche(); lis(); source(); centre(); rangeOutils(); ecrisEchelle(); etats(); demandePhoto(30); image(); BOITE.focus({ preventScroll: true });
+  OUV = true; BOITE.hidden = false; R.classList.add('td-ouverte'); G.clear(); LIBRE = null; espace = false; T.gomme = T.poche = false; T.bloc = null; if (API.quitte) API.quitte(); T.n = T.r = 0; W = 1; CONV = null; el('Conv').hidden = true; if (D.getElementById('tdAvis')) D.getElementById('tdAvis').hidden = true; FAM = null; el('Blocs').hidden = true; cible(null); dit('');
+  el('Vue').hidden = MODE === 'quadripod'; niveaux(); if (PAS && PAS.etage === T.etage && PAS.items === JSON.stringify(ANNOT.items)) { T.n = PAS.n; T.r = PAS.r; } taillePlanche(); lis(); source(); centre(); rangeOutils(); ecrisEchelle(); etats(); demandePhoto(30); image(); if (API.surOuvre) API.surOuvre(); BOITE.focus({ preventScroll: true });
 }
 function ferme() {
-  if (!OUV) return; G.forEach(g => g.annule()); G.clear(); cible(null); garde(); PAS = { n: T.n, r: T.r, etage: T.etage, items: JSON.stringify(ANNOT.items) }; OUV = false; CONV = null; clearTimeout(tPhoto); clearTimeout(tConv); BOITE.hidden = true; R.classList.remove('td-ouverte'); SRC = FOTO = null; mTous = mPts = null;
+  if (!OUV) return; G.forEach(g => g.annule()); G.clear(); if (API.quitte) API.quitte(); cible(null); garde(); PAS = { n: T.n, r: T.r, etage: T.etage, items: JSON.stringify(ANNOT.items) }; OUV = false; CONV = null; clearTimeout(tPhoto); clearTimeout(tConv); BOITE.hidden = true; R.classList.remove('td-ouverte'); SRC = FOTO = null; mTous = mPts = null;
   try { DIRTY = true; annotBar(); if (WGL.gActive || WGL.txActive) WGL.render(); } catch (e) { }
 }
 /* la vue en plan de BPO, au niveau qu'on vient de dessiner */
@@ -801,5 +851,5 @@ function versPlan() { const n = T.etage; ferme(); try { if (MODE === 'immeuble')
 /* dans la palette d'annotation de la vue en plan (annotBar) */
 function bouton(bar) { const b = D.createElement('button'); b.id = 'annotTable'; b.textContent = 'Table à dessin'; b.title = 'Dessiner à la règle, à l’équerre et au compas'; b.style.cssText = 'font-size:12px;padding:4px 8px;border-radius:5px;border:1px solid #3a4653;cursor:pointer;background:#232a34;color:#cdd6e0;white-space:nowrap;'; b.onclick = ouvre; bar.appendChild(b); }
 
-Object.assign(API, { ouvre, ferme, bouton, modeles, ouverte: () => OUV, ENCRE, _: { T, P, G, situe, pose, symbole, murSous, construis, get conv() { return CONV; }, prims, enItem, toE, toM, geoEq, geoCompas, yRegle, sous, centre, photo, get source() { return SRC; }, get photoPrise() { return FOTO; } } });
+Object.assign(API, { ouvre, ferme, bouton, modeles, ouverte: () => OUV, ENCRE, _: { T, P, G, situe, pose, symbole, murSous, construis, get conv() { return CONV; }, prims, enItem, arcDe, surArc, debut, fin, longueur, distance, simple, traits, points, accroche, arrondi, pas, angleBord, dansPapier, style, encreDe, copie, ajoute, valide, amende, change, cible, dit, trace, traceBPO, anneau, clic, blocs, etats, garde, sale, surTexte, gBloc, blocSous, referme, simplifie, bougeVue, echelle, enClair, litLongueur, piedsPouces, imp, echelles, taille, cycleEq, zones, get fam() { return FAM; }, get cibleEnCours() { return CIBLE; }, get libre() { return LIBRE; }, convertit, el, toE, toM, geoEq, geoCompas, yRegle, sous, centre, photo, get source() { return SRC; }, get photoPrise() { return FOTO; } } });
 })();

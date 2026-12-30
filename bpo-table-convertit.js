@@ -37,7 +37,7 @@ function cordes(p) {
 function segments(items, o) {
   const S = [], ec = { tiret: 0, main: 0, autre: 0 }, prims = T._.prims;
   items.forEach(it => {
-    if (it.bloc || it.t === 'text') return; if (it.ls && it.ls !== 'plain') { ec.tiret++; return; } if (it.main) { ec.main++; return; }
+    if (it.bloc || it.cote || it.t === 'text') return; if (it.ls && it.ls !== 'plain') { ec.tiret++; return; } if (it.main) { ec.main++; return; }
     if (it.arr || it.hf || (it.t !== 'line' && it.t !== 'circle') || (it.t === 'circle' && it.r < .8)) { ec.autre++; return; } if (o.lw && (it.lw || 2) < o.lw - .02) { ec.autre++; return; }
     coule(prims(it), it.closed).forEach(p => {
       if (!p.r) { S.push({ a: [p.x1, p.z1], b: [p.x2, p.z2], it }); return; }
@@ -183,7 +183,7 @@ function bornes(items) {
   const S = [], O = [], add = (a, b, arc, main) => { if (hyp(a, b) > 1e-4) S.push({ a, b, arc, main }); };
   items.forEach(it => {
     if (it.bloc) { const q = it.bloc.p.map(i => it.pts[i]); O.push([q[0], q[1], q[3], q[2]]); [[0, 1], [2, 3], [0, 2], [1, 3]].forEach(([i, j]) => add(q[i], q[j])); return; }
-    if (it.t === 'text' || it.poche) return;
+    if (it.t === 'text' || it.poche || it.cote || it.arr) return;
     T._.prims(it).forEach(p => { if (!p.r) return add([p.x1, p.z1], [p.x2, p.z2], null, it.main); const n = Math.max(2, Math.ceil(Math.abs(p.dt) / PAS_ARC - 1e-6)), at = i => { const t = p.t0 + p.dt * i / n; return [p.cx + p.r * Math.cos(t), p.cz + p.r * Math.sin(t)]; }, arc = { c: [p.cx, p.cz], r: p.r }; for (let i = 0; i < n; i++) add(at(i), at(i + 1), arc); });
   });
   return { S, O };
