@@ -1,8 +1,8 @@
 /* BPO - PETITE INTRO DE L'ARRIVEE (30/12/2026, demande d'AL) : sur la scene vide du bord de mer, des objets se dessinent au trait et
    changent de cotes, et une ligne de repere orange les relie aux vrais boutons (catalogue, reglages, heure, oeil). Une quinzaine de secondes.
    REGLES
-   - une fois par appareil (cle bpo_visite), quand on arrive par bpo-arrivee.js ; apres le film et apres les portes de l'accueil, jamais par-dessus.
-     On la revoit par Tutoriels, « Revoir l'intro », ou avec « ?visite=1 » ;
+   - a chaque arrivee par bpo-arrivee.js (demande d'AL, 30/12) ; apres le film et apres les portes de l'accueil, jamais par-dessus.
+     On la revoit par Tutoriels, « Revoir l'intro » ;
    - elle ne prend aucun clic, sauf « Passer » : toucher l'app l'arrete, et le geste fait ce qu'il devait faire ;
    - elle ne touche ni a la scene ni aux reglages : les objets sont des traits sur un canvas ; l'heure bouge en memoire et revient ou elle etait ;
    - un bouton absent ou couvert saute son etape ; a moins de trois etapes (ancienne disposition), pas d'intro ;
@@ -10,15 +10,13 @@
    Textes : le francais ici, les 18 autres langues dans data/visite/textes.json. Dessine dans une racine fantome, comme l'accueil. */
 (function () {
 'use strict';
-var W = window, D = document, R = D.documentElement, CLE = 'bpo_visite', FORCE = /[?&]visite=1(?:&|$)/.test(location.search);
+var W = window, D = document, R = D.documentElement;
 if (W.BPO_visite || W.BPO_BRIQUE || W.BPO_OLD_ENGINE || !R.attachShadow || !W.fetch || !W.Promise) return;
 var OR = '#ff8a3d', IV = '#f4f4f1', DUREE = 3100, TX = null, lgTX = 'fr', J = null, veille = 0;
 
 function el(i) { return D.getElementById(i); }
 function tel() { return R.classList.contains('tel'); }
 function calme() { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
-function lire() { try { return localStorage.getItem(CLE); } catch (e) { return '?'; } }
-function note() { try { localStorage.setItem(CLE, JSON.stringify({ t: Date.now() })); } catch (e) {} }
 
 /* ---- textes ---- */
 function langue() { var l = typeof W.LANG === 'string' ? W.LANG : 'fr'; return l; }
@@ -219,7 +217,6 @@ function etape() {
   var q = J, e, b, i; heureRend();
   do { q.n++; e = q.L[q.n]; b = e && vise(e); } while (e && !b);
   if (!e) { ferme(); return; }
-  if (q.n > 0) note();
   q.t = 0; q.e = e; q.p.textContent = t(e[0]); q.p.style.opacity = 1; for (i = 0; i < q.pas.children.length; i++) q.pas.children[i].className = i <= q.n ? 'fait' : '';
   q.cv.style.opacity = 0; place(); relie(b); q.cv.style.opacity = e[1] && !q.dess.petit ? 1 : 0; q.ombre.style.opacity = e[1] && e[1] !== photo && !q.dess.petit ? 1 : 0;
 }
@@ -243,7 +240,7 @@ function image(ms) {
 /* elle s'efface devant tout ce qui s'ouvre : rendu photo, marche, mise en page, objet */
 function hors() { return W.MODE === 'scene' && !W.MEP_MODE && !W.BPO_RENDU_OUVERT && !R.classList.contains('marche') && !el('made-with') && !el('bpoAccueil'); }
 function ferme() {
-  if (!J) return; var q = J; heureRend(); cancelAnimationFrame(q.raf); J = null; note();
+  if (!J) return; var q = J; heureRend(); cancelAnimationFrame(q.raf); J = null;
   ['pointerdown', 'wheel', 'keydown'].forEach(function (n) { W.removeEventListener(n, geste, { capture: true }); }); W.removeEventListener('resize', cale);
   q.b.style.pointerEvents = 'none'; q.h.setAttribute('data-part', ''); setTimeout(function () { q.h.remove(); }, 380);
 }
@@ -269,12 +266,12 @@ function revoit(e) {
 }
 function lien() {   /* dans Tutoriels, au-dessus de « Toutes les videos » */
   var p = el('tutoPanel'), a; if (!p || el('visiteLien')) return;
-  a = D.createElement('a'); a.id = 'visiteLien'; a.href = '?visite=1'; a.setAttribute('data-nom-auto', '1'); a.addEventListener('click', revoit);
+  a = D.createElement('a'); a.id = 'visiteLien'; a.href = 'app.html'; a.setAttribute('data-nom-auto', '1'); a.addEventListener('click', revoit);
   p.insertBefore(a, p.querySelector('.tutoTout')); nom();
   D.addEventListener('bpo-lang', function () { setTimeout(nom, 0); });
   function nom() { textes().then(function () { a.textContent = t("Revoir l'intro"); }); }
 }
-function part() { lien(); if (W.BPO_ARRIVEE && (FORCE || !lire())) guette(); }
+function part() { lien(); if (W.BPO_ARRIVEE) guette(); }
 W.BPO_visite = { joue: function () { return textes().then(joue); }, ferme: ferme, enCours: function () { return J ? J.n : -1; } };
 if (D.readyState === 'complete') part(); else W.addEventListener('load', part);
 })();
