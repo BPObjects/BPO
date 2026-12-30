@@ -28,3 +28,22 @@ filtré, refermé en boucle par un fondu croisé de 2 s, mis à niveau, encodé 
 Chaque fichier dure 31 s : 30 s de boucle entre deux marges de 0,5 s.
 
 Mention facultative proposée par l'auteur : « Sons additionnels : Joseph SARDIN - BigSoundBank.com ».
+
+
+Véhicules en mouvement (ajoutés le 30/12/2026)
+----------------------------------------------
+Même site, même auteur, même licence CC0 1.0 (mention relevée sur chaque page le 30/12/2026).
+
+fichier          son d'origine                         auteur          licence   page
+---------------  ------------------------------------  --------------  --------  ------------------------------------------------------------
+v-voiture.mp3    Big diesel engine (n° 0967)           Joseph SARDIN   CC0 1.0   https://bigsoundbank.com/big-diesel-engine-s0967.html
+v-camion.mp3     Truck Engine #2 (n° 1443)             Joseph SARDIN   CC0 1.0   https://bigsoundbank.com/truck-engine-2-s1443.html
+v-moto.mp3       Starting a motorcycle (n° 0884)       Joseph SARDIN   CC0 1.0   https://bigsoundbank.com/starting-a-motorcycle-s0884.html
+v-bateau.mp3     Boat, back deck (n° 0697)             Joseph SARDIN   CC0 1.0   https://bigsoundbank.com/boat-back-deck-s0697.html
+v-helico.mp3     2 helicopters, landing and takeoff    Joseph SARDIN   CC0 1.0   https://bigsoundbank.com/2-helicopters-landing-and-takeoff-1-s2734.html
+                 #1 (n° 2734)
+v-helice.mp3     Small airplane moving away (n° 0501)  Joseph SARDIN   CC0 1.0   https://bigsoundbank.com/small-airplane-moving-away-s0501.html
+v-reacteur.mp3   aucun : son calculé pour BPO (souffle filtré et sifflement de turbine), sans enregistrement d'origine
+
+Extraits de 5 à 14 s (outil fabrique-vehicules.py), mono, refermés en boucle, mis à niveau, MP3 à 64 kbit/s,
+entre deux marges de 0,5 s.
