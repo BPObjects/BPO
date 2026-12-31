@@ -47,6 +47,12 @@ float partPaille(vec4 c){return mix(.84,.24,c.y);}
 vec3 moyH(vec4 c){return mix(vertH(.62),mix(pailleH(.5),bruneH(.5),.08+.22*c.w),partPaille(c)*.92);}
 `;
 
+/* hauteur du sol sous un carreau : ses quatre coins, plus une grille au mètre (25 valeurs) si le terrain s’écarte de plus de 4 mm du plan des coins.
+   Sans elle, l'herbe du haut de plage flottait jusqu'à 10 cm au-dessus du sable. pied() est la formule du shader (hPied). */
+const FIN = 4, ligne = (H, u, v) => (H[0]*(1-u)+H[1]*u)*(1-v)+(H[2]*(1-u)+H[3]*u)*v;
+const grille = (X, Z, H, relief) => { const g = new Float32Array((FIN+1)*(FIN+1)); let e = 0; for (let j = 0, k = 0; j <= FIN; j++) for (let i = 0; i <= FIN; i++, k++) { g[k] = relief(X+i*COTE/FIN, Z+j*COTE/FIN); e = Math.max(e, Math.abs(g[k]-ligne(H, i/FIN, j/FIN))); } return e > .004 ? g : null; };
+const pied = (H, g, u, v) => { if (!g) return ligne(H, u, v); const a = Math.min(FIN-1, u*FIN|0), b = Math.min(FIN-1, v*FIN|0), k = b*(FIN+1)+a; return ligne([g[k], g[k+1], g[k+FIN+1], g[k+FIN+2]], u*FIN-a, v*FIN-b); };
+
 /* ---- brins ---- */
 const OMBRE = `
 out vec3 vW,vN,vC;out vec3 vK;out vec2 vS; // vK : k, profondeur sous le haut de l'herbe, côté ; vS : ombre, transparence
@@ -65,10 +71,12 @@ const VS = `
 uniform highp sampler2D uFoot;uniform vec4 uFb;
 `+CHAMP+`
 layout(location=0)in vec2 q;layout(location=1)in vec4 ia;layout(location=2)in vec4 ib; // ia : x, z, rang, hasard ; ib : direction de la touffe, courbure, taille
-uniform vec4 uTu,uHe,uHa;uniform vec2 uRes; // uTu : coin du carreau, tournure, côté ; uHe : pleine densité, pente, portée, brins au m² ; uHa : hauteur du terrain aux quatre coins
+uniform vec4 uTu,uHe,uHa;uniform float uHf[25],uHo; // uHf : hauteurs au mètre, si uHo = 1
+float hPied(vec2 p){if(uHo<.5)return mix(mix(uHa.x,uHa.y,p.x),mix(uHa.z,uHa.w,p.x),p.y)-.03;vec2 q=clamp(p,0.,.9999)*4.;ivec2 i=ivec2(q);q-=vec2(i);int k=i.y*5+i.x;return mix(mix(uHf[k],uHf[k+1],q.x),mix(uHf[k+5],uHf[k+6],q.x),q.y)-.042;} // terrain creusé : pied un peu enterré
+uniform vec2 uRes; // uTu : coin du carreau, tournure, côté ; uHe : pleine densité, pente, portée, brins au m² ; uHa : hauteur du terrain aux quatre coins
 `+OMBRE+`void main(){
   int v=int(uTu.z);vec2 p=ia.xy,D=vec2(cos(ib.x),sin(ib.x));if((v&1)>0){p.x=1.-p.x;D.x=-D.x;}if((v&2)>0){p.y=1.-p.y;D.y=-D.y;}if((v&4)>0){p=p.yx;D=D.yx;}
-  vec2 z=uTu.xy+p*uTu.w;vec3 b=vec3(z.x,mix(mix(uHa.x,uHa.y,p.x),mix(uHa.z,uHa.w,p.x),p.y)-.03,z.y);float d=length(uEye-b),k=q.y,r1=ia.w,r2=fract(ia.w*57.31),r3=fract(ia.w*913.7);
+  vec2 z=uTu.xy+p*uTu.w;vec3 b=vec3(z.x,hPied(p),z.y);float d=length(uEye-b),k=q.y,r1=ia.w,r2=fract(ia.w*57.31),r3=fract(ia.w*913.7);
   gl_Position=vec4(2.,2.,2.,1.);
   float de=min(1.,pow(uHe.x/d,uHe.y)),vu=(1.-smoothstep(de*.70,de,ia.z))*(1.-smoothstep(uHe.z*.62,uHe.z,d))*smoothstep(.25,.80,d);if(vu<.02)return;
   vec4 c=champ(z);vec2 o=pres(z,.05);if(o.x>.30)return;vec2 o2=pres(z,.9);
@@ -271,14 +279,14 @@ function Pre(gl, low) {
     gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); for (const l of [1, 2]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, (l-1)*16); gl.vertexAttribDivisor(l, 1); } gl.bindVertexArray(null); };
   this.bilan = { carreaux: 0, brins: 0, sommets: 0 };
   /* hauteurs du terrain aux coins des carreaux : relief(x, z) est la formule du maillage dessiné ; nr change quand le terrain est refait */
-  let hN = null, hM = new Map(); const haut = (i, j, relief) => { const k = i*65536+j; let h = hM.get(k); if (h === undefined) { if (hM.size > 20000) hM.clear(); hM.set(k, h = relief(i*COTE, j*COTE)); } return h; };
+  let hN = null, hM = new Map(), hF = new Map(); const fine = (i, j, H, relief) => { const k = i*65536+j; let g = hF.get(k); if (g === undefined) { if (hF.size > 6000) hF.clear(); hF.set(k, g = grille(i*COTE, j*COTE, H, relief)); } return g; }; const haut = (i, j, relief) => { const k = i*65536+j; let h = hM.get(k); if (h === undefined) { if (hM.size > 20000) hM.clear(); hM.set(k, h = relief(i*COTE, j*COTE)); } return h; };
   /* carreaux vus, du plus proche au plus lointain */
   this.herbe = (p, eye, VP, Q, relief, nr, hors, aise = 1) => { if (!vao) carreau(); const N0 = (low ? TEL : NIV)[Q], N = { n: N0.n*aise, d0: N0.d0*aise, r: N0.r*(.4+.6*aise) }, // aise : 1, moins quand l'appareil peine
     u = p.u, pl = [0,1,2,3].map(i => { const s = i&1 ? -1 : 1, c = i>>1, v = [0,1,2,3].map(k => VP[k*4+3]+s*VP[k*4+c]), l = Math.hypot(v[0], v[1], v[2]); return v.map(x => x/l); });
-    if (nr !== hN) { hN = nr; hM.clear(); } const L = [], x0 = Math.floor((eye[0]-N.r)/COTE), x1 = Math.floor((eye[0]+N.r)/COTE), z0 = Math.floor((eye[2]-N.r)/COTE), z1 = Math.floor((eye[2]+N.r)/COTE);
+    if (nr !== hN) { hN = nr; hM.clear(); hF.clear(); } const L = [], x0 = Math.floor((eye[0]-N.r)/COTE), x1 = Math.floor((eye[0]+N.r)/COTE), z0 = Math.floor((eye[2]-N.r)/COTE), z1 = Math.floor((eye[2]+N.r)/COTE);
     for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const X = i*COTE, Z = j*COTE, dx = Math.max(X-eye[0], 0, eye[0]-X-COTE), dz = Math.max(Z-eye[2], 0, eye[2]-Z-COTE), dh = Math.hypot(dx, dz); if (dh > N.r || hors && hors(X+COTE/2, Z+COTE/2, COTE/2)) continue; const H = [haut(i, j, relief), haut(i+1, j, relief), haut(i, j+1, relief), haut(i+1, j+1, relief)], y1 = Math.max(...H), d = Math.hypot(dh, Math.max(0, eye[1]-y1-.4)); if (d > N.r) continue; const c = [X+COTE/2, (Math.min(...H)+y1)/2+.2, Z+COTE/2]; if (pl.some(v => v[0]*c[0]+v[1]*c[1]+v[2]*c[2]+v[3] < -COTE*.95)) continue; L.push([d, X, Z, i, j, H]); }
     L.sort((a, b) => a[0]-b[0]); gl.uniform4f(u.uHe, N.d0, PENTE, N.r, N.n/COTE/COTE); gl.bindVertexArray(vao); let nb = 0, ns = 0;
-    for (const [d, X, Z, i, j, H] of L) { const n = Math.min(NM, Math.ceil(NM*Math.min(1, Math.pow(N.d0/Math.max(d, .01), PENTE))*Math.min(1, N.n/NM))), [a, b] = FORMES[d < 5.5 ? 0 : d < 15 ? 1 : 2]; gl.uniform4f(u.uTu, X, Z, ((i*73856093)^(j*19349663))>>>3&7, COTE); gl.uniform4f(u.uHa, ...H); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, a, b, n); nb += n; ns += n*b; }
+    for (const [d, X, Z, i, j, H] of L) { const n = Math.min(NM, Math.ceil(NM*Math.min(1, Math.pow(N.d0/Math.max(d, .01), PENTE))*Math.min(1, N.n/NM))), [a, b] = FORMES[d < 5.5 ? 0 : d < 15 ? 1 : 2]; gl.uniform4f(u.uTu, X, Z, ((i*73856093)^(j*19349663))>>>3&7, COTE); gl.uniform4f(u.uHa, ...H); const g = d < 45 ? fine(i, j, H, relief) : null; gl.uniform1f(u.uHo, g ? 1 : 0); if (g) gl.uniform1fv(u.uHf, g); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, a, b, n); nb += n; ns += n*b; }
     gl.bindVertexArray(null); this.bilan = { carreaux: L.length, brins: nb, sommets: ns }; };
   /* touffes : L = [x, y, z, hauteur…] ; moins de brins, plus larges, à mesure qu'elles s'éloignent */
   this.touffes = (p, L, eye, VP, relief, aise = 1) => { if (!vao) carreau(); const N = (low ? 420 : 800)*aise, pl = [0,1,2,3].map(i => { const s = i&1 ? -1 : 1, c = i>>1, v = [0,1,2,3].map(k => VP[k*4+3]+s*VP[k*4+c]), l = Math.hypot(v[0], v[1], v[2]); return v.map(x => x/l); }); gl.bindVertexArray(vao); let nb = 0, ns = 0;
@@ -333,7 +341,7 @@ function photo(D, o) {
     const x = X+px*COTE, z = Z+pz*COTE, r1 = T[q+3], r2 = fr(r1*57.31), r3 = fr(r1*913.7), e2 = Math.hypot(x-E[0], z-E[2]); if (e2 > N0.r) continue; const d = Math.hypot(e2, h0), de = Math.min(1, Math.pow(N0.d0/d, PENTE))*f*aise, vu = (1-ss(de*.70, de, T[q+2]))*(1-ss(N0.r*.62, N0.r, d))*ss(.25, .80, d); if (vu < .04) continue;
     const zo = zone(x, z); if (zo < .03 || o.dessus && o.dessus(x, z) || o.trou && o.trou(x, z)) continue; const [c, ton, fra] = champ(x, z), fl = o.flou ? o.flou(x, z) : 0; let ga = c[2]*zo*(1-.92*ss(.10, .42, (o.voie ? o.voie(x, z) : 0)+(r2-.5)*.24)); let sable = 0; { const ec = ss(.12, .80, ga); if (D.dec === 4) sable = .20*(1-ec); ga *= mx(.15+1.55*ss(.44, .66, vn(x*2.3+13, z*2.3+13)*.6+vn(x*7.1+3, z*7.1+3)*.4), 1, ec); } if (ga < r3*.92+.03+sable) continue;
     const epi = r2 > .905+ton+.06*fra, feu = r2 < .10-.05*ton && c[1] > .15, h = c[0]*(1-.45*ss(0, .5, fl))*mx(T[q+7], 1, .55*ton)*vu*(epi ? 1.42 : feu ? .42 : 1)*mx(.55, 1, ga); if (h < .006) continue;
-    const cb = T[q+6]*(epi ? .38 : feu ? 1.25 : 1), ra = (vn(x*.30, z*.30)*1.25-.12)*(.12+Math.min(D.vent, 1.5)*1.1), lx = dx*cb*h+.8*ra*h*(epi ? .62 : .42), lz = dz*cb*h+.4*ra*h*(epi ? .62 : .42), y = D.relief(x, z)-.03;
+    const cb = T[q+6]*(epi ? .38 : feu ? 1.25 : 1), ra = (vn(x*.30, z*.30)*1.25-.12)*(.12+Math.min(D.vent, 1.5)*1.1), lx = dx*cb*h+.8*ra*h*(epi ? .62 : .42), lz = dz*cb*h+.4*ra*h*(epi ? .62 : .42), y = D.relief(x, z)-(D.dec === 4 ? .042 : .03);
     let tx = -dz, tz = dx, Rx = E[2]-z, Rz = x-E[0]; const lr = Math.hypot(Rx, Rz) || 1; Rx /= lr; Rz /= lr; if (tx*Rx+tz*Rz < 0) { tx = -tx; tz = -tz; } tx = mx(tx, Rx, .42); tz = mx(tz, Rz, .42); const lt = Math.hypot(tx, tz) || 1; tx /= lt; tz /= lt;
     const nt = tri(d), l = (epi ? .0011 : feu ? .0062 : .0026+.0016*r3)*Math.pow(de, -.42)*(nt === 1 ? 1.45 : 1), pt = (k, s) => [x+lx*k*k+tx*s*l, y+h*k*(1-.24*cb*k), z+lz*k*k+tz*s*l];
     /* normale : celle du brin de près, presque celle du sol au loin */
@@ -348,5 +356,5 @@ function photo(D, o) {
   return [lot(1), lot(0)];
 }
 
-window.BPO_prairie = { Pre, VS, VST, FS, SOL, USURE, ROUTE, GENRES, axes, genre, photo };
+window.BPO_prairie = { grille, pied, COTE, Pre, VS, VST, FS, SOL, USURE, ROUTE, GENRES, axes, genre, photo };
 })();

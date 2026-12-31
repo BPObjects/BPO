@@ -612,31 +612,57 @@ void main(){vec3 V=normalize(uEye-vW);float far=length(uEye-vW);vec2 g=grad(vW.x
 const VS_VEG = LIB+`
 layout(location=4)in vec4 ia;layout(location=5)in vec2 ib;uniform float uG;
 layout(location=0)in vec2 q;layout(location=1)in vec4 cs;layout(location=2)in vec4 nr;layout(location=3)in vec4 tk;
-uniform vec3 uR,uU;out vec3 vW,vN,vC;out vec3 vT;out float vDc;flat out float vCo;out float vOm;
+uniform vec3 uR,uU;out vec3 vW,vN,vC;out vec3 vT;out float vDc;flat out float vCo;out float vOm;flat out vec3 vX,vY;flat out vec2 vTy;
 // graminées : point à la distance h du pied, incliné par la rafale qui passe ; longueur gardée, pied fixe
 vec3 penche(vec2 q,float h,float g){float ra=.5+.32*sin(uTv*.55-q.x*.11-q.y*.07)+.18*sin(uTv*1.27-q.x*.23+q.y*.05);
   vec2 d=uVent*(vec2(.92,.38)*(ra*.36+.05*sin(uTv*3.1+g))+vec2(.7,-.5)*sin(uTv*2.1+q.x*.9+q.y*.7+g*.35)*.09*(.4+ra));float f=1./sqrt(1.+dot(d,d));return vec3(d.x*f,f-1.,d.y*f)*h;}
 void main(){vOm=1.;vCo=0.;float fo=length(ib);vec2 rt=ib/max(fo,.001);vDc=1.-clamp(fo,0.,1.);float ce=floor(tk.w);bool br=ce>3.5&&ce<4.5,he=br||(ce>5.5&&ce<6.5&&nr.y>.999);float an=nr.w+(he?0.:uVent*.30*sin(uTv*2.6+nr.w*11.));float s=sin(an),k=cos(an);vec2 r=mat2(k,s,-s,k)*q*cs.w*abs(ia.w)*uG;
   vec3 c=cs.xyz*abs(ia.w);c=vec3(rt.x*c.x+rt.y*c.z,c.y,-rt.y*c.x+rt.x*c.z)+ia.xyz;float HH=max(c.y-ia.y,0.);if(!he){c.xz+=souffle(c.xz,HH)+uVent*vec2(sin(uTv*4.1+c.x*2.3+c.y*3.1),cos(uTv*3.6+c.z*2.7+c.y*2.2))*.035*min(HH*.6,1.);r*=1.+.05*uVent*sin(uTv*3.+nr.w*9.);}
-  vW=c+uR*r.x+uU*r.y;if(he)vW+=penche(ia.xz,br?(q.y+1.)*cs.w*abs(ia.w)*uG:HH,nr.w*11.);vN=vec3(rt.x*nr.x+rt.y*nr.z,nr.y,-rt.y*nr.x+rt.x*nr.z);vC=tk.rgb;vT=vec3((vec2(q.x,-q.y)*.5+.5)*vec2(.25,.5)+vec2(mod(ce,4.)*.25,floor(ce/4.)*.5),fract(tk.w));
-  if(ce>6.5){vCo=1.;vec2 e=vec2(dot(vN,uR),dot(vN,uU));float l=length(e);e=l>.02?e/l:vec2(.3,-.95);float t=cs.w*abs(ia.w)*min(uG,uDec>5.5?1.6:9.),al=t*max(l,.42),ac=t*.62*(e.x<0.?-1.:1.);
-    vW=c+uR*(e.x*q.x*al-e.y*q.y*ac)+uU*(e.y*q.x*al+e.x*q.y*ac);vN=normalize(vec3(vN.x*.62,.62,vN.z*.62));}
+  vW=c+uR*r.x+uU*r.y;if(he)vW+=penche(ia.xz,br?(q.y+1.)*cs.w*abs(ia.w)*uG:HH,nr.w*11.);vN=vec3(rt.x*nr.x+rt.y*nr.z,nr.y,-rt.y*nr.x+rt.x*nr.z);vC=tk.rgb;vT=vec3((vec2(q.x,-q.y)*.5+.5+vec2(mod(ce,4.),floor(ce/4.)))*.25,fract(tk.w));vTy=vec2(ce,cs.w*abs(ia.w)*uG);vX=uR*k+uU*s;vY=uU*k-uR*s;
+  if((ce>6.5&&ce<7.5)||ce>13.5){vCo=1.;vec2 e=vec2(dot(vN,uR),dot(vN,uU));float l=length(e);e=l>.02?e/l:vec2(.3,-.95);float t=cs.w*abs(ia.w)*min(uG,uDec>5.5?1.6:9.),al=t*max(l,.42),ac=t*.62*(e.x<0.?-1.:1.);
+    vW=c+uR*(e.x*q.x*al-e.y*q.y*ac)+uU*(e.y*q.x*al+e.x*q.y*ac);vN=normalize(vec3(vN.x*.62,.62,vN.z*.62));vX=uR*e.x+uU*e.y;vY=(uU*e.x-uR*e.y)*sign(ac);}
   vec3 z=vW;if(uMirror>.5)z.y=2.*uWy-z.y;gl_Position=uVP*vec4(z,1.);}`;
+/* feuille : pente et nervures lues dans feuillage(), deux faces, lumière qui la traverse, cuticule. FS_SAP : arbres-images, sans pente (rouge et vert mêlés) */
 const FS_VEG = LIB+SHADOW+`
 in vec3 vW,vN,vC,vT;in float vDc;flat in float vCo;in float vOm;uniform sampler2D uTex;uniform float uA2C;out vec4 o;
-void main(){if(uMirror<.5&&vDc>.01&&h21(gl_FragCoord.xy)<vDc)discard;vec2 dx=dFdx(vT.xy)*vec2(1024.,512.),dy=dFdy(vT.xy)*vec2(1024.,512.);float lod=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))));
-  vec2 tx=texture(uTex,vT.xy).rg;float a=tx.r*(1.+min(lod,4.)*.17);
+#ifndef SAP
+flat in vec3 vX,vY;flat in vec2 vTy; // case ; demi-taille de la carte
+float bombe(vec2 u){u=fract(u*4.)*2.-1.;return 1.-dot(u,u);}
+#endif
+void main(){if(uMirror<.5&&vDc>.01&&h21(gl_FragCoord.xy)<vDc)discard;vec2 T=vec2(textureSize(uTex,0)),dx=dFdx(vT.xy)*T,dy=dFdy(vT.xy)*T;float lod=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))));
+  vec4 tx=texture(uTex,vT.xy);
+#ifdef SAP
+  float a=tx.r*(1.+min(lod,4.)*.17),gg=clamp(tx.g/max(tx.r,.2),0.,1.);
+#else
+  float a=tx.r,gg=tx.g;
+#endif
   a=uA2C>.5?clamp((a-.42)/max(fwidth(a),.0001)+.5,0.,1.):step(.42,a);if(a<.05||(uMirror>.5&&vW.y<uWy))discard;
-  vec3 N=normalize(vN),V=normalize(uEye-vW),al=pow(vC,vec3(2.2))*(.34+1.0*clamp(tx.g/max(tx.r,.2),0.,1.));float ao=vT.z*1.05+.05,sh=
-#ifdef PERSO
+  vec3 N=normalize(vN),V=normalize(uEye-vW),K=pow(vC,vec3(2.2)),al=K*(.34+1.0*gg);float ao=vT.z*1.05+.05,sh=
+#ifndef SAP
+  // chaque feuille à sa profondeur, la carte bombée : l'ombre reçue suit les feuilles, sans la coupure droite de deux cartes planes qui se croisent
+  shadow(vW+(V*((textureLod(uTex,vT.xy,min(lod+3.,5.)).g-.55)*1.3+.5*bombe(vT.xy))+uSun*.42)*min(vTy.y,.8),N*3.)*vOm*mix(.62,1.08,smoothstep(.15,.85,vT.z));ao*=mix(.74,1.18,gg);
+#elif defined(PERSO)
   vOm;
 #else
   shadow(vW,N*3.)*vOm;
 #endif
-  if(vCo>1.5){float gg=tx.g/max(tx.r,.2);if(gg<.14){al=vCo<2.5?vec3(.150,.140,.120):vCo<3.5?vec3(.070,.050,.036):vCo<4.5?vec3(.27,.255,.225):vec3(.135,.095,.068);al*=.6+.7*vn(vec2(vW.x+vW.z,vW.y*.4)*3.);ao*=.45;sh*=.28;}else al=pow(vC,vec3(2.2))*(.34+clamp((gg-.2)*1.25,0.,1.));}
-  float d=max(dot(N,uSun)*.7+.3,0.),tr=pow(max(dot(-V,uSun),0.),5.);
-  vec3 c=al*(uSunC*sh*(d/3.1416*1.15+(vCo>.5&&vCo<1.5?vec3(.80,.85,.35)*(tr*.16+.025):vec3(1.1,.95,.35)*(tr*.55+.07))*ao)+ambient(N)*ao+lamps(vW,N)*.6);
+  bool coni=vCo>.5&&vCo<1.5;float br=0.;vec3 tv=vec3(1.);
+#ifdef SAP
+  if(vCo>1.5){if(gg<.14){al=vCo<2.5?vec3(.150,.140,.120):vCo<3.5?vec3(.070,.050,.036):vCo<4.5?vec3(.27,.255,.225):vec3(.135,.095,.068);al*=.6+.7*vn(vec2(vW.x+vW.z,vW.y*.4)*3.);ao*=.45;sh*=.28;}else al=K*(.34+clamp((gg-.2)*1.25,0.,1.));}
+#else
+  // de l'ombre bleutée du dessous au vert jeune et jaune du bout ; sous .12, le bois du rameau ou le coeur de la fleur
+  float ty=vTy.x;bool fleur=ty>4.5&&ty<5.5;float bois=1.-smoothstep(.10,.155,gg);bool aig=ty<.5||ty>2.5&&ty<3.5||ty>5.5&&ty<7.5||ty>11.5&&ty<12.5;al*=fleur?vec3(.80):aig?mix(vec3(.80,.92,1.10),vec3(1.02,1.,.86),gg):mix(vec3(.80,.92,1.18),vec3(1.05,1.,.80),gg);al=mix(al,fleur?vec3(.60,.38,.05):vec3(.088,.064,.046),bois);
+  vec2 p=tx.ba*2.-1.;vec3 D=vX*p.x-vY*p.y;N=normalize(N+D*.95);tv=vec3(.45+1.0*gg)*(1.-bois);
+  br=(ty>10.5&&ty<11.5?1.:ty>7.5&&ty<13.5||ty>.5&&ty<2.5?.62:fleur?.12:.25)/(1.+lod*lod*.35)*(1.-bois);
+#endif
+  float dl=dot(N,uSun),d=max(dl*.7+.3,0.),tr=pow(max(dot(-V,uSun),0.),5.);
+  vec3 c=al*(uSunC*sh*(d/3.1416*1.15+(coni?vec3(.80,.85,.35)*(tr*.16+.025):vec3(1.1,.95,.35)*(tr*.55+.07+.10*max(-dl,0.)))*tv*ao)+(ambient(N)+ambient(-N)*(coni?vec3(.10):vec3(.30,.32,.20)))*ao+lamps(vW,N)*.6);
+#ifndef SAP
+  // cuticule : reflet du soleil, étalé, et un peu de ciel en lumière rasante
+  if(br>.02){vec3 H=normalize(uSun+V);float e=mix(12.,30.,br);c+=uSunC*sh*ao*pow(max(dot(N,H),0.),e)*step(0.,dl)*(e+2.)*.0042*br;c+=ambient(reflect(-V,N))*ao*br*(.03+.20*pow(1.-max(dot(N,V),0.),5.));}
+#endif
   o=vec4(fog(c,vW),a);}`;
+const FS_SAP = FS_VEG.replace('#version 300 es', '#version 300 es\n#define SAP');
 // conifères vus de loin : une image de l'épicéa par arbre, éclairée comme un volume
 const VS_SAP = LIB+`
 layout(location=0)in vec2 q;layout(location=4)in vec4 ia;layout(location=5)in vec2 ib;uniform vec3 uR,uU;uniform float uOmb;out vec3 vW,vN,vC,vT;out float vDc,vOm;flat out float vCo;
@@ -1167,7 +1193,7 @@ const prog = (vs, fs, q) => acheve(lance(vs, fs, q));
 const jeux = []; let P = null, Q = 0, PL = 0, plKO = false, plu = 0, mou = 0; // Q : niveau en service ; PL : programmes de pluie ; plu, mou : pluie et mouillé, en fondu
 const P0 = { objD: prog(VS_OBJ, FS_OBJD), decD: prog(VS_DEC, FS_NONE), leafD: prog(VS_LEAF, FS_LEAFD), vegD: prog(VS_VEG, FS_LEAFD), sapD: prog(VS_SAP, FS_LEAFD), trvD: prog(VS_TRV, FS_NONE),
   bright: prog(VS_FULL, FS_BRIGHT), down: prog(VS_FULL, FS_DOWN), up: prog(VS_FULL, FS_UP), rays: prog(VS_FULL, FS_RAYS), fin: prog(VS_FULL, FS_FINAL) };
-const LISTE = (q, pl) => Object.assign(pl ? { goutte: [VS_PLUIE, FS_PLUIE] } : {}, { obj: [VS_OBJ, FS_OBJ], dec: [VS_DEC, FS_DEC], leaf: [VS_LEAF, FS_LEAF], blade: [VS_BLADE, FS_BLADE], sky: [VS_FULL, FS_SKY], eau: [VS_OBJ, FS_EAU], veg: [VS_VEG, FS_VEG], sap: [VS_SAP, FS_VEG], trv: [VS_TRV, variante('TRONC')], mer: [VS_MER, FS_MER], ville: [VS_VILLE, FS_VILLE] }, q ? { gi: [VS_FULL, FS_GI], flou: [VS_FULL, FS_FLOU] } : {}, q > 1 ? { nua: [VS_FULL, FS_NUA] } : {});
+const LISTE = (q, pl) => Object.assign(pl ? { goutte: [VS_PLUIE, FS_PLUIE] } : {}, { obj: [VS_OBJ, FS_OBJ], dec: [VS_DEC, FS_DEC], leaf: [VS_LEAF, FS_LEAF], blade: [VS_BLADE, FS_BLADE], sky: [VS_FULL, FS_SKY], eau: [VS_OBJ, FS_EAU], veg: [VS_VEG, FS_VEG], sap: [VS_SAP, FS_SAP], trv: [VS_TRV, variante('TRONC')], mer: [VS_MER, FS_MER], ville: [VS_VILLE, FS_VILLE] }, q ? { gi: [VS_FULL, FS_GI], flou: [VS_FULL, FS_FLOU] } : {}, q > 1 ? { nua: [VS_FULL, FS_NUA] } : {});
 const tout = (q, pl = 0) => { const l = LISTE(q, pl); for (const k in l) l[k] = lance(l[k][0], l[k][1], q, pl); return l; };
 /* un niveau se prépare pendant que la vue tourne au niveau d'avant ; si la carte le refuse, on s'en tient au précédent */
 let plafond = 2, prep = null, hist = 0, VPp = null, NFp = [1, 2], calmeN = 0, camP = ''; const nPas = () => calmeN > 3 ? 1 : 0;
@@ -1224,7 +1250,7 @@ const PRA = window.BPO_prairie || null, pras = {}; let pre = null, praKO = false
 const horsHerbe = (x, z, m) => { const X = x-CEN[0], Z = z-CEN[1], l = Math.hypot(X, Z), d = m*1.42; return DEC === 2 ? Math.max(Math.abs(X), Math.abs(Z))-(FLAT-14) > 5.7+m : DEC === 4 ? cote(X, Z) > -2+d : DEC === 5 ? l > FLAT+44+d : DEC === 6 ? l > FLAT+8+d : DEC === 7 && l > FLAT-7.6+d; };
 /* décor sculpté : sol, herbe, arbres lointains et eau ont leurs propres programmes, lancés au premier besoin */
 const persos = {}; let DV = null; const perso = s => s.replace('#version 300 es', '#version 300 es\n#define PERSO').replace('/*PERSO*/', window.BPO_decorVue.LIBP).replace('/*FORETP*/', window.BPO_decorVue.FORETP);
-const progP = k => { const D = window.BPO_decorVue, n = k+(Q+3*PL), o = persos[n] || (persos[n] = { l: lance(...{ dec: [LIB+D.VS_TER, FS_DEC], blade: [VS_BLADE, FS_BLADE], sap: [VS_SAP, FS_VEG], lac: [LIB+D.VS_LAC, LIB+SHADOW+D.FS_LAC] }[k].map(perso), Q, PL) }); if (o.l && pret(o.l)) { const l = o.l; o.l = null; o.p = acheve(l); } batA = batA || !!o.l; for (const q of [n, k+Q, k+1, k+0]) if (persos[q] && persos[q].p) return persos[q].p; return null; };
+const progP = k => { const D = window.BPO_decorVue, n = k+(Q+3*PL), o = persos[n] || (persos[n] = { l: lance(...{ dec: [LIB+D.VS_TER, FS_DEC], blade: [VS_BLADE, FS_BLADE], sap: [VS_SAP, FS_SAP], lac: [LIB+D.VS_LAC, LIB+SHADOW+D.FS_LAC] }[k].map(perso), Q, PL) }); if (o.l && pret(o.l)) { const l = o.l; o.l = null; o.p = acheve(l); } batA = batA || !!o.l; for (const q of [n, k+Q, k+1, k+0]) if (persos[q] && persos[q].p) return persos[q].p; return null; };
 /* tant que ses programmes se préparent, l'ancien décor reste à l'écran */
 this.persoPret = () => !P || !window.BPO_decorVue ? false : ['dec', 'sap', 'blade', 'lac'].map(progP).every(Boolean);
 const veutPluie = () => +!plKO && +(st.pluie > 0 || st.mouille > 0 || PL && (plu > .004 || mou > .004));
@@ -1329,7 +1355,8 @@ const neutre = [0, 0, 0, 0], mats = {}, matiere = k => { const o = txs[k]; if (!
 
 /* ---- végétation BPO en volume (bpo-vegetation.js) : un modèle par essence, toutes les plantes en instances ---- */
 const BV = window.BPO_vegetation; let sansOyat = false, nSol = 0, atT = null, plantes3 = [], protos = new Map(), sigP = '', oeilP = [1e9,0,0], plDec = [], partD = 1, idx = null, nIdx = 0;
-if (BV) { atT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, atT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, BV.atlas()); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LOD, 5); }
+if (BV) { atT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, atT); const envoie = F => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atT); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); F.niv.forEach((d, l) => gl.texImage2D(gl.TEXTURE_2D, l, gl.RGBA8, F.w>>l, F.w>>l, 0, gl.RGBA, gl.UNSIGNED_BYTE, d)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, F.niv.length-1); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE); };
+  envoie(BV.feuillage(256)); if (!low) BV.feuillageFin(F => { if (!gl.isContextLost()) envoie(F); }); }
 /* ---- montagne : texture du relief, versants, image de l'épicéa, forêt ---- */
 const mont = { vao: null, b: null, e: null, n: 0 }, sap = { vao: null, b: null, n: 0, fixe: new Float32Array(0) }; let relT = null, sapT = null;
 const FORET = ['hetre','chenef','bouleauf','epicea'], tamponSapins = () => { if (sap.vao) return; sap.vao = gl.createVertexArray(); sap.b = gl.createBuffer(); const q = gl.createBuffer(); gl.bindVertexArray(sap.vao); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW); attr(0,2,2,0); gl.bindBuffer(gl.ARRAY_BUFFER, sap.b); attr(4,4,6,0,1); attr(5,2,6,4,1); gl.bindVertexArray(null); };
@@ -1339,11 +1366,11 @@ function monteForet() { mont.n = 0; if (!BV) return; gl.activeTexture(gl.TEXTURE
   for (let i = 0; i < max*3 && f.length < max*6; i++) { const r = R+84+Math.pow(rnd(), 1.45)*540, a = rnd()*TAU, X = CEN[0]+Math.cos(a)*r, Z = CEN[1]+Math.sin(a)*r, g = vn(X*.05+3, Z*.05+9), e = rnd(), v = g > .70 ? (e < .75 ? 3 : 0) : e < .62 ? 0 : e < .84 ? 1 : e < .95 ? 2 : 3; f.push(X, relief(X, Z)-.3, Z, (v === 2 ? rr(13, 18) : v === 3 ? rr(15, 26) : rr(17, 23)), v, rnd()*.98+(rnd() < .5 ? 1 : 0)); }
   const O = Array.from({ length: f.length/6 }, (_, i) => i*6).sort((p, q) => Math.hypot(f[p]-CEN[0], f[p+2]-CEN[1])-Math.hypot(f[q]-CEN[0], f[q+2]-CEN[1])); sap.fixe = new Float32Array(O.flatMap(i => f.slice(i, i+6))); tamponSapins(); }
 /* BORD DE MER : sol à anneaux resserrés, et la pinède des collines en arbres-images */
-const COTE = ['parasol','alep','alep','lentisque']; let corT = null;
+const COTE = ['parasol','alep','alep','lentisque'], LENT = .48; let corT = null;
 function monteVersants() { if (!mont.vao) { mont.vao = gl.createVertexArray(); mont.b = gl.createBuffer(); mont.e = gl.createBuffer(); } const [o, e] = versants(); gl.bindVertexArray(mont.vao); gl.bindBuffer(gl.ARRAY_BUFFER, mont.b); gl.bufferData(gl.ARRAY_BUFFER, o, gl.STATIC_DRAW); attr(0,3,11,0); attr(1,3,11,3); attr(2,3,11,6); attr(3,2,11,9); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mont.e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, e, gl.STATIC_DRAW); mont.n = e.length; gl.bindVertexArray(null); }
-function monteCote() { monteVersants(); if (!BV) return; gl.activeTexture(gl.TEXTURE0); sapT = corT = corT || imageArbres(COTE.map((e, i) => [e, i+1]), .53); seed = 43; const f = [], max = low ? 2600 : 8000;
+function monteCote() { monteVersants(); if (!BV) return; gl.activeTexture(gl.TEXTURE0); sapT = corT = corT || imageArbres(COTE.map((e, i) => [e, i+1, i === 3 ? LENT : 1]), .53); seed = 43; const f = [], max = low ? 2600 : 8000;
   for (let i = 0; i < max*9 && f.length < max; i++) { const lo = 58+Math.pow(rnd(), 1.5)*760, r = FLAT+lo, a = rnd()*TAU, x = Math.cos(a)*r, z = Math.sin(a)*r, c = cote(x, z), b = rnd(); if (c > -9) continue; const p = ss(.40, .52, fbmJ(x*.0095+4, z*.0095+4)), au = Math.abs(x*.6-z*.8)-FLAT; if (b > .10+.90*p || (c > -20 && au > 90 && b > .45)) continue;
-    const X = CEN[0]+x, Z = CEN[1]+z, y = relief(X, Z), pt = Math.hypot(relief(X-2, Z)-relief(X+2, Z), relief(X, Z-2)-relief(X, Z+2))/4; if (pt > .95) continue; const e = rnd(), v = (p < .35 || pt > .5) && e < .75 || lo < 170 && e < .22 ? 3 : e < .52 ? 0 : e < .76 ? 1 : 2; f.push([X, y-.2, Z, v === 3 ? rr(1.2, 2.8) : rr(6.5, 11.5), v, rnd()*.98+(rnd() < .5 ? 1 : 0), r]); }
+    const X = CEN[0]+x, Z = CEN[1]+z, y = relief(X, Z), pt = Math.hypot(relief(X-2, Z)-relief(X+2, Z), relief(X, Z-2)-relief(X, Z+2))/4; if (pt > .95) continue; const e = rnd(), v = (p < .35 || pt > .5) && e < .75 || lo < 170 && e < .22 ? 3 : e < .52 ? 0 : e < .76 ? 1 : 2; f.push([X, y-.2, Z, v === 3 ? rr(1.2, 2.8)/LENT : rr(6.5, 11.5), v, rnd()*.98+(rnd() < .5 ? 1 : 0), r]); }
   f.sort((p, q) => p[6]-q[6]); sap.fixe = new Float32Array(f.flatMap(p => p.slice(0, 6))); tamponSapins(); }
 function monteMontagne() { if (DEC === 4) return monteCote(); if (DEC === 6) return monteForet(); if (!MR || DEC !== 5) { mont.n = 0; sap.n = 0; sap.fixe = new Float32Array(0); return; } gl.activeTexture(gl.TEXTURE0);
   if (!relT) { relT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, relT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, NM, NM, 0, gl.RGBA, gl.FLOAT, MT); gl.generateMipmap(gl.TEXTURE_2D); for (const [p, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, x); }
@@ -1361,13 +1388,13 @@ function degagePerso() { if (!boisP) return; const L = S.filter(e => { const q =
 const rangeSapins = l => { if (!sap.vao || (DEC !== 4 && DEC !== 5 && DEC !== 6)) return; const d = new Float32Array(sap.fixe.length+l.length); d.set(l); d.set(sap.fixe, l.length); gl.bindBuffer(gl.ARRAY_BUFFER, sap.b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); sap.n = d.length/6; sap.pres = l.length/6; };
 const dessineSapins = n => { if (!n) return; gl.bindVertexArray(sap.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); };
 /* quatre arbres peints carte par carte, du plus loin au plus près : rouge = découpe, vert = lumière propre. Feuillus : vert de .2 à 1, tronc à .08 */
-function imageArbres(L, kx = 1) { const at = BV.atlas().getContext('2d'), NI = 8, memo = {}, tuile = ty => memo[ty] || (memo[ty] = (() => { const im = at.getImageData(ty%4*256, (ty>>2)*256, 256, 256).data, cs = []; for (let l = 0; l < NI; l++) { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), d = g.createImageData(256, 256); for (let i = 0; i < im.length; i += 4) { const v = im[i] > 8 ? Math.min(255, im[i+1]*255/im[i])*(l+1)/NI : 0; d.data[i+1] = ty === 7 ? v : 51+v*.8; d.data[i+3] = im[i]; } g.putImageData(d, 0, 0); cs.push(c); } return cs; })());
+function imageArbres(L, kx = 1) { const NI = 8, memo = {}, tuile = ty => memo[ty] || (memo[ty] = (() => { const im = BV.caseSeule(ty, 256), cs = []; for (let l = 0; l < NI; l++) { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), d = g.createImageData(256, 256); for (let i = 0; i < im.length; i += 4) { const v = im[i] > 8 ? im[i+1]*(l+1)/NI : 0; d.data[i+1] = ty === 7 ? v : 51+v*.8; d.data[i+3] = im[i]; } g.putImageData(d, 0, 0); cs.push(c); } return cs; })());
   const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d', { willReadFrequently: true });
-  L.forEach(([ess, gr], v) => { const m = BV.modele(ess, gr, 'ete', 1, 0), co = ess === 'epicea'; g.save(); g.setTransform(1,0,0,1,0,0); g.beginPath(); g.rect(v*256+2, 0, 252, 512); g.clip(); const X = x => v*256+128+x*500*kx, Y = y => 508-y*500;
+  L.forEach(([ess, gr, ech = 1], v) => { const m = BV.modele(ess, gr, 'ete', 1, 0), co = ess === 'epicea', H5 = 500*ech; g.save(); g.setTransform(1,0,0,1,0,0); g.beginPath(); g.rect(v*256+2, 0, 252, 512); g.clip(); const X = x => v*256+128+x*H5*kx, Y = y => 508-y*H5;
     if (co) { g.fillStyle = 'rgb(0,34,0)'; g.beginPath(); g.moveTo(v*256+122, 512); g.lineTo(v*256+128, 40); g.lineTo(v*256+134, 512); g.fill(); }
     else { g.fillStyle = g.strokeStyle = 'rgb(0,20,0)'; g.lineWidth = 1; for (let i = 0, T = m.tronc; i < T.length; i += 33) { g.beginPath(); g.moveTo(X(T[i]), Y(T[i+1])); g.lineTo(X(T[i+11]), Y(T[i+12])); g.lineTo(X(T[i+22]), Y(T[i+23])); g.closePath(); g.fill(); g.stroke(); } }
-    for (const k of (co ? m.cartes.slice() : m.cartes.slice(0, m.cartes.length*.62|0)).sort((a, b) => a[2]-b[2])) { const ty = k[11]|0; let ex = k[4], ey = k[5], al, ac, li; if (ty === 7) { const l = Math.hypot(ex, ey); if (l > .02) { ex /= l; ey /= l; } else { ex = .3; ey = -.95; } al = k[3]*500*Math.max(l, .42)/128; ac = k[3]*500*.62/128*(ex < 0 ? -1 : 1); li = Math.min(1, (k[11]-7)*1.02+.06)*(.62+.38*ss(-.12, .12, k[2])); }
-      else { ex = Math.cos(k[7]); ey = Math.sin(k[7]); al = ac = k[3]*500/128; li = Math.min(1, (k[11]-ty)*1.1)*(.55+.45*ss(-.16, .16, k[2])); }
+    for (const k of (co ? m.cartes.slice() : m.cartes.slice(0, m.cartes.length*.62|0)).sort((a, b) => a[2]-b[2])) { const ty = k[11]|0; let ex = k[4], ey = k[5], al, ac, li; if (ty === 7 || ty > 13) { const l = Math.hypot(ex, ey); if (l > .02) { ex /= l; ey /= l; } else { ex = .3; ey = -.95; } al = k[3]*H5*Math.max(l, .42)/128; ac = k[3]*H5*.62/128*(ex < 0 ? -1 : 1); li = Math.min(1, (k[11]-7)*1.02+.06)*(.62+.38*ss(-.12, .12, k[2])); }
+      else { ex = Math.cos(k[7]); ey = Math.sin(k[7]); al = ac = k[3]*H5/128; li = Math.min(1, (k[11]-ty)*1.1)*(.55+.45*ss(-.16, .16, k[2])); }
       g.setTransform(ex*al*kx, -ey*al, ey*ac*kx, ex*ac, X(k[0]), Y(k[1])); g.drawImage(tuile(ty)[Math.min(NI-1, li*NI|0)], -128, -128); } g.restore(); });
   const d = g.getImageData(0, 0, 1024, 512).data, o = new Uint8Array(1024*512*2); for (let i = 0, j = 0; i < d.length; i += 4, j += 2) { o[j] = d[i+3]; o[j+1] = d[i+1]*d[i+3]/255; }
   const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 1024, 512, 0, gl.RG, gl.UNSIGNED_BYTE, o); gl.generateMipmap(gl.TEXTURE_2D); for (const [p, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MAX_LOD, 5]]) gl.texParameteri(gl.TEXTURE_2D, p, x); return t; }
@@ -1673,7 +1700,7 @@ this.rendu = () => { this.lit(); hVu = heure(); this.image(performance.now()/100
   } else if (!PERSO) terrain(t); if ((DEC === 6 || PERSO) && BV) { const n = sap.fixe.length/6, ox = tg[0]+K.r*Math.sin(K.ph)*Math.sin(K.th), oz = tg[2]+K.r*Math.sin(K.ph)*Math.cos(K.th), loinDe = i => { const x = sap.fixe[i]-ox, z = sap.fixe[i+2]-oz, d = Math.hypot(x, z); return PERSO && d > 60 && x*(tg[0]-ox)+z*(tg[2]-oz) < d*Math.hypot(tg[0]-ox, tg[2]-oz)*.5 ? d*6 : d; }, I = PERSO ? Array.from({ length: n }, (_, i) => [i*6, loinDe(i*6)]).sort((p, q) => p[1]-q[1]).slice(0, 14000).map(e => e[0]) : Array.from({ length: n }, (_, i) => i*6).sort((p, q) => Math.hypot(sap.fixe[p]-ox, sap.fixe[p+2]-oz)-Math.hypot(sap.fixe[q]-ox, sap.fixe[q+2]-oz)).slice(0, 5200), pres = PERSO ? I.slice(0, 170).filter(i => loinDe(i) < 170).length : 0;
     FORET.forEach((e, v) => { const m = BV.modele(e, v+1, 'ete', 1, 0), pris = I => I.filter(i => sap.fixe[i+4] === v).map(i => { const s = sap.fixe.subarray(i, i+6), a = s[5]*3.2; return [s[0], s[1], s[2], s[3], Math.cos(a), Math.sin(a), s[3]]; }), l0 = pris(I.slice(0, pres)), l = pris(PERSO ? I.slice(pres, 4500) : I), l2 = PERSO ? pris(I.slice(4500)) : []; if (l0.length) foretP.push({ cartes: m.cartes, tronc: m.tronc, entier: m.entier, l: l0 }); if (!l.length && !l2.length) return; const T = [], q = [0,1,2,3].map(j => [Math.cos(j*2.0944), Math.sin(j*2.0944)]), ec = m.tronc.slice(6, 9); for (let j = 0; j < 3; j++) for (const [k, y] of [[j,-.02],[j+1,-.02],[j+1,.6],[j,-.02],[j+1,.6],[j,.6]]) T.push(q[k][0]*.012, y, q[k][1]*.012, q[k][0], 0, q[k][1], ...ec, m.tronc[9], .8);
       foretP.push({ cartes: v === 3 ? [[.50, .50, 0], [.40, .40, .5]].map(([y, t, i], q) => { const c = m.cartes[q*7].slice(); c[0] = i*.03; c[1] = y; c[2] = -i*.03; c[3] = t; c[4] = i*.10; c[5] = 1; c[6] = i*.06; c[11] = 7.8; return c; }) : m.cartes.slice(0, 15).map(c => { c = c.slice(); c[3] *= 3.4; return c; }), tronc: T, entier: 2, l }); if (l2.length) { const P = foretP[foretP.length-1]; foretP.push({ cartes: v === 3 ? P.cartes : P.cartes.filter((c, i) => i%3 === 0).map(c => { c = c.slice(); c[3] *= 1.55; return c; }), tronc: [], entier: 2, l: l2 }); } }); }
-  if (DEC === 4 && BV) COTE.forEach((e, v) => { const m = BV.modele(e, v+1, 'ete', 1, 0), l = []; for (let i = 0; i < sap.fixe.length && i < 6*5200; i += 6) if (sap.fixe[i+4] === v) { const s = sap.fixe.subarray(i, i+6), a = s[5]*3.2; l.push([s[0], s[1], s[2], s[3], Math.cos(a), Math.sin(a), s[3]]); } if (!l.length) return;
+  if (DEC === 4 && BV) COTE.forEach((e, v) => { const m = BV.modele(e, v+1, 'ete', 1, 0), l = []; for (let i = 0; i < sap.fixe.length && i < 6*5200; i += 6) if (sap.fixe[i+4] === v) { const s = sap.fixe.subarray(i, i+6), a = s[5]*3.2, h = s[3]*(v === 3 ? LENT : 1); l.push([s[0], s[1], s[2], h, Math.cos(a), Math.sin(a), h]); } if (!l.length) return;
     const T = [], q = [0,1,2,3].map(j => [Math.cos(j*2.0944), Math.sin(j*2.0944)]); if (v < 3) for (let j = 0; j < 3; j++) for (const [k, y] of [[j,-.02],[j+1,-.02],[j+1,.85],[j,-.02],[j+1,.85],[j,.85]]) T.push(q[k][0]*.014, y, q[k][1]*.014, q[k][0], 0, q[k][1], .44, .34, .27, 6.1, .8);
     foretP.push({ cartes: m.cartes.slice(0, 18).map(c => { c = c.slice(); c[3] *= v === 3 ? 3.2 : 3.6; return c; }), tronc: T, entier: 2, l }); });
   const mv = DEC === 4 ? nappeJ([tg[0]+K.r*Math.sin(K.ph)*Math.sin(K.th), tg[1]+K.r*Math.cos(K.ph), tg[2]+K.r*Math.sin(K.ph)*Math.cos(K.th)], calme && !st.anime ? .2 : st.eau/100) : [];

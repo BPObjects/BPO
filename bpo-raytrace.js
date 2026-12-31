@@ -765,18 +765,25 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
       let sc = U.sunCol.rgb * U.sunCol.w; let sol = U.sun.xyz; let jour = (sc.r + sc.g + sc.b) > 1e-4;
       let md = m1.w; let vc = vec3f(nrms[u32(h.tri) * 3u].w, nrms[u32(h.tri) * 3u + 1u].w, nrms[u32(h.tri) * 3u + 2u].w);
       if (md > 5.5 && md < 7.5) {                      // FEUILLAGE teinté (6) et BRINS d'herbe (7)
-        let brin = md > 6.5; var nR = nrmAt(u32(h.tri), h.bary); if (brin && dot(nR, rd) > 0.0) { nR = -nR; } var al = vc; let ly = i32(m2.w + 0.5) - 1;
-        if (ly >= 0) { let ld = lodAt(u32(h.tri), h.p, ng, rd, f32(textureDimensions(vtex).x)); al = al * (0.34 + textureSampleLevel(vtex, gsamp, uvAt(u32(h.tri), h.bary), ly, ld).r); }
+        let brin = md > 6.5; var nR = nrmAt(u32(h.tri), h.bary); if (brin && dot(nR, rd) > 0.0) { nR = -nR; } var al = vc; let ly = i32(m2.w + 0.5) - 1; let coni = !brin && rough < 0.7; var tv = 1.0; var br = 0.0;
+        if (ly >= 0) { let t3 = u32(h.tri) * 3u; let ld = lodAt(u32(h.tri), h.p, ng, rd, f32(textureDimensions(vtex).x)); let tf = textureSampleLevel(vtex, gsamp, uvAt(u32(h.tri), h.bary), ly, ld).rgb; let gg = tf.r;
+          /* mêmes feuilles que la vue (FS_VEG) : nuance, bois du rameau, pente du limbe dans le repère de la carte */
+          let ty = round((rough - select(0.9, 0.5, coni)) * 1000.0); let fleur = ty == 5.0; let aig = ty == 0.0 || ty == 3.0 || ty == 6.0 || ty == 7.0 || ty == 12.0; let bois = 1.0 - smoothstep(0.10, 0.155, gg);
+          al = al * (0.34 + gg) * select(select(mix(vec3f(0.80, 0.92, 1.18), vec3f(1.05, 1.0, 0.80), gg), mix(vec3f(0.80, 0.92, 1.10), vec3f(1.02, 1.0, 0.86), gg), aig), vec3f(0.80), fleur); al = mix(al, select(vec3f(0.088, 0.064, 0.046), vec3f(0.60, 0.38, 0.05), fleur), bois);
+          let e1 = tris[t3 + 1u].xyz - tris[t3].xyz; let e2 = tris[t3 + 2u].xyz - tris[t3].xyz; let d1 = uvs[t3 + 1u] - uvs[t3]; let d2 = uvs[t3 + 2u] - uvs[t3]; let de = d1.x * d2.y - d2.x * d1.y; let sg = select(-1.0, 1.0, de > 0.0);
+          let p = tf.gb * 2.0 - 1.0; nR = normalize(nR + 0.95 * (normalize((e1 * d2.y - e2 * d1.y) * sg) * p.x + normalize((e2 * d1.x - e1 * d2.x) * sg) * p.y));
+          tv = (0.45 + gg) * (1.0 - bois); br = select(select(select(0.25, 0.12, fleur), 0.62, ty == 1.0 || ty == 2.0 || (ty > 7.5 && ty < 13.5)), 1.0, ty == 11.0) * (1.0 - bois) / (1.0 + ld * ld * 0.35); }
         let ecart = select(0.12, 0.015, brin); let po = h.p + nR * ecart;
         if (jour) {
           let ld = sampleSun(); let mu = max(dot(rd, sol), 0.0); var k = vec3f(0.0);
           if (brin) { let nl = dot(nR, sol); k = vec3f(max(nl, 0.0) / PI) + vec3f(1.12, 1.02, 0.62) * (max(-nl, 0.0) * 0.32 + 0.044 + pow(mu, 5.0) * 0.24); }   // la lumiere traverse le brin, comme dans la vue
-          else if (rough < 0.7) { k = vec3f(max(dot(nR, sol) * 0.7 + 0.3, 0.0) / PI * 1.15) + vec3f(0.80, 0.85, 0.35) * (pow(mu, 5.0) * 0.16 + 0.025) * 0.7; }   // coniferes : peu translucides
-          else { k = vec3f(max(dot(nR, sol) * 0.7 + 0.3, 0.0) / PI * 1.15) + vec3f(1.1, 0.95, 0.35) * (pow(mu, 5.0) * 0.55 + 0.07) * 0.7; }
-          let sh = traverse(select(po, h.p, brin) + ld * 0.01, ld, INF, true); if (!sh.hit) { L = L + thr * al * sc * k; }
+          else if (coni) { k = vec3f(max(dot(nR, sol) * 0.7 + 0.3, 0.0) / PI * 1.15) + vec3f(0.80, 0.85, 0.35) * (pow(mu, 5.0) * 0.16 + 0.025) * 0.7 * tv; }   // coniferes : peu translucides
+          else { k = vec3f(max(dot(nR, sol) * 0.7 + 0.3, 0.0) / PI * 1.15) + vec3f(1.1, 0.95, 0.35) * (pow(mu, 5.0) * 0.55 + 0.07 + 0.10 * max(-dot(nR, sol), 0.0)) * 0.7 * tv; }
+          var bri = 0.0; if (br > 0.02 && dot(nR, sol) > 0.0) { let e = mix(12.0, 30.0, br); bri = pow(max(dot(nR, normalize(sol - rd)), 0.0), e) * (e + 2.0) * 0.0042 * br; }   // cuticule
+          let sh = traverse(select(po, h.p, brin) + ld * 0.01, ld, INF, true); if (!sh.hit) { L = L + thr * sc * (al * k + bri); }
         }
-        L = L + thr * al * lampesEn(po, nR);
-        thr = thr * al; rd = cosineDir(select(nR, normalize(nR + vec3f(0.0, 0.8, 0.0)), brin)); ro = po; spec = false; if (gain < 1.05) { gain = 1.5; }
+        L = L + thr * al * lampesEn(po, nR); let mince = ly >= 0 && !coni; let tra = mince && rnd() < 0.23;   // une feuille laisse aussi passer la lumière du ciel
+        thr = thr * al * select(1.0, 1.3, mince) * select(vec3f(1.0), vec3f(1.0, 1.07, 0.67), tra); rd = cosineDir(select(select(nR, -nR, tra), normalize(nR + vec3f(0.0, 0.8, 0.0)), brin)); ro = select(po, h.p - nR * ecart, tra); spec = false; if (gain < 1.05) { gain = 1.5; }
         if (b > 2) { let q = clamp(max(thr.x, max(thr.y, thr.z)), 0.05, 0.95); if (rnd() > q) { break; } thr = thr / q; }
         continue;
       }
