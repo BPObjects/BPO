@@ -69,7 +69,7 @@ function valide(f) {
   if (liste(f.trace, 2, 500) && f.trace.length > 1) { o.trace = f.trace.map(function (p) { return p.slice(); }); if (f.boucle) o.boucle = 1; }
   if (liste([f.point], 3, 1)) o.point = f.point.slice(); else if (o.regard === 'point') o.regard = 'droit';
   var l = f.libre; if (l && Array.isArray(l.s) && l.s.length % 6 === 0 && l.s.length >= 12 && l.s.length <= 6 * 700 && liste([l.s], l.s.length, 1)) o.libre = { d: nb(l.d, .01, 2, PAS), av: nb(l.av, 0, MAXI, 0), s: l.s.slice() };
-  if (!o[o.src]) o.src = o.src === 'libre' ? 'trace' : 'libre'; return o[o.src] ? o : null; }
+  if (f.son === 0) o.son = 0; if (!o[o.src]) o.src = o.src === 'libre' ? 'trace' : 'libre'; return o[o.src] ? o : null; }
 
 var PUR = { prepare: prepare, promene: promene, valide: valide, chemin: chemin, elan: elan };
 if (typeof module !== 'undefined' && module.exports) { module.exports = PUR; return; }
@@ -146,19 +146,21 @@ function carte() { var o = document.createElement('div'); o.id = 'bpoFilmFab'; o
 function bouton(h, t, f, fort) { var b = document.createElement('button'); b.type = 'button'; b.textContent = dit(t); if (fort) b.className = 'fort'; b.onclick = f; h.appendChild(b); return b; }
 async function fabrique() {
   if (FAB || A || R || !enScene()) return null; var P = prepare(SCENE.film), no = empeche(); if (!P) return null; if (no) { alert(dit(no)); return null; }
-  HA.degage(); posePied(); var X = FAB = { stop: false, c: Object.assign({}, G.WGL.cam), j: HA.joue(), foyer: document.activeElement }, o = carte(), q = function (s) { return o.querySelector(s); }, enc = null, D = null, blob = null, err = null, petit = doigt(), w = petit ? 1280 : 1920, h = petit ? 720 : 1080, N = Math.round(P.dur * IPS), ms = performance.now(), i;
+  HA.degage(); posePied(); var X = FAB = { stop: false, c: Object.assign({}, G.WGL.cam), j: HA.joue(), foyer: document.activeElement }, bande = null, piste = null, rate = false, o = carte(), q = function (s) { return o.querySelector(s); }, enc = null, D = null, blob = null, err = null, petit = doigt(), w = petit ? 1280 : 1920, h = petit ? 720 : 1080, N = Math.round(P.dur * IPS), ms = performance.now(), i;
   /* Annuler repond tout de suite, meme si l'encodeur se fait attendre */
   X.halte = new Promise(function (ok) { X.arrete = function () { X.stop = true; ok(null); }; }); var ou = function (p) { p.catch(function () {}); return Promise.race([p, X.halte]); };
   q('.bf-t').textContent = dit('Film en cours…'); bouton(q('.bf-b'), 'Annuler', X.arrete).focus();
-  try { enc = await BPO_mp4.ouvre({ w: w, h: h, ips: IPS, debit: petit ? 8e6 : 16e6 }); if (!enc) throw Error('encodeur'); try { await ou(BPO_mobile.solPret()); } catch (e) {} epure(true); applique(P.pose(0, vise())); HA.amorce(1 + P.av); D = BPO_ambiance.film.ouvre(w, h); if (!D) throw Error('moteur');
+  try { enc = await BPO_mp4.ouvre({ w: w, h: h, ips: IPS, debit: petit ? 8e6 : 16e6 }); if (!enc) throw Error('encodeur'); try { await ou(BPO_mobile.solPret()); } catch (e) {} epure(true); applique(P.pose(0, vise())); HA.amorce(1 + P.av); D = BPO_ambiance.film.ouvre(w, h); if (!D) throw Error('moteur'); if (SCENE.film.son !== 0 && G.BPO_filmson) { bande = BPO_filmson.ouvre(IPS); rate = !bande; }
     for (i = 0; i < 15 && !X.stop; i++) { ms += 1000 / IPS; BPO_ambiance.film.image(ms, 1 / IPS); await souffle(); }   /* lumiere, ombres et feuillages prennent leur place avant la premiere image */
-    for (i = 0; i < N && !X.stop; i++) { if (!enScene()) throw Error('scene quittee'); ms += 1000 / IPS; HA.avance(ms); applique(P.pose(P.dur * i / Math.max(1, N - 1), vise())); BPO_ambiance.film.image(ms, 1 / IPS); enc.ajoute(D, i); await ou(enc.place()); if (i % 5 === 0) { var pc = Math.round(100 * i / N); q('.bf-j i').style.width = pc + '%'; q('.bf-j').setAttribute('aria-valuenow', pc); q('.bf-t').textContent = dit('Film en cours…') + ' ' + pc + ' %'; } await souffle(); X.n = i + 1; }
-    if (!X.stop) blob = await ou(enc.fin()); } catch (e) { err = e; console.warn('[film]', e); }
-  if (!blob && enc) enc.annule(); try { BPO_ambiance.film.ferme(); } catch (e) {} if (!X.j) HA.arret(); epure(false); rends(X.c); FAB = null;
+    for (i = 0; i < N && !X.stop; i++) { if (!enScene()) throw Error('scene quittee'); ms += 1000 / IPS; HA.avance(ms); applique(P.pose(P.dur * i / Math.max(1, N - 1), vise())); BPO_ambiance.film.image(ms, 1 / IPS); enc.ajoute(D, i); if (bande) try { bande.note(i); } catch (e) { rate = true; bande.ferme(); bande = null; console.warn('[film] son', e); } await ou(enc.place()); if (i % 5 === 0) { var pc = Math.round(100 * i / N); q('.bf-j i').style.width = pc + '%'; q('.bf-j').setAttribute('aria-valuenow', pc); q('.bf-t').textContent = dit('Film en cours…') + ' ' + pc + ' %'; } await souffle(); X.n = i + 1; }
+    if (bande && !X.stop) try { piste = await ou(bande.piste(N / IPS)); } catch (e) { rate = true; console.warn('[film] son', e); }   /* sans bande-son, le film se garde quand meme */
+    if (!X.stop) blob = await ou(enc.fin(piste)); } catch (e) { err = e; console.warn('[film]', e); }
+  if (bande) bande.ferme(); if (!blob && enc) enc.annule(); try { BPO_ambiance.film.ferme(); } catch (e) {} if (!X.j) HA.arret(); epure(false); rends(X.c); FAB = null;
   if (!blob) { o.remove(); try { X.foyer && X.foyer.focus(); } catch (e) {} if (err) alert(dit('Le film n\'a pas pu être fabriqué.') + ' (' + err.message + ')'); return null; }
-  pret(o, blob, X.foyer); return blob; }
+  pret(o, blob, X.foyer, !!piste, rate); return blob; }
 /* le film se regarde avant d'etre garde */
-function pret(o, blob, foyer) { var u = URL.createObjectURL(blob), c = o.querySelector('.bf-c'), nom = 'BPO-film.mp4', b, v = document.createElement('video'); c.textContent = ''; v.src = u; v.controls = v.loop = v.muted = v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', ''); c.appendChild(v); b = document.createElement('div'); b.className = 'bf-b'; c.appendChild(b);
+function pret(o, blob, foyer, son, rate) { var u = URL.createObjectURL(blob), c = o.querySelector('.bf-c'), nom = 'BPO-film.mp4', b, v = document.createElement('video'); c.textContent = ''; v.src = u; v.controls = v.loop = true; v.muted = !son; v.autoplay = !son; v.playsInline = true; v.setAttribute('playsinline', ''); c.appendChild(v); if (son) v.play().catch(function () { v.muted = true; v.play().catch(function () {}); });   /* son refuse par le navigateur : le film part muet, le bouton du lecteur le rend */
+  if (rate) { var n = document.createElement('div'); n.style.cssText = 'font-weight:500;color:#ffb27d'; n.textContent = dit('Le son n\'a pas pu être ajouté au film.'); c.appendChild(n); } b = document.createElement('div'); b.className = 'bf-b'; c.appendChild(b);
   var ferme = function () { document.removeEventListener('keydown', echap, true); v.pause(); o.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); reviens(); try { foyer && foyer.focus(); } catch (e) {} }, echap = function (e) { if (e.key === 'Escape') { e.stopImmediatePropagation(); ferme(); } }, f = null; document.addEventListener('keydown', echap, true);
   try { f = new File([blob], nom, { type: 'video/mp4' }); if (!doigt() || !navigator.canShare || !navigator.canShare({ files: [f] })) f = null; } catch (e) { f = null; }
   var garde = function () { var a = document.createElement('a'); a.href = u; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); };
@@ -184,7 +186,7 @@ function panneau() {
     var gens = [], su = suivi(); SCENE.instances.forEach(function (i, k) { if (suivable(i)) gens.push(['p' + k, dit('Suivre :') + ' ' + dit(i.name || i.label || ''), 1]); });
     choix('La caméra regarde', 'filmRegard', [['droit', 'Droit devant'], ['point', 'Vers un point']].concat(gens), f.regard === 'perso' ? su ? 'p' + SCENE.instances.indexOf(su) : 'droit' : f.regard, function (v) { SCENE.instances.forEach(function (i) { if (i) delete i.suivi; }); if (v[0] === 'p' && v !== 'point') { SCENE.instances[+v.slice(1)].suivi = 1; change({ regard: 'perso' }); } else if (v === 'point' && !SCENE.film.point) viser(); else change({ regard: v }); });
     if (f.regard === 'point') bt('Choisir un autre point', viser); }
-  var no = G.BPO_mp4 && BPO_mp4.possible() ? '' : empeche(); bt('Aperçu', apercu, 'filmApercu'); var b = bt('Enregistrer le film (MP4)', fabrique, 'bpoFilmGo', 1); if (no) { b.disabled = true; b.style.opacity = .45; b.style.cursor = 'default'; note(no); }
+  var no = G.BPO_mp4 && BPO_mp4.possible() ? '' : empeche(); if (!no && G.BPO_filmson && BPO_filmson.possible()) { var cs = lab('Avec le son'), kc = document.createElement('input'); kc.type = 'checkbox'; kc.id = 'filmSon'; kc.checked = f.son !== 0; kc.style.cssText = 'width:18px;height:18px;margin:0;accent-color:#ff8a3d;'; kc.onchange = function () { change({ son: kc.checked ? 1 : 0 }, true); }; cs.appendChild(kc); } bt('Aperçu', apercu, 'filmApercu'); var b = bt('Enregistrer le film (MP4)', fabrique, 'bpoFilmGo', 1); if (no) { b.disabled = true; b.style.opacity = .45; b.style.cursor = 'default'; note(no); }
   bt('Supprimer le parcours', function () { SCENE.instances.forEach(function (i) { if (i) delete i.suivi; }); SCENE.film = null; try { undoSchedule(); } catch (e) {} try { bpoAutoSaveSoon(); } catch (e) {} buildSceneUI(); drawGizov(); }); }
 
 /* ==================== branchement ==================== */

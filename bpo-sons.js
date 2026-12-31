@@ -78,8 +78,9 @@ function decorVu() { // le décor naturel est-il à l'écran, en mode Scène ? (
   try { const a = amb(), b = document.getElementById('bpo-amb'); return !!(a && a.on && b && b.style.display !== 'none' && typeof MODE !== 'undefined' && MODE === 'scene' && !document.hidden && !(window.BPO_tabledessin && window.BPO_tabledessin.ouverte())); } catch (e) { return false; } }
 function nuit(h) { let s = false; try { s = !!SUN.on; } catch (e) {} if (s) return 0; // heure du panneau Soleil : inconnue ici, on reste de jour
   const k = (a, b, x) => { const t = Math.max(0, Math.min(1, (x-a)/(b-a))); return t*t*(3-2*t); }; return Math.max(k(20.4, 21.2, h), 1-k(6, 6.8, h)); }
-function melange() { // niveau voulu de chaque piste, 0 si le son ne doit pas s'entendre
-  const m = {}; for (const p of PISTES) m[p] = 0; if (!st.on || !decorVu()) return m;
+let muet = false; // un film se fabrique : la scène avance au ralenti, on se tait (bpo-film-son.js mixe à part)
+function melange(film) { // niveau voulu de chaque piste, 0 si le son ne doit pas s'entendre
+  const m = {}; for (const p of PISTES) m[p] = 0; if (film === 1 ? !amb() : muet || !st.on || !decorVu()) return m;
   const a = amb(), d = a.decor, M = MELANGES[d] || MELANGES.jardin, n = nuit(+a.h), v = Math.min(1.6, (+a.vent || 0)/45), e = Math.min(1.5, .4+.6*(+a.eau || 0)/45);
   for (const p in M) m[p] = M[p];
   m.vent *= v; m.vagues *= e; m.oiseaux *= 1-n; m.foret *= 1-.85*n; m.grillons = Math.max(m.grillons, (GRILLONS_NUIT[d] || 0)*n);
@@ -101,8 +102,8 @@ const VEHICULES = {
 const FAMILLES = { voiture: 'v-voiture', utilitaire: 'v-voiture', camion: 'v-camion', bus: 'v-camion', moto: 'v-moto', bateau: 'v-bateau', helico: 'v-helico', avion: 'v-reacteur' };
 const HELICES = /^vhavi-(0[67]|11)$/, SANS_MOTEUR = /^vhbat-07$/ /* kitesurf */, VOIX_MAX = 6, INAUDIBLE = .02;
 const places = new WeakMap(); // place et heure relevées au passage précédent : la vitesse en vient
-function vehicules() { // les véhicules qui s'entendent, le plus fort d'abord : { it, f, g : niveau, p : -1 gauche à 1 droite, r : vitesse de lecture }
-  const L = [], A = window.BPO_hanim, R = window.BPO_roule, O = window.BPO_rotors; if (!st.on || !A || !R || !A.joue() || !decorVu()) return L;
+function vehicules(film) { // les véhicules qui s'entendent, le plus fort d'abord : { it, f, g : niveau, p : -1 gauche à 1 droite, r : vitesse de lecture }
+  const L = [], A = window.BPO_hanim, R = window.BPO_roule, O = window.BPO_rotors; if (!A || !R || !A.joue() || (film !== 1 && (muet || !st.on || !decorVu()))) return L;
   let V; const h = A._J.t; try { V = wglVP(); } catch (e) { return L; }
   const e = V.eye, ax = V.tgt[0]-e[0], az = V.tgt[2]-e[2], n = Math.hypot(ax, az) || 1, dx = -az/n, dz = ax/n; // (dx, dz) : la droite de l'écran, à plat
   for (const it of SCENE.instances) { if (!it || it.group || it.mode !== 'vehicule' || !it.params) continue;
@@ -125,12 +126,15 @@ function charge(p) { const o = P[p]; if (o.tampon || o.attente || o.echec > 2) r
 function joue(p) { const o = P[p]; if (o.src || !o.tampon) return; const s = ctx.createBufferSource(); s.buffer = o.tampon; s.loop = true; s.loopStart = MARGE; s.loopEnd = MARGE+PERIODE;
   if (!o.gain) { o.gain = ctx.createGain(); o.gain.gain.value = 0; o.gain.connect(ambiance); } s.connect(o.gain); s.start(0, MARGE+Math.random()*PERIODE); o.src = s; }
 function tais(p) { const o = P[p]; if (!o.src) return; try { o.src.stop(); } catch (e) {} o.src.disconnect(); o.src = null; }
+/* volumes et limiteur : le même montage pour la scène et pour la bande-son du film */
+function montage(ctx, bout) {
+  const sortie = ctx.createGain(); sortie.gain.value = VOLUME; sortie.connect(bout);
+  const ambiance = ctx.createGain(); ambiance.gain.value = force('amb'); ambiance.connect(sortie);
+  const moteurs = ctx.createGain(); moteurs.gain.value = force('veh'); const l = ctx.createDynamicsCompressor(), g = ctx.createGain(); l.threshold.value = -8; l.knee.value = 0; l.ratio.value = 12; l.attack.value = .003; l.release.value = .25; g.gain.value = .6; // .6 : annule le gain que le limiteur ajoute de lui-même
+  moteurs.connect(l); l.connect(g); g.connect(sortie); return { sortie, ambiance, moteurs }; }
 function ouvre() { if (ctx) return true; const A = window.AudioContext || window.webkitAudioContext; if (!A) return false;
   try { ctx = new A({ latencyHint: 'playback' }); } catch (e) { try { ctx = new A(); } catch (x) { return false; } }
-  sortie = ctx.createGain(); sortie.gain.value = VOLUME; sortie.connect(ctx.destination);
-  ambiance = ctx.createGain(); ambiance.gain.value = force('amb'); ambiance.connect(sortie);
-  moteurs = ctx.createGain(); moteurs.gain.value = force('veh'); const l = ctx.createDynamicsCompressor(), g = ctx.createGain(); l.threshold.value = -8; l.knee.value = 0; l.ratio.value = 12; l.attack.value = .003; l.release.value = .25; g.gain.value = .6; // .6 : annule le gain que le limiteur ajoute de lui-même
-  moteurs.connect(l); l.connect(g); g.connect(sortie); return true; }
+  ({ sortie, ambiance, moteurs } = montage(ctx, ctx.destination)); return true; }
 function volumes() { if (ctx) for (const [n, k] of [[ambiance, 'amb'], [moteurs, 'veh']]) n.gain.setTargetAtTime(force(k), ctx.currentTime, .06); }
 /* une voix par véhicule entendu ; plusieurs voix partagent la boucle de leur famille */
 const voix = new Map();
@@ -188,6 +192,8 @@ function tic() { tics++; try { poseBouton(); poseVolumes(); if (st.on && !geste)
 setInterval(tic, 300); document.addEventListener('visibilitychange', tic);
 
 window.BPO_sons = { etat: st, active: v => { st.on = v ? 1 : 0; garde(); tic(); }, melange, vehicules,
+  /* pour la bande-son du film (bpo-film-son.js) : mêmes niveaux, bouton coupé ou non, onglet devant ou derrière */
+  _film: { muet: v => { muet = !!v; tic(); }, melange: () => melange(1), vehicules: () => vehicules(1), adresse: p => BASE + p + '.mp3' + JETON, montage, PISTES, VEHICULES, MARGE, PERIODE },
   /* pour les bancs : ce qui est demandé, chargé, joué */
   bilan: () => ({ on: st.on, volumes: ctx ? [ambiance.gain.value, moteurs.gain.value] : null, geste, tics, contexte: ctx ? ctx.state : null, demandes: demandes.slice(), charges: PISTES.filter(p => P[p].tampon), jouees: PISTES.filter(p => P[p].src), niveaux: Object.fromEntries(PISTES.map(p => [p, P[p].niveau])),
     gains: Object.fromEntries(PISTES.map(p => [p, P[p].gain ? Math.round(P[p].gain.gain.value*1000)/1000 : 0])), boucle: [MARGE, MARGE+PERIODE],
