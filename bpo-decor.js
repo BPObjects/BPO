@@ -244,6 +244,7 @@ vec3 versant(vec3 w,vec3 r,vec3 ci){float t=6.;vec3 c=ci;for(int i=0;i<30;i++){v
 void main(){ivec2 ti=clamp(ivec2(uvM(vW.xz)*1025.),0,1024);if(int(texelFetch(uMas,ti,0).a*255.+.5)!=uLac)discard;
   float dep=uNiv-hautM(vW.xz);if(dep<-.6)discard;vec3 V=normalize(uEye-vW);float far=length(uEye-vW),px=far*1.03/uRes.y/max(sqrt(max(V.y,0.)),.08);
   vec2 g=grad(vW.xz,px)*smoothstep(-.1,1.2,dep);vec3 N=normalize(vec3(-g.x,1.,-g.y));vec2 s=gl_FragCoord.xy/uRes;
+  if(uSous.x>.5&&V.y<0.){o=vec4(voileEau(dessous(-V,N,vW.xz),vW),1.);return;} // vue d'en dessous (31/12/2026)
   float cr=1.+1./max(sqrt(1.-(1.-V.y*V.y)*.565),.4);vec2 se=clamp(s+g*vec2(.35,.5)*min(dep,2.)/(1.+far*.08),.002,.998);vec3 b=textureLod(uScn,se,0.).rgb;
   float so=shadow(vW,vec3(0,1,0))*ombreM(vW,h21(gl_FragCoord.xy));vec3 am=ambient(vec3(0,1,0))*.85+uSunC*max(uSun.y,0.)*.24*so;
   vec3 tr=exp(-max(dep,0.)*cr*(uMerP>.5?vec3(.34,.085,.060):vec3(.42,.165,.150))),pr=(uMerP>.5?vec3(.007,.046,.074):vec3(.010,.038,.036))*am;
