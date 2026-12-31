@@ -5317,5 +5317,16 @@ BPO_I18N_PLUS("uk",{
 "Pales d'hélice":"Лопаті гвинта",
 "Câble de remorquage":"Буксирувальний трос",
 "Toile de la banderole":"Тканина банера",
-"Lettres de la banderole":"Літери банера"
+"Lettres de la banderole":"Літери банера",
+"Surfeur":"Серфер",
+"Hauteur de la vague":"Висота хвилі",
+"Le surfeur regarde":"Серфер дивиться",
+"Manches":"Рукави",
+"Pointe de la planche":"Ніс дошки",
+"Tampon antidérapant":"Протиковзка накладка",
+"Latte de la planche":"Стрингер дошки",
+"Sangle du leash":"Манжета ліша",
+"Leash":"Ліш",
+"Texte de la banderole":"Текст банера",
+"Ajuster la longueur au texte":"Підігнати довжину під текст"
 });

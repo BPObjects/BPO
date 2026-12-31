@@ -5138,5 +5138,16 @@ BPO_I18N_PLUS("it",{
 "Pales d'hélice":"Pale dell'elica",
 "Câble de remorquage":"Cavo di traino",
 "Toile de la banderole":"Tela dello striscione",
-"Lettres de la banderole":"Lettere dello striscione"
+"Lettres de la banderole":"Lettere dello striscione",
+"Surfeur":"Surfista",
+"Hauteur de la vague":"Altezza dell'onda",
+"Le surfeur regarde":"Il surfista guarda",
+"Manches":"Maniche",
+"Pointe de la planche":"Punta della tavola",
+"Tampon antidérapant":"Pad antiscivolo",
+"Latte de la planche":"Anima della tavola",
+"Sangle du leash":"Cavigliera del leash",
+"Leash":"Leash",
+"Texte de la banderole":"Testo dello striscione",
+"Ajuster la longueur au texte":"Adatta la lunghezza al testo"
 });

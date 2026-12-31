@@ -100,7 +100,7 @@ const VEHICULES = {
   'v-reacteur': { D: 14, n: 2.2, d: 320, r: [.8, 1.15], v: 80 },
 };
 const FAMILLES = { voiture: 'v-voiture', utilitaire: 'v-voiture', camion: 'v-camion', bus: 'v-camion', moto: 'v-moto', bateau: 'v-bateau', helico: 'v-helico', avion: 'v-reacteur' };
-const HELICES = /^vhavi-(0[67]|11)$/, SANS_MOTEUR = /^vhbat-07$/ /* kitesurf */, VOIX_MAX = 6, INAUDIBLE = .02;
+const HELICES = /^vhavi-(0[67]|11)$/, SANS_MOTEUR = /^vhbat-0[78]$/ /* kitesurf, surfeur */, VOIX_MAX = 6, INAUDIBLE = .02;
 const places = new WeakMap(); // place et heure relevées au passage précédent : la vitesse en vient
 function vehicules(film) { // les véhicules qui s'entendent, le plus fort d'abord : { it, f, g : niveau, p : -1 gauche à 1 droite, r : vitesse de lecture }
   const L = [], A = window.BPO_hanim, R = window.BPO_roule, O = window.BPO_rotors; if (!A || !R || !A.joue() || (film !== 1 && (muet || !st.on || !decorVu()))) return L;

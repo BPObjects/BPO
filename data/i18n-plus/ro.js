@@ -5386,5 +5386,16 @@ BPO_I18N_PLUS("ro",{
 "Pales d'hélice":"Palele elicei",
 "Câble de remorquage":"Cablu de remorcare",
 "Toile de la banderole":"Pânza bannerului",
-"Lettres de la banderole":"Literele bannerului"
+"Lettres de la banderole":"Literele bannerului",
+"Surfeur":"Surfer",
+"Hauteur de la vague":"Înălțimea valului",
+"Le surfeur regarde":"Surferul privește",
+"Manches":"Mâneci",
+"Pointe de la planche":"Vârful plăcii",
+"Tampon antidérapant":"Suprafață antiderapantă",
+"Latte de la planche":"Lonjeronul plăcii",
+"Sangle du leash":"Brățara de gleznă",
+"Leash":"Lesă",
+"Texte de la banderole":"Textul bannerului",
+"Ajuster la longueur au texte":"Ajustează lungimea la text"
 });

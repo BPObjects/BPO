@@ -5259,5 +5259,16 @@ BPO_I18N_PLUS("pt",{
 "Pales d'hélice":"Pás da hélice",
 "Câble de remorquage":"Cabo de reboque",
 "Toile de la banderole":"Tecido da faixa",
-"Lettres de la banderole":"Letras da faixa"
+"Lettres de la banderole":"Letras da faixa",
+"Surfeur":"Surfista",
+"Hauteur de la vague":"Altura da onda",
+"Le surfeur regarde":"O surfista olha",
+"Manches":"Mangas",
+"Pointe de la planche":"Bico da prancha",
+"Tampon antidérapant":"Deck antiderrapante",
+"Latte de la planche":"Longarina da prancha",
+"Sangle du leash":"Tornozeleira do leash",
+"Leash":"Leash",
+"Texte de la banderole":"Texto da faixa",
+"Ajuster la longueur au texte":"Ajustar o comprimento ao texto"
 });

@@ -5440,5 +5440,16 @@ BPO_I18N_PLUS("fi",{
 "Pales d'hélice":"Potkurin lavat",
 "Câble de remorquage":"Hinausvaijeri",
 "Toile de la banderole":"Banderollin kangas",
-"Lettres de la banderole":"Banderollin kirjaimet"
+"Lettres de la banderole":"Banderollin kirjaimet",
+"Surfeur":"Surffaaja",
+"Hauteur de la vague":"Aallon korkeus",
+"Le surfeur regarde":"Surffaaja katsoo",
+"Manches":"Hihat",
+"Pointe de la planche":"Laudan kärki",
+"Tampon antidérapant":"Liukuestetyyny",
+"Latte de la planche":"Laudan rima",
+"Sangle du leash":"Nilkkaremmi",
+"Leash":"Turvanaru",
+"Texte de la banderole":"Banderollin teksti",
+"Ajuster la longueur au texte":"Sovita pituus tekstiin"
 });

@@ -5383,5 +5383,16 @@ BPO_I18N_PLUS("sv",{
 "Pales d'hélice":"Propellerblad",
 "Câble de remorquage":"Bogserlina",
 "Toile de la banderole":"Banderollens duk",
-"Lettres de la banderole":"Banderollens bokstäver"
+"Lettres de la banderole":"Banderollens bokstäver",
+"Surfeur":"Surfare",
+"Hauteur de la vague":"Våghöjd",
+"Le surfeur regarde":"Surfaren tittar",
+"Manches":"Ärmar",
+"Pointe de la planche":"Brädans nos",
+"Tampon antidérapant":"Halkskydd",
+"Latte de la planche":"Brädans stringer",
+"Sangle du leash":"Fotrem till leash",
+"Leash":"Leash",
+"Texte de la banderole":"Banderollens text",
+"Ajuster la longueur au texte":"Anpassa längden till texten"
 });

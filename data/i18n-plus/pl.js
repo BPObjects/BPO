@@ -5325,5 +5325,16 @@ BPO_I18N_PLUS("pl",{
 "Pales d'hélice":"Łopaty śmigła",
 "Câble de remorquage":"Lina holownicza",
 "Toile de la banderole":"Tkanina banera",
-"Lettres de la banderole":"Litery banera"
+"Lettres de la banderole":"Litery banera",
+"Surfeur":"Surfer",
+"Hauteur de la vague":"Wysokość fali",
+"Le surfeur regarde":"Surfer patrzy",
+"Manches":"Rękawy",
+"Pointe de la planche":"Dziób deski",
+"Tampon antidérapant":"Podkładka antypoślizgowa",
+"Latte de la planche":"Listwa deski",
+"Sangle du leash":"Opaska smyczy",
+"Leash":"Smycz deski",
+"Texte de la banderole":"Tekst banera",
+"Ajuster la longueur au texte":"Dopasuj długość do tekstu"
 });

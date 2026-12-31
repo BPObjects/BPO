@@ -5298,5 +5298,16 @@ BPO_I18N_PLUS("hi",{
 "Pales d'hélice":"प्रोपेलर की पंखुड़ियाँ",
 "Câble de remorquage":"खींचने वाली केबल",
 "Toile de la banderole":"बैनर का कपड़ा",
-"Lettres de la banderole":"बैनर के अक्षर"
+"Lettres de la banderole":"बैनर के अक्षर",
+"Surfeur":"सर्फ़र",
+"Hauteur de la vague":"लहर की ऊँचाई",
+"Le surfeur regarde":"सर्फ़र का रुख",
+"Manches":"आस्तीन",
+"Pointe de la planche":"बोर्ड का अगला सिरा",
+"Tampon antidérapant":"फिसलन-रोधी पैड",
+"Latte de la planche":"बोर्ड की बीच की पट्टी",
+"Sangle du leash":"लीश का पट्टा",
+"Leash":"लीश",
+"Texte de la banderole":"बैनर का पाठ",
+"Ajuster la longueur au texte":"लंबाई को पाठ के अनुसार करें"
 });

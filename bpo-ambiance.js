@@ -800,6 +800,12 @@ const ONDES = `#if QUAL>0
 #define NBV 6
 #endif
 #define LG(k) (1.+.7*(1.-smoothstep(.35,1.1,k)))
+/* vague d'un surfeur (bpo-surf.js) : uVa = place et direction de la crete, uVb = hauteur et cote du creux. Rend hauteur, mousse, dentelle, levre.
+   vagueJ en est la copie en JavaScript : toute retouche se fait dans les deux. */
+uniform vec4 uVa[3];uniform vec2 uVb[3];
+vec4 vague(vec2 p){vec4 o=vec4(0.);for(int i=0;i<3;i++){float h=uVb[i].x;if(h<=0.)continue;vec4 b=uVa[i];vec2 r=p-b.xy;float u=dot(r,b.zw),x=dot(r,vec2(-b.w,b.z))*uVb[i].y+1.5;if(u<-32.||u>30.||abs(x)>16.)continue;
+  float k=1.-smoothstep(-9.,-1.,u),en=(1.-smoothstep(8.,28.,u))*smoothstep(-30.,-12.,u),d=x/(x>0.?2.1+.9*k:5.),t=(x-4.6)/2.2;
+  o+=vec4(h*en*(1.-.42*k)*(exp(-d*d)-.10*exp(-t*t)),k*en*smoothstep(-1.3,.1,x)*(1.-smoothstep(1.2+1.6*k,2.4+2.2*k,x)),k*en*(1.-smoothstep(-.8,.6,x))*smoothstep(-11.,-1.,x),en*exp(-(x+.05)*(x+.05)*7.)*smoothstep(-10.,-3.,u)*(1.-smoothstep(0.,9.,u)));}return o;}
 `;
 /* relief de l'eau : les longues ondes de FS_MER et la crête des déferlantes ; e : taille de la maille, qui efface les ondes trop courtes pour elle.
    leveJ en est la copie en JavaScript (bateaux, rendu photo) : toute retouche se fait dans les deux. */
@@ -811,6 +817,7 @@ float leve(vec2 p,float e){vec2 q=p-uCen;float s=cote(q);if(s<1.)return 0.;float
   H=max(H*A*smoothstep(2.,26.,s),-.10-.03*s);
   float al=dot(q,vec2(.6,-.8)),ph=s/10.5+uTe*.105+(vn(q*.030)-.5)*1.5+(fbm(p*.55+uTe*.05)-.5)*.24,n=floor(ph+.5),u=ph-n,c=e*1.2,zo=smoothstep(2.4,5.,s)*(1.-smoothstep(15.,31.,s))*(1.-.6*smoothstep(40.,120.,capK(q)));
   H+=smoothstep(.30,.55,vn(vec2(al*.040+n*5.7,n*7.3)))*zo*(.55+.55*uEau)*max(exp(u<0.?u*9.:-u*5.5)-.064,0.)*.85*clamp(s/13.,.3,1.)/(1.+c*c*c);
+  if(uVb[0].x>0.)H+=vague(p).x*smoothstep(5.,22.,s);
   // un bateau repose sur son morceau d'eau : autour de lui, la nappe suit sa ligne de flottaison
   for(int i=0;i<8;i++){vec4 b=uB0[i],l=uB1[i];if(l.x>0.){vec2 r=p-b.xy;float m=1.-smoothstep(.95,1.9,length(vec2(dot(r,b.zw),dot(r,vec2(-b.w,b.z)))/l.xy));H=mix(H,l.z+dot(uB2[i],r),m);}}
   return H;}
@@ -837,7 +844,7 @@ void main(){vec2 q=vW.xz-uCen,p=vW.xz;float s=cote(q);if(s<1.)discard;vec3 V=nor
   // déferlantes : elles se lèvent sur le haut-fond et courent vers la plage
   float al=dot(q,vec2(.6,-.8)),ph=s/10.5+uTe*.105+(vn(q*.030)-.5)*1.5+(fbm(p*.55+uTe*.05)-.5)*.24+(vn(p*3.1)-.5)*.035,id=floor(ph),f=ph-id,zo=smoothstep(2.4,5.,s)*(1.-smoothstep(15.,31.,s))*(1.-.6*cp),sg=smoothstep(.30,.55,vn(vec2(al*.040+id*5.7,id*7.3)))*zo*(.55+.55*uEau),sf=smoothstep(.30,.55,vn(vec2(al*.040+(id+1.)*5.7,(id+1.)*7.3)))*zo*(.55+.55*uEau); // sf : la face, devant la crête qui arrive
   g+=MER*(.42*exp(-(1.-f)*8.)*sf-.12*exp(-f*6.)*sg)/max(A,.25);
-  g*=A;vec3 N=normalize(vec3(-g.x,1.,-g.y));float sig=.0016+va*A*A+.0012*vent;
+  g*=A;vec4 vg=vec4(0.);vec2 gv=vec2(0.);if(uVb[0].x>0.){float vc=smoothstep(5.,22.,s);vg=vague(p)*vc;if(vg.x!=0.||vg.y>0.){gv=(vec2(vague(p+vec2(.1,0.)).x,vague(p+vec2(0.,.1)).x)*vc-vg.x)*10.;g+=gv+(vec2(fbm(p*3.1+uTe*.9),fbm(p*3.1+7.-uTe*.8))-.47)*2.4*vg.y+(vec2(fbm(p*2.2+uTe*.5),fbm(p*2.2+5.-uTe*.5))-.47)*.34*smoothstep(.05,.5,vg.x);}}vec3 N=normalize(vec3(-g.x,1.,-g.y));float sig=.0016+va*A*A+.0012*vent;
   if(bas){vec3 e=dessous(-V,normalize(vec3(-g.x*.8,1.,-g.y*.8)),p);float ne=fbm(p*1.6+uTe*.12),ec=clamp(sg*exp(-f*4.)+sf*exp(-(1.-f)*20.),0.,1.)*smoothstep(.30,.56,ne+.08);o=vec4(voileEau(mix(e,ambient(vec3(0,1,0))*.62,ec*.8),vW),1.);return;}
   float NV=max(dot(N,V),0.),fr=.02+.98*p5(1.-NV-sqrt(sig)*.55);vec3 r=reflect(-V,N);r.y=abs(r.y)+.015+sqrt(sig)*.8;
   float so=shadow(vW,vec3(0,1,0));vec3 am=ambient(vec3(0,1,0))*(.72+.28*so)+uSunC*max(uSun.y,0.)*.28*so;
@@ -845,15 +852,16 @@ void main(){vec2 q=vW.xz-uCen,p=vW.xz;float s=cote(q);if(s<1.)discard;vec3 V=nor
   float dep=clamp(pow(max(s+6.,0.),1.15)*.085-1.05,0.,5.9)+max(0.,s-36.)*.055,cr=sqrt(1.-(1.-V.y*V.y)*.565);vec2 fo=p-V.xz/max(V.y,.12)*min(dep,3.)*.35;vec3 tr=exp(-dep*(1.+1./cr)*vec3(.40,.082,.062));
   float cau=p5(cre(vn(fo*1.5+uTe*.35)*.5+vn(fo*2.3-uTe*.28)*.5))*exp(-dep*.45)*exp(-far*.02);
   vec3 fd=mix(vec3(.50,.43,.30)*(.80+.30*vn(fo*.5))*(1.+.9*cau*max(uSun.y,0.)),vec3(.030,.044,.026),max(smoothstep(.47,.57,fbm(q*.040+20.))*smoothstep(1.6,3.2,dep),cp*.8*smoothstep(.40,.55,fbm(q*.09))));
-  vec3 bd=fd*tr+vec3(.0065,.050,.082)*(1.-tr);bd+=vec3(.010,.105,.088)*(ht*.10*A*smoothstep(0.,.5,1.-V.y)+sf*exp(-(1.-f)*6.)*.9);bd*=am*clamp(1.+1.25*dot(g,normalize(uSun.xz+1e-4))+.55*(ht-.42),.5,1.7);
+  vec3 bd=fd*tr+vec3(.0065,.050,.082)*(1.-tr);bd+=vec3(.010,.105,.088)*(ht*.10*A*smoothstep(0.,.5,1.-V.y)+sf*exp(-(1.-f)*6.)*.9+clamp(vg.x,0.,2.)*.42*(1.-vg.y));bd*=am*clamp(1.+1.25*dot(g,normalize(uSun.xz+1e-4))+.55*(ht-.42),.5,1.7);
   vec3 c=mix(bd,skyBase(normalize(r)),min(fr,.80));
-  vec3 H=normalize(uSun+V);float nh=clamp(dot(N,H),.05,1.),t2=(1.-nh*nh)/(nh*nh),hv=.02+.98*p5(1.-max(dot(H,V),0.));c+=uSunC*min(exp(-t2/(2.*sig))/(25.*sig*nh*nh*nh*nh)*hv/max(V.y,.06)*max(uSun.y+.05,0.),2.6)*so;
+  vec3 H=normalize(uSun+V);float nh=clamp(dot(N,H),.05,1.),t2=(1.-nh*nh)/(nh*nh),hv=.02+.98*p5(1.-max(dot(H,V),0.));c+=uSunC*min(exp(-t2/(2.*sig))/(25.*sig*nh*nh*nh*nh)*hv/max(V.y,.06)*max(uSun.y+.05,0.),2.6)*so*(1.-.994*smoothstep(.02,.30,max(abs(vg.x),length(gv)*1.5)));
   // écume : dentelle derrière la crête, frange du rivage, ressac au pied des roches, quelques moutons
   vec2 pe=p+vec2(vn(p*.7+uTe*.10),vn(p*.7+5.-uTe*.08))*.6;float lp=smoothstep(.04,.24,pf),la=mix(smoothstep(.70,.97,max(cre(vn(pe*2.9)),cre(vn(pe*6.3+3.))*.95)),.34,lp)*(.18+1.05*smoothstep(.36,.62,fbm(p*.42-uTe*.03))),n=fbm(p*1.6+uTe*.12);
   float ec=sg*(1.15*exp(-f*12.)*smoothstep(.28,.50,n+.12)+.80*exp(-f*2.4)*la)+sf*exp(-(1.-f)*30.)*(.30+.70*smoothstep(.34,.58,n+.06))*(.45+.75*la);
   ec+=(1.-smoothstep(3.,9.,s))*la*.60*(1.-cp);
   ec+=cp*(1.-smoothstep(1.5,7.+3.*sin(uTe*.5+al*.05),s))*smoothstep(.34,.60,n+.10);ec+=smoothstep(.70,.80,fbm(vec2(dot(p,MER),dot(p,vec2(.6,-.8))*.45)*.11+uTe*vec2(.05,.01))*.75+n*.30)*smoothstep(60.,140.,s)*smoothstep(.25,.9,uEau)*.8;
   ec+=smoothstep(.62,1.05,ht*(.55+.9*vent)+(n-.5)*.5)*smoothstep(.35,.95,uEau)*smoothstep(26.,60.,s)*(.35+.65*la);
+  if(vg.y+vg.z+vg.w>0.){float n2=fbm(p*3.4-uTe*.25);ec+=smoothstep(.10,.62,vg.y*1.25+(n2-.5)*1.5*(1.-.55*vg.y)-.10)*(.62+.55*smoothstep(.28,.60,n2))*step(.001,vg.y)+vg.z*la*1.1+vg.w*smoothstep(.38,.60,n2+.10)*.85;}
   c=max(mix(c,vec3(.80,.84,.86)*am,clamp(ec,0.,1.)*.90),vec3(0.));o=vec4(mix(c,fog(c,vW),.86),smoothstep(3.4,5.,s)*smoothstep(3.6,8.6,s+(n-.5)*3.));}`; // la lame se fond dans la nappe du rivage
 
 // Ville photo : la photo porte déjà sa lumière ; on la teinte selon l'heure, avec un peu de relief et l'ombre du projet
@@ -1407,10 +1415,10 @@ function charge(it) {
     const mt = !f.txm && !verre && window.BPO_metaux ? BPO_metaux.a(f.tex) : null, mx = Math.max(...c), mn = Math.min(...c), metal = axe ? 0 /* une bordure grise n'est pas de l'inox */ : mt ? mt.me : f.txm && f.met != null ? +f.met : (!f.tex && Math.abs(n[1]) <= .5 && mx > 150 && (mx-mn)/mx < .14 && mx < 226 && !peinte[clef(c)] ? .75 : 0), hi = f._hi, ro = mt ? mt.ro : f.txm && f.rgh != null ? +f.rgh : metal ? .28 : f.tex ? poliHM(f.tex) || .7 : .6;
     const uv = f.uv && f.uv.length === V.length ? f.uv : f.tex && !verre ? V.map(p => texPlanarUV(p, n, f.tex)) : null, vn = f.vn && f.vn.length === V.length ? f.vn : null, w = i => { const p = V[i], q = vn ? vn[i] : n, t = uv ? uv[i] : [0,0]; L.d.push(p[0],p[1],p[2],q[0],q[1],q[2],c[0]/255,c[1]/255,c[2]/255,t[0],t[1],metal,ro); if (pR) L.q.push(...pR.p[i]); if (hi != null) (L.hi = L.hi || []).push(hi*3+i); };
     if (eau) o.eaux.push(V); for (let i = 1; i < V.length-1; i++) { w(0); w(i); w(i+1); } }
-  if (window.BPO_kitesurf && BPO_kitesurf.est(it) && lots.size) o.bb = BPO_kitesurf.coque.slice(); // sa voile n'est ni sa coque ni son emprise au sol
+  if (glisse(it) && lots.size) o.bb = glisse(it).coque.slice(); // sa voile n'est ni sa coque ni son emprise au sol
   if (lots.size) o.im = gl.createBuffer(); // matrices des exemplaires
   for (const L of lots.values()) { const dd = new Float32Array(L.d); L.m = maille([3,3,3,2,2], dd); if (L.hi) L.dd = dd; L.d = null; gl.bindVertexArray(L.m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.im); for (let k = 0; k < 4; k++) attr(5+k, 4, 16, k*4, 1); if (L.rte) { L.bq = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, L.bq); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(L.q), gl.STATIC_DRAW); attr(9, 3, 3, 0); } L.q = null; o.lots.push(L); }
-  if (window.BPO_kitesurf && BPO_kitesurf.est(it) && lots.size) { const m = o.ecume = maille([3,3,3,2,2]); gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.im); for (let k = 0; k < 4; k++) attr(5+k, 4, 16, k*4, 1); gl.bindVertexArray(null); o.lots.push({ k: 'ecume', tex: null, cut: false, veg: false, eau: false, verre: false, rte: null, m }); } // sillage et embruns, refaits à chaque image
+  if (glisse(it) && lots.size) { const m = o.ecume = maille([3,3,3,2,2]); gl.bindVertexArray(m.vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.im); for (let k = 0; k < 4; k++) attr(5+k, 4, 16, k*4, 1); gl.bindVertexArray(null); o.lots.push({ k: 'ecume', tex: null, cut: false, veg: false, eau: false, verre: false, rte: null, m }); } // sillage et embruns, refaits à chaque image
   o.rte = o.lots.some(l => l.rte); if (HA() && HA().cle(it)) HA().prend(it, o, gl); return o; }
 // personnages (hm-) : etoffe, cheveux et peau mats ; les chaussures et les yeux gardent leur reflet
 const poliHM = t => /^hm_(hm|an)-/.test(t) && !/-(chaussures|yeux)_/.test(t) ? /-peau/.test(t) ? 1.86 : 1.97 : 0; // +1 : etoffe, sans film d'eau sous la pluie
@@ -1420,7 +1428,7 @@ let S = [], R = 6, dernR = 0, sigT = null, eaux = [], decCle = '';
 let ANC = null, RD = 6, ancSig = ''; const connus = new WeakMap(), MERY = -1.05, pil = maille([3,3,3,2]);
 const coteA = (A, x, z) => { const c = CEN, f = FLAT; CEN = [A[0], A[1]]; FLAT = A[2]; const v = cote(x-A[0], z-A[1]); CEN = c; FLAT = f; return v; };
 const coins = e => { const q = e.o.bb; return [0,1,2,3].map(i => tf(e.m, [q[i&1 ? 3 : 0], q[1], q[i&2 ? 5 : 2]])); }, milieu = e => { const q = e.o.bb; return tf(e.m, [(q[0]+q[3])/2, q[1], (q[2]+q[5])/2]); };
-const TIRANT = { 'vhbat-01': 1.9, 'vhbat-02': .95, 'vhbat-03': 9, 'vhbat-04': .15, 'vhbat-05': 6, 'vhbat-06': .48, 'vhbat-07': .05 }, PENTE = { 'vhbat-04': .045, 'vhbat-06': .08, 'vhbat-07': .10 }, NOMB = /\b(bateau|boat|voilier|sailboat|yacht|barque|canot|vedette|catamaran|ferry|chalutier|zodiac|pirogue|kayak|p[ée]niche)\b/i;
+const TIRANT = { 'vhbat-01': 1.9, 'vhbat-02': .95, 'vhbat-03': 9, 'vhbat-04': .15, 'vhbat-05': 6, 'vhbat-06': .48, 'vhbat-07': .05, 'vhbat-08': .045 }, PENTE = { 'vhbat-04': .045, 'vhbat-06': .08, 'vhbat-07': .10, 'vhbat-08': .42 }, NOMB = /\b(bateau|boat|voilier|sailboat|yacht|barque|canot|vedette|catamaran|ferry|chalutier|zodiac|pirogue|kayak|p[ée]niche)\b/i;
 const bateau = i => i.mode === 'vehicule' ? (i.params || {}).type === 'bateau' : (i.group || i.mode === 'fabprod' || i.mode === 'forme') && NOMB.test((i.name || '')+' '+(i.label || ''));
 const tirant = e => TIRANT[e.it.mode === 'vehicule' && e.it.params.modele] || Math.min(1.5, Math.max(.2, (e.o.bb[4]-e.o.bb[1])*.16));
 function ancreMer() { // à chaque pose : garde, reprend ou agrandit le rivage ; rend [centre x, centre z, rayon]
@@ -1439,11 +1447,24 @@ function aFlot(e) { if (!e.bat || !ANC || choisi() !== 'mer') return false; cons
   e.m = scnModel(it); try { undoSchedule(); } catch (x) {} return it.flot != null; }
 /* relief de l'eau en (x, z) : même calcul que leve() dans VS_MER ; hi : jeu d'ondes des qualités Belle et Maximale, seul connu du rendu photo */
 const ONDE = [0, 1].map(hi => Array.from({ length: hi ? 14 : 6 }, (_, f) => { const k = .131*Math.pow(hi ? 1.232 : 1.40, f), an = ((f*.618034+.13)%1-.5)*(1.5+.055*f)+.22*Math.sin(f*2.3), c = Math.cos(an), s = Math.sin(an); return { f, k, st: (.0165+.0165*ss(2, 12, f))*(hi ? 1 : 1.27)*(1+.7*(1-ss(.35, 1.1, k)))*1.7/k, dx: -(c*MER[0]-s*MER[1]), dz: -(s*MER[0]+c*MER[1]), om: Math.sqrt(9.8*k)*.62, p0: f*f*1.93+f*4.1 }; }));
+let VAGUES = [];
+/* objets de glisse : sillage et embruns refaits a chaque image, emprise reduite a la planche */
+const glisse = it => window.BPO_kitesurf && BPO_kitesurf.est(it) ? BPO_kitesurf : window.BPO_surf && BPO_surf.est(it) ? BPO_surf : null;
+/* copie de vague() du shader : hauteur seule, sans l'effet du haut-fond */
+function vagueJ(b, X, Z) { const rx = X-b[0], rz = Z-b[1], u = rx*b[2]+rz*b[3], x = (rz*b[2]-rx*b[3])*b[5]+1.5; if (u < -32 || u > 30 || Math.abs(x) > 16) return 0; const k = 1-ss(-9, -1, u), d = x/(x > 0 ? 2.1+.9*k : 5), t = (x-4.6)/2.2; return b[4]*(1-ss(8, 28, u))*ss(-30, -12, u)*(1-.42*k)*(Math.exp(-d*d)-.10*Math.exp(-t*t)); }
+/* rendu photo d'un surfeur : ses gouttes et l'écume de sa vague, en triangles (la vue les dessine dans ses shaders). Bord de l'écume : ligne de niveau du même bruit */
+function mousse(E) { const out = []; for (const e of S) { if (!e.fl || !e.mh || !window.BPO_surf || !BPO_surf.est(e.it) || !e.o.ecume) continue; const L = coques(), eau = (x, z) => MERY+leveJ(x, z, .3, Q > 0, E, L), v = VAGUES.includes(e.vg) ? e.vg : null;
+  BPO_surf.ecume(e.it, e.mh, eau, { n: 0, set(a) { for (let i = 0; i < a.length; i += 13) { const p = tf(e.mh, [a[i], a[i+1], a[i+2]]); out.push(p[0], p[1], p[2]); } } }, ras(e), { vg: v, forme: vagueJ, te }); if (!v) continue;
+  const P = .13, NU = 300, NW = 58, G = []; for (let i = 0; i <= NU; i++) for (let j = 0; j <= NW; j++) { const u = 10-i*P, x = -1.7+j*P, w = (x-1.5)*v[5], X = v[0]+v[2]*u-v[3]*w, Z = v[1]+v[3]*u+v[2]*w, k = 1-ss(-9, -1, u), en = (1-ss(8, 28, u))*ss(-30, -12, u)*ss(5, 22, cote(X, Z)), y = k*en*ss(-1.3, .1, x)*(1-ss(1.2+1.6*k, 2.4+2.2*k, x)), l = en*Math.exp(-(x+.05)*(x+.05)*7)*ss(-10, -3, u)*(1-ss(0, 9, u)), n = fbmJ(X*3.4-te*.25, Z*3.4-te*.25)-.5;
+    const f = Math.max(y > .001 ? y*1.25+n*1.5*(1-.55*y)-.10 : -1, l > .02 ? l*.7+n*1.5-.05 : -1)-.36; G.push([X, f > -.6 ? eau(X, Z)+.015 : MERY, Z, f]); }
+  const tri = (a, b, c) => { const p = []; [a, b, c].forEach((A, i, T) => { const B = T[(i+1)%3]; if (A[3] >= 0) p.push(A); if (A[3] >= 0 !== B[3] >= 0) { const s = A[3]/(A[3]-B[3]); p.push([A[0]+(B[0]-A[0])*s, A[1]+(B[1]-A[1])*s, A[2]+(B[2]-A[2])*s]); } }); for (let i = 1; i+1 < p.length; i++) for (const q of [p[0], p[i], p[i+1]]) out.push(q[0], q[1], q[2]); };
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NW; j++) { const a = i*(NW+1)+j, b = a+NW+1; tri(G[a], G[a+1], G[b]); tri(G[a+1], G[b+1], G[b]); } } return new Float32Array(out); }
 function leveJ(X, Z, e, hi, E, coques) { const x = X-CEN[0], z = Z-CEN[1], s = cote(x, z); if (s < 1) return 0; const A = (.35+E*1.5)*(.62+.80*fbmJ(x*.0075+te*.004, z*.0075+te*.004))*(.45+.55*ss(4, 45, s)); let wx = X+3.4*vn(X*.037, Z*.037), wz = Z+3.4*vn(X*.037+17, Z*.037+17), H = 0;
   for (const o of ONDE[+hi]) { const pq = .35+1.3*vn(wx*o.k*.085+o.f*7.3, wz*o.k*.085*1.27+o.f*3.1-te*.05), ph = (wx*o.dx+wz*o.dz)*o.k-te*o.om+o.p0+pq*4.2, v = Math.exp(Math.sin(ph)-1), c = e*o.k*.5, g = Math.cos(ph)*v*pq*.16/o.k; H += (v-.466)*pq*o.st/(1+c*c*c); wx -= o.dx*g; wz -= o.dz*g; }
   H = Math.max(H*A*ss(2, 26, s), -.10-.03*s);
   if (s > 2.4 && s < 31) { const al = x*.6-z*.8, ph = s/10.5+te*.105+(vn(x*.030, z*.030)-.5)*1.5+(fbmJ(X*.55+te*.05, Z*.55+te*.05)-.5)*.24, n = Math.floor(ph+.5), u = ph-n, c = e*1.2;
     H += ss(.30, .55, vn(al*.040+n*5.7, n*7.3))*ss(2.4, 5, s)*(1-ss(15, 31, s))*(1-.6*ss(40, 120, Math.abs(al)-FLAT))*(.55+.55*E)*Math.max(Math.exp(u < 0 ? u*9 : -u*5.5)-.064, 0)*.85*Math.min(1, Math.max(.3, s/13))/(1+c*c*c); }
+  for (const b of VAGUES) H += vagueJ(b, X, Z)*ss(5, 22, s);
   if (coques) for (const b of coques) { const rx = X-b[0], rz = Z-b[1], m = 1-ss(.95, 1.9, Math.hypot((rx*b[2]+rz*b[3])/b[4], (rz*b[2]-rx*b[3])/b[5])); H += (b[6]+b[8]*rx+b[9]*rz-H)*m; }
   return H; }
 /* nappe : éventail centré sous l'œil, mailles serrées près de lui. Vue : posée par VS_MER ; rendu photo : nappeJ, tour complet */
@@ -1454,6 +1475,7 @@ function tendNappe(q) { if (nappe.q === q) return; nappe.q = q; const [R1, N1] =
 const coques = () => S.filter(e => e.fl && e.fs).map(e => e.fs);
 function dessineNappe(u, eye, av, asp) { tendNappe(Q); const [R1, N1] = NAP[Q], a = Math.max(eye[1]-MERY, 1.2), T1 = Math.asinh(3300/a), sg = Math.sin(Math.atan(Math.tan(.475)*Math.hypot(1, asp))), c = Math.hypot(av[0], av[2]), dz = sg >= c*.98 ? Math.PI : Math.asin(sg/c)+.06, L = coques().slice(0, 8);
   gl.uniform4f(u.uNap, Math.atan2(av[2], av[0]), dz, a, T1); gl.uniform2f(u.uMai, T1/R1, 2*dz/N1); const b0 = new Float32Array(32), b1 = new Float32Array(32), b2 = new Float32Array(16); L.forEach((b, i) => { b0.set(b.slice(0, 4), i*4); b1.set(b.slice(4, 8), i*4); b2.set(b.slice(8, 10), i*2); }); gl.uniform4fv(u.uB0, b0); gl.uniform4fv(u.uB1, b1); gl.uniform2fv(u.uB2, b2);
+  const v0 = new Float32Array(12), v1 = new Float32Array(6); VAGUES.forEach((v, i) => { v0.set(v.slice(0, 4), i*4); v1.set(v.slice(4, 6), i*2); }); gl.uniform4fv(u.uVa, v0); gl.uniform2fv(u.uVb, v1);
   gl.bindVertexArray(nappe.vao); gl.drawElements(gl.TRIANGLES, nappe.n, gl.UNSIGNED_INT, 0); gl.bindVertexArray(null); }
 function nappeJ(eye, E) { const R1 = 420, N1 = 320, a = Math.max(eye[1]-MERY, 2), T1 = Math.asinh(3300/a), P1 = new Float32Array((N1+1)*3*2), L = coques(), out = []; let bas = null;
   for (let i = 0; i <= R1; i++) { const r = a*Math.sinh(i/R1*T1), e = Math.max(Math.hypot(r, a)*T1/R1, r*2*Math.PI/N1), haut = new Float32Array((N1+1)*4); for (let j = 0; j <= N1; j++) { const z = j/N1*2*Math.PI, X = eye[0]+r*Math.cos(z), Z = eye[2]+r*Math.sin(z), s = cote(X-CEN[0], Z-CEN[1]); haut.set([X, MERY+(s < 1 ? 0 : leveJ(X, Z, e, 1, E, L)), Z, s], j*4); }
@@ -1489,7 +1511,7 @@ function place(immobile) { const an = HA() ? HA().tic() : ''; if (an) HA().envoi
   let s = ''; const marin = enScene() && choisi() === 'mer'; for (const e of S) { const i = e.it; e.m = scnModel(i); e.bat = marin && bateau(i); e.fl = e.bat && aFlot(e); s += (i.x|0)+','+(i.y|0)+','+(i.z|0)+','+(i.rotX||0)+','+(i.rotY||0)+','+(i.rotZ||0)+';'; }
   const sg = s+nLu+'/'+S.length+'/'+choisi()+an; this.anime = an; if (sg !== sigG) { sigG = sg; const h = new Map(); for (const e of S) { let g = h.get(e.o); if (!g) h.set(e.o, g = { o: e.o, m: [], it: [] }); g.m.push(e.m); g.it.push(e.it); }
     G = [...h.values()]; for (const g of G) { g.n = g.m.length; if (!g.o.im) continue; const d = new Float32Array(g.n*16); g.m.forEach((m, i) => d.set(m, i*16)); gl.bindBuffer(gl.ARRAY_BUFFER, g.o.im); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); } }
-  this.flotte = S.some(e => e.fl); if (this.flotte) { const E = calme && !st.anime ? .2 : st.eau/100, bouge = new Map(); for (const e of S) if (e.fl) { e.dl = houle(e, E); bouge.set(e.it, e.mh = mul(e.dl, e.m)); if (e.o.ecume) { const L = coques(); BPO_kitesurf.ecume(e.it, e.mh, (x, z) => MERY+leveJ(x, z, .3, Q > 0, E, L), e.o.ecume, ras(e)); gl.bindVertexArray(null); } }
+  this.flotte = S.some(e => e.fl); VAGUES = window.BPO_surf ? S.filter(e => e.fl && BPO_surf.est(e.it)).map(e => e.vg = BPO_surf.vague(e.it, e.m)).filter(v => v).slice(0, 3) : []; if (this.flotte) { const E = calme && !st.anime ? .2 : st.eau/100, bouge = new Map(); for (const e of S) if (e.fl) { e.dl = houle(e, E); bouge.set(e.it, e.mh = mul(e.dl, e.m)); if (e.o.ecume) { const L = coques(); glisse(e.it).ecume(e.it, e.mh, (x, z) => MERY+leveJ(x, z, .3, Q > 0, E, L), e.o.ecume, ras(e), { vg: VAGUES.includes(e.vg) ? e.vg : null, forme: vagueJ, te }); gl.bindVertexArray(null); } }
     for (const g of G) if (g.o.im && g.it.some(i => bouge.has(i))) { const d = new Float32Array(g.n*16); g.it.forEach((i, k) => d.set(bouge.get(i) || g.m[k], k*16)); gl.bindBuffer(gl.ARRAY_BUFFER, g.o.im); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW); } }
   this.sigV = s + S.map(e => e.veg.length + e.o.cle).join('#').length + '/' + nLu;
   eaux = []; for (const e of S) for (const V of e.o.eaux) { const w = V.map(p => tf(e.m, p)), x = w.map(p => p[0]), z = w.map(p => p[2]); eaux.push({ bb: [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)], y: w[0][1] }); }
@@ -1656,7 +1678,7 @@ this.rendu = () => { this.lit(); hVu = heure(); this.image(performance.now()/100
     foretP.push({ cartes: m.cartes.slice(0, 18).map(c => { c = c.slice(); c[3] *= v === 3 ? 3.2 : 3.6; return c; }), tronc: T, entier: 2, l }); });
   const mv = DEC === 4 ? nappeJ([tg[0]+K.r*Math.sin(K.ph)*Math.sin(K.th), tg[1]+K.r*Math.cos(K.ph), tg[2]+K.r*Math.sin(K.ph)*Math.cos(K.th)], calme && !st.anime ? .2 : st.eau/100) : [];
   let entiers = d.B.d; const effaces = []; { const c = gene(d.B.g || [], K, [tg[0]+K.r*Math.sin(K.ph)*Math.sin(K.th), tg[1]+K.r*Math.cos(K.ph), tg[2]+K.r*Math.sin(K.ph)*Math.cos(K.th)]); if (c.some(x => x)) { const D = d.B.d, garde = []; let a = 0; const met = (L, i, j) => { for (; i < j; i++) L.push(D[i]); }; d.B.g.forEach((g, i) => { if (!c[i]) return; met(garde, a, g.a*11); met(effaces, g.a*11, (g.a+g.n)*11); a = (g.a+g.n)*11; }); met(garde, a, D.length); entiers = garde; } }
-  return { nuages: plu > .05 ? null : carteNuages(), pluie: plu, mouille: mou, vent: calme && !st.anime ? 0 : st.vent/100*(.7+st.vent/50), etal: etal(), pell: PELL[st.et] || 0, dir: So.d, el: So.el, ciel: couvert(ciel(So.el), plu), dec: DEC, cen: CEN.slice(), effaces: effaces.length ? effaces : null, flat: FLAT, R, tv, te, eau: calme && !st.anime ? .2 : st.eau/100, mailles: [t.d, pl.trunks.d, entiers].concat(DEC === 4 ? [pilotis()] : []), flotte: new Map(S.filter(e => e.fl && e.dl).map(e => [e.it, e.dl])), mer: mv, feu: DEC === 0 || DEC === 1 || DEC === 7 ? pl.leaves : [],
+  return { nuages: plu > .05 ? null : carteNuages(), pluie: plu, mouille: mou, vent: calme && !st.anime ? 0 : st.vent/100*(.7+st.vent/50), etal: etal(), pell: PELL[st.et] || 0, dir: So.d, el: So.el, ciel: couvert(ciel(So.el), plu), dec: DEC, cen: CEN.slice(), effaces: effaces.length ? effaces : null, flat: FLAT, R, tv, te, eau: calme && !st.anime ? .2 : st.eau/100, mailles: [t.d, pl.trunks.d, entiers].concat(DEC === 4 ? [pilotis()] : []), flotte: new Map(S.filter(e => e.fl && e.dl).map(e => [e.it, e.dl])), mer: mv, mousse: DEC === 4 && VAGUES.length + S.filter(e => e.fl).length ? mousse(calme && !st.anime ? .2 : st.eau/100) : null, feu: DEC === 0 || DEC === 1 || DEC === 7 ? pl.leaves : [],
     plantes: [...protos.values()].filter(p => p.l.length).map(p => ({ cartes: p.m.cartes, tronc: p.m.tronc, entier: p.m.entier, oyat: p.dec && p.m.cle.startsWith('oyat'), l: p.l.filter(a => !(a[7] && a[7][5] != null && a[7][5] <= .5)).map(a => a.slice(0, 7)) })).concat(foretP), relief5: mont.n > 0 && DEC === 5, perso: PERSO ? DV.photo({ eye: [tg[0]+K.r*Math.sin(K.ph)*Math.sin(K.th), tg[1]+K.r*Math.cos(K.ph), tg[2]+K.r*Math.sin(K.ph)*Math.cos(K.th)], cen: CEN, ombre: (x, y, z) => ombreM(x, y, z, So.d), fbmJ }) : null, herbe: PERSO ? (x, z) => DV.herbe(x-CEN[0], z-CEN[1], fbmJ) : null, loin: PERSO ? (y => ss(35, 420, y))(tg[1]+K.r*Math.cos(K.ph)-altM(Math.max(-1700, Math.min(1700, tg[0]+K.r*Math.sin(K.ph)*Math.sin(K.th)-CEN[0]))+CEN[0], Math.max(-1700, Math.min(1700, tg[2]+K.r*Math.sin(K.ph)*Math.cos(K.th)-CEN[1]))+CEN[1])) : 0,
     pied: pied, acc: acc, low, prairie: PRA && !praKO ? PRA : null, trou: this.trous ? trou : null, oeil: [tg[0]+K.r*Math.sin(K.ph)*Math.sin(K.th), tg[1]+K.r*Math.cos(K.ph), tg[2]+K.r*Math.sin(K.ph)*Math.cos(K.th)], cible: tg, relief, cote, vn, nappes: NAPPES.map(([n, a, b]) => [Math.min(brins.n, n[1]), a, b]), brins: (g => { const o = herbes(brins.n); seed = g; return o; })(seed) }; };
 }

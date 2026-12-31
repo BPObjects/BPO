@@ -5293,5 +5293,16 @@ BPO_I18N_PLUS("zh",{
 "Pales d'hélice":"螺旋桨叶片",
 "Câble de remorquage":"拖曳缆绳",
 "Toile de la banderole":"横幅布料",
-"Lettres de la banderole":"横幅文字"
+"Lettres de la banderole":"横幅文字",
+"Surfeur":"冲浪者",
+"Hauteur de la vague":"浪高",
+"Le surfeur regarde":"冲浪者朝向",
+"Manches":"袖子",
+"Pointe de la planche":"冲浪板前端",
+"Tampon antidérapant":"防滑垫",
+"Latte de la planche":"板芯木条",
+"Sangle du leash":"脚绳绑带",
+"Leash":"脚绳",
+"Texte de la banderole":"横幅文字",
+"Ajuster la longueur au texte":"按文字调整长度"
 });

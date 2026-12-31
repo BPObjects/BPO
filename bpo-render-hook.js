@@ -109,6 +109,7 @@
     if (D.perso) { var T5 = D.perso, b5 = lot(T5.n, mat(8, { alpha: 0.9 }), { vn: 1, col: 1 }); b5.p.set(T5.p); b5.vn.set(T5.vn); b5.col.set(T5.col); B.push(b5);
       if (T5.eau.length) { var be = lot(T5.eau.length / 9, mat(13, { albedo: [0.5, 0.7, 0.8], rough: 0.05, alpha: 0.25, ior: 1.33 }), {}); be.p.set(T5.eau); B.push(be); } }
     if (D.mer.length) { var bm = lot(D.mer.length / 9, mat(14), {}); bm.p.set(D.mer); B.push(bm); }
+    if (D.mousse && D.mousse.length) { var bq = lot(D.mousse.length / 9, mat(0, { albedo: [0.86, 0.89, 0.91], rough: 0.95 }), {}); bq.p.set(D.mousse); B.push(bq); }   /* surfeur : gouttes et écume de sa vague */
     /* plantes : cartes de feuillage, plus ou moins nombreuses selon la distance, comme dans la vue */
     var LOD = [1, 0.55, 0.22], MAX = 300000, tot = 0, L2 = [], nT = 0, o = D.oeil;
     var gazon = RENDER_GRASS_R > 0 && D.dec !== 3 && o[1] < 40 && !(window.PREFS && PREFS.grass === 0), brinsV = gazon && D.prairie && !D.perso && D.prairie.photo, touf = [];

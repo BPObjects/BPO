@@ -5257,5 +5257,16 @@ BPO_I18N_PLUS("ja",{
 "Pales d'hélice":"プロペラブレード",
 "Câble de remorquage":"曳航ケーブル",
 "Toile de la banderole":"横断幕の布",
-"Lettres de la banderole":"横断幕の文字"
+"Lettres de la banderole":"横断幕の文字",
+"Surfeur":"サーファー",
+"Hauteur de la vague":"波の高さ",
+"Le surfeur regarde":"サーファーの向き",
+"Manches":"袖",
+"Pointe de la planche":"ボードのノーズ",
+"Tampon antidérapant":"デッキパッド",
+"Latte de la planche":"ボードのストリンガー",
+"Sangle du leash":"リーシュのストラップ",
+"Leash":"リーシュコード",
+"Texte de la banderole":"横断幕の文字",
+"Ajuster la longueur au texte":"文字に合わせて長さを調整"
 });

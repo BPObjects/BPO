@@ -399,7 +399,7 @@ function estVehicule(i) { return !!(i && !i.group && i.mode === 'vehicule' && i.
 function genre(i) { if (!estVehicule(i)) return ''; var a = i.anim; return !a ? '' : a.roule === 'route' ? 'route' : a.roule === 'trace' && a.trace && a.trace.length > 1 ? 'trace' : ''; }
 function type(i) { return LIBRE[i.params.type] ? i.params.type : 'voiture'; }
 /* un kitesurf vire plus court et va plus vite qu'un chalutier */
-function libre(i) { return i.params.modele === 'vhbat-07' ? [7, 28] : i.params.modele === 'vhavi-11' ? [55, 60] : LIBRE[type(i)]; }
+function libre(i) { return i.params.modele === 'vhbat-07' ? [7, 28] : i.params.modele === 'vhbat-08' ? [22, 22] : i.params.modele === 'vhavi-11' ? [55, 60] : LIBRE[type(i)]; }
 /* meme regle que vhMesh() */
 function modele(i) { var id = i.params.modele, t = type(i), L = VH_TYPES[t] || VH_TYPES.voiture; for (var k = 0; k < L.length; k++) if (L[k].id === id) return id; return !id || !VH_ID_OK.test(id) || vhAilleurs(id, t) ? L[0].id : id; }
 function gabarit(i) { var id = modele(i), t = TABLE[id], d; if (t) return t; if (id === 'vhavi-11') return { av: 1, a: 2.45, b: -.25, v: 0, g: [] }; /* avion a banderole : il se penche dans les virages */ d = VH_CACHE[id] && VH_CACHE[id].dims || [10, 3, 3]; return { av: ENVERS[id] ? -1 : 1, a: (ENVERS[id] ? -1 : 1) * d[0] * .3, b: (ENVERS[id] ? 1 : -1) * d[0] * .3, v: Math.max(.5, d[2] * .15), g: [] }; }
@@ -466,6 +466,7 @@ function pose(it) { var H = etat(it); if (!H) return null; if (H.fige || H.der =
   var e = euler(q.cap, q.pit, q.rol, T.G.av), f = Math.min(1, t / .8); q.rx = e[0]; q.ry = e[1]; q.rz = e[2];
   if (f < 1) { f = f * f * (3 - 2 * f); var X = (it.x || 0) / 100, Y = (it.y || 0) / 100, Z = (it.z || 0) / 100, r = it.rotY || 0; q.x = X + (q.x - X) * f; q.y = Y + (q.y - Y) * f; q.z = Z + (q.z - Z) * f; q.ry = r + (((q.ry - r) % 360 + 540) % 360 - 180) * f; q.rx = (it.rotX || 0) + (q.rx - (it.rotX || 0)) * f; q.rz = (it.rotZ || 0) + (q.rz - (it.rotZ || 0)) * f; q.bra *= f; }
   if (window.BPO_kitesurf && BPO_kitesurf.est(it)) BPO_kitesurf.allure(q, t);
+  if (window.BPO_surf && BPO_surf.est(it)) BPO_surf.allure(q, t, it);
   return H.p = q; }
 function posee(q) { return { x: q.x * 100, y: q.y * 100, z: q.z * 100, rotX: q.rx, rotY: q.ry, rotZ: q.rz }; }
 

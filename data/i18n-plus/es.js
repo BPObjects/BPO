@@ -5192,5 +5192,16 @@ BPO_I18N_PLUS("es",{
 "Pales d'hélice":"Palas de la hélice",
 "Câble de remorquage":"Cable de remolque",
 "Toile de la banderole":"Tela de la pancarta",
-"Lettres de la banderole":"Letras de la pancarta"
+"Lettres de la banderole":"Letras de la pancarta",
+"Surfeur":"Surfista",
+"Hauteur de la vague":"Altura de la ola",
+"Le surfeur regarde":"El surfista mira",
+"Manches":"Mangas",
+"Pointe de la planche":"Punta de la tabla",
+"Tampon antidérapant":"Almohadilla antideslizante",
+"Latte de la planche":"Alma de la tabla",
+"Sangle du leash":"Tobillera del invento",
+"Leash":"Invento",
+"Texte de la banderole":"Texto de la pancarta",
+"Ajuster la longueur au texte":"Ajustar la longitud al texto"
 });

@@ -5307,5 +5307,16 @@ BPO_I18N_PLUS("hu",{
 "Pales d'hélice":"Légcsavarlapátok",
 "Câble de remorquage":"Vontatókábel",
 "Toile de la banderole":"A transzparens vászna",
-"Lettres de la banderole":"A transzparens betűi"
+"Lettres de la banderole":"A transzparens betűi",
+"Surfeur":"Szörfös",
+"Hauteur de la vague":"Hullám magassága",
+"Le surfeur regarde":"A szörfös iránya",
+"Manches":"Ujjak",
+"Pointe de la planche":"A deszka orra",
+"Tampon antidérapant":"Csúszásgátló betét",
+"Latte de la planche":"A deszka gerince",
+"Sangle du leash":"Bokapánt",
+"Leash":"Bokazsinór",
+"Texte de la banderole":"A transzparens szövege",
+"Ajuster la longueur au texte":"Hossz igazítása a szöveghez"
 });

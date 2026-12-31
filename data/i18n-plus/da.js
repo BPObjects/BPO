@@ -5400,5 +5400,16 @@ BPO_I18N_PLUS("da",{
 "Pales d'hélice":"Propelblade",
 "Câble de remorquage":"Slæbekabel",
 "Toile de la banderole":"Bannerets dug",
-"Lettres de la banderole":"Bannerets bogstaver"
+"Lettres de la banderole":"Bannerets bogstaver",
+"Surfeur":"Surfer",
+"Hauteur de la vague":"Bølgehøjde",
+"Le surfeur regarde":"Surferen kigger",
+"Manches":"Ærmer",
+"Pointe de la planche":"Brættets næse",
+"Tampon antidérapant":"Skridsikker pude",
+"Latte de la planche":"Brættets stringer",
+"Sangle du leash":"Ankelrem til leash",
+"Leash":"Leash",
+"Texte de la banderole":"Bannerets tekst",
+"Ajuster la longueur au texte":"Tilpas længden til teksten"
 });

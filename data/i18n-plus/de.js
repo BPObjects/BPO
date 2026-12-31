@@ -5131,5 +5131,16 @@ BPO_I18N_PLUS("de",{
 "Pales d'hélice":"Propellerblätter",
 "Câble de remorquage":"Schleppseil",
 "Toile de la banderole":"Bannerstoff",
-"Lettres de la banderole":"Bannerschrift"
+"Lettres de la banderole":"Bannerschrift",
+"Surfeur":"Surfer",
+"Hauteur de la vague":"Wellenhöhe",
+"Le surfeur regarde":"Surfer schaut",
+"Manches":"Ärmel",
+"Pointe de la planche":"Boardspitze",
+"Tampon antidérapant":"Standpad",
+"Latte de la planche":"Stringer des Boards",
+"Sangle du leash":"Leash-Manschette",
+"Leash":"Leash",
+"Texte de la banderole":"Bannertext",
+"Ajuster la longueur au texte":"Länge an Text anpassen"
 });

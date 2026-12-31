@@ -5323,5 +5323,16 @@ BPO_I18N_PLUS("ar",{
 "Pales d'hélice":"شفرات المروحة",
 "Câble de remorquage":"كابل السحب",
 "Toile de la banderole":"قماش اللافتة",
-"Lettres de la banderole":"حروف اللافتة"
+"Lettres de la banderole":"حروف اللافتة",
+"Surfeur":"راكب أمواج",
+"Hauteur de la vague":"ارتفاع الموجة",
+"Le surfeur regarde":"راكب الأمواج ينظر",
+"Manches":"الأكمام",
+"Pointe de la planche":"مقدمة اللوح",
+"Tampon antidérapant":"لبادة مانعة للانزلاق",
+"Latte de la planche":"دعامة اللوح",
+"Sangle du leash":"حزام حبل الأمان",
+"Leash":"حبل الأمان",
+"Texte de la banderole":"نص اللافتة",
+"Ajuster la longueur au texte":"ضبط الطول حسب النص"
 });
