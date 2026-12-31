@@ -625,6 +625,9 @@ void main(){vOm=1.;vCo=0.;float fo=length(ib);vec2 rt=ib/max(fo,.001);vDc=1.-cla
 /* feuille : pente et nervures lues dans feuillage(), deux faces, lumière qui la traverse, cuticule. FS_SAP : arbres-images, sans pente (rouge et vert mêlés) */
 const FS_VEG = LIB+SHADOW+`
 in vec3 vW,vN,vC,vT;in float vDc;flat in float vCo;in float vOm;uniform sampler2D uTex;uniform float uA2C;out vec4 o;
+#ifdef SAP
+in float vSo;
+#endif
 #ifndef SAP
 flat in vec3 vX,vY;flat in vec2 vTy; // case ; demi-taille de la carte
 float bombe(vec2 u){u=fract(u*4.)*2.-1.;return 1.-dot(u,u);}
@@ -649,6 +652,8 @@ void main(){if(uMirror<.5&&vDc>.01&&h21(gl_FragCoord.xy)<vDc)discard;vec2 T=vec2
   bool coni=vCo>.5&&vCo<1.5;float br=0.;vec3 tv=vec3(1.);
 #ifdef SAP
   if(vCo>1.5){if(gg<.14){al=vCo<2.5?vec3(.150,.140,.120):vCo<3.5?vec3(.070,.050,.036):vCo<4.5?vec3(.27,.255,.225):vec3(.135,.095,.068);al*=(.45+7.*gg)*(.62+.7*vn(vec2((vW.x+vW.z)*7.,vW.y*1.3)))*(.8+.4*vn(vec2(vW.x+vW.z,vW.y*.4)*3.));ao*=.45;sh*=.28;}else al=K*(.34+clamp((gg-.2)*1.25,0.,1.));}
+  // le feuillage se fait de l'ombre : clair vers le soleil et au bord des touffes, sombre ailleurs
+  if(coni||gg>=.14){float gc=coni?min(1.,gg*2.1):vCo>7.5?min(1.,gg*1.5):gg,lo=max(smoothstep(45.,170.,length(uEye-vW)),uDec>5.5?.65:0.);sh*=mix(.15+.17*lo,1.,smoothstep(0.,.6,gc+.50*vSo+.16*lo-(vCo>7.5?-.12:vCo>4.5?.30:coni?.33:.42)));ao*=mix(vCo>7.5?.70:.42,.80,gc)*(1.+.35*lo);al*=mix(vec3(.80,.93,1.12),vec3(1.03,1.,.86),gc);}
 #else
   // de l'ombre bleutée du dessous au vert jeune et jaune du bout ; sous .12, le bois du rameau ou le coeur de la fleur
   float ty=vTy.x;bool fleur=ty>4.5&&ty<5.5;float bois=1.-smoothstep(.10,.155,gg);bool aig=ty<.5||ty>2.5&&ty<3.5||ty>5.5&&ty<7.5||ty>11.5&&ty<12.5;al*=fleur?vec3(.80):aig?mix(vec3(.80,.92,1.10),vec3(1.02,1.,.86),gg):mix(vec3(.80,.92,1.18),vec3(1.05,1.,.80),gg);al=mix(al,fleur?vec3(.60,.38,.05):vec3(.088,.064,.046),bois);
@@ -665,8 +670,8 @@ void main(){if(uMirror<.5&&vDc>.01&&h21(gl_FragCoord.xy)<vDc)discard;vec2 T=vec2
 const FS_SAP = FS_VEG.replace('#version 300 es', '#version 300 es\n#define SAP');
 // conifères vus de loin : une image de l'épicéa par arbre, éclairée comme un volume
 const VS_SAP = LIB+`
-layout(location=0)in vec2 q;layout(location=4)in vec4 ia;layout(location=5)in vec2 ib;uniform vec3 uR,uU;uniform float uOmb;out vec3 vW,vN,vC,vT;out float vDc,vOm;flat out float vCo;
-void main(){float H=ia.w;vec3 b=ia.xyz,d=normalize(vec3(uR.x,0.,uR.z)),y=normalize(vec3(0.,1.,0.)+uU*.35),f=normalize(uEye-b);vCo=uDec<4.5?5.+ib.x:uDec>5.5&&ib.x<2.5?2.+ib.x:1.;vDc=0.;
+layout(location=0)in vec2 q;layout(location=4)in vec4 ia;layout(location=5)in vec2 ib;uniform vec3 uR,uU;uniform float uOmb;out vec3 vW,vN,vC,vT;out float vDc,vOm,vSo;flat out float vCo;
+void main(){float H=ia.w;vec3 b=ia.xyz,d=normalize(vec3(uR.x,0.,uR.z)),y=normalize(vec3(0.,1.,0.)+uU*.35),f=normalize(uEye-b);vSo=.75*(dot(d,uSun)*q.x+dot(f,uSun))+uSun.y*(-.04+.85*q.y)+.8*max(.89-uSun.y,0.);vCo=uDec<4.5?5.+ib.x:uDec>5.5&&ib.x<2.5?2.+ib.x:1.;vDc=0.;
   vW=b+d*q.x*H*(uDec<4.5?.47:.25)*(ib.y>1.?-1.:1.)+y*(q.y*.5+.5)*H;vW.xz+=souffle(b.xz,(q.y*.5+.5)*H);vN=normalize(d*q.x*.8+vec3(0.,.42+.15*q.y,0.)+f*.42);float t=fract(ib.y);vC=(vCo<1.5?vec3(.215,.262,.158):vCo<2.5?vec3(.265,.315,.165):vCo<3.5?vec3(.255,.295,.155):vCo<4.5?vec3(.31,.355,.20):vCo<5.5?vec3(.245,.295,.155):vCo<7.5?vec3(.295,.340,.185):vec3(.215,.262,.135))*mix(vec3(.80,.86,.92),vec3(1.16,1.08,.95),t);vT=vec3((q.x*.5+.5+ib.x)*.25,.5-.5*q.y,.86);
   vOm=uOmb>.5?1.:ombreM(b+vec3(0.,H*.6,0.),0.);vec3 z=vW;if(uMirror>.5)z.y=2.*uWy-z.y;gl_Position=uVP*vec4(z,1.);
   if(uOmb<.5&&uMirror<.5&&(devant(b+vec3(0.,H*.5,0.))||devant(b)||devant(b+vec3(0.,H,0.))))gl_Position=vec4(2.,2.,2.,1.);}`;
