@@ -13,6 +13,9 @@
    Volume selon la distance à la caméra, gauche ou droite selon la place à l'écran, hauteur selon la vitesse. À l'arrêt ou en
    pause : silence. Un vélo et un kitesurf sont muets. La boucle d'une famille n'est chargée que si l'un de ses véhicules s'entend.
 
+   VOLUMES (31/12/2026) : deux curseurs sous les autres réglages de la palette, « Ambiance » et « Véhicules », de 0 à 100 (60 : le
+   mélange d'origine), gardés dans ce navigateur. Les véhicules portent loin et passent par un limiteur : plusieurs moteurs ne saturent pas.
+
    Ce module ne fait que LIRE les véhicules (BPO_hanim, BPO_roule, BPO_rotors), window.BPO_ambiance.etat, MODE et BPO_tabledessin.ouverte() (la table à dessin couvre la scène : silence) ; il n'écrit que son
    bouton dans #bpo-amb. Les sons (data/sons/, CC0) et leurs licences : data/sons/LICENCES.txt.
    Retrait : supprimer la balise <script src="bpo-sons.js"> de app.html.
@@ -21,8 +24,9 @@
 'use strict';
 if (typeof window === 'undefined' || window.BPO_sons) return;
 
-const CLE_LS = 'bpo_sons', st = { on: 0 };
+const CLE_LS = 'bpo_sons', st = { on: 0, amb: 60, veh: 60 };
 try { Object.assign(st, JSON.parse(localStorage.getItem(CLE_LS)) || {}); } catch (e) {}
+const force = k => { const v = +st[k]; return (k === 'veh' ? 1.7 : 1)*Math.pow(Math.max(0, Math.min(100, isFinite(v) ? v : 60))/60, 1.6); }; // curseur -> gain ; à 60, une voiture à 40 m s'entend comme la mer
 const garde = () => { try { localStorage.setItem(CLE_LS, JSON.stringify(st)); } catch (e) {} };
 
 /* les boucles : 30 s entre deux marges de 0,5 s (voir fabrique-boucles.py : mêmes valeurs) */
@@ -64,6 +68,8 @@ const TEXTES = {
   ja: ['\u74b0\u5883\u97f3\u3092\u30aa\u30f3\u306b\u3059\u308b', '\u74b0\u5883\u97f3\u3092\u30aa\u30d5\u306b\u3059\u308b'],
   zh: ['\u5f00\u542f\u73af\u5883\u97f3', '\u5173\u95ed\u73af\u5883\u97f3']
 };
+/* la palette : [titre, ambiance, véhicules] */
+const MOTS = {'fr': ['Son', 'Ambiance', 'V\u00e9hicules'], 'en': ['Sound', 'Ambience', 'Vehicles'], 'de': ['Ton', 'Umgebung', 'Fahrzeuge'], 'es': ['Sonido', 'Ambiente', 'Veh\u00edculos'], 'it': ['Audio', 'Ambiente', 'Veicoli'], 'pt': ['Som', 'Ambiente', 'Ve\u00edculos'], 'ro': ['Sunet', 'Ambient', 'Vehicule'], 'da': ['Lyd', 'Omgivelser', 'K\u00f8ret\u00f8jer'], 'sv': ['Ljud', 'Omgivning', 'Fordon'], 'no': ['Lyd', 'Omgivelser', 'Kj\u00f8ret\u00f8y'], 'fi': ['\u00c4\u00e4ni', 'Ymp\u00e4rist\u00f6', 'Ajoneuvot'], 'hu': ['Hang', 'K\u00f6rnyezet', 'J\u00e1rm\u0171vek'], 'pl': ['D\u017awi\u0119k', 'Otoczenie', 'Pojazdy'], 'ru': ['\u0417\u0432\u0443\u043a', '\u041e\u043a\u0440\u0443\u0436\u0435\u043d\u0438\u0435', '\u0422\u0440\u0430\u043d\u0441\u043f\u043e\u0440\u0442'], 'uk': ['\u0417\u0432\u0443\u043a', '\u0414\u043e\u0432\u043a\u0456\u043b\u043b\u044f', '\u0422\u0440\u0430\u043d\u0441\u043f\u043e\u0440\u0442'], 'ar': ['\u0627\u0644\u0635\u0648\u062a', '\u0627\u0644\u0645\u062d\u064a\u0637', '\u0627\u0644\u0645\u0631\u0643\u0628\u0627\u062a'], 'hi': ['\u0927\u094d\u0935\u0928\u093f', '\u092a\u0930\u093f\u0935\u0947\u0936', '\u0935\u093e\u0939\u0928'], 'ja': ['\u30b5\u30a6\u30f3\u30c9', '\u74b0\u5883\u97f3', '\u4e57\u308a\u7269'], 'zh': ['\u58f0\u97f3', '\u73af\u5883', '\u8f66\u8f86']};
 const tr = s => { try { if (typeof LANG === 'undefined' || LANG === 'fr') return s; const L = TEXTES[LANG] || TEXTES.en; return L[s.indexOf('Activer') === 0 ? 0 : 1] || s; } catch (e) { return s; } };
 
 /* ---- ce que montre la vue ---- */
@@ -81,15 +87,16 @@ function melange() { // niveau voulu de chaque piste, 0 si le son ne doit pas s'
 
 /* ---- les véhicules ----
    D : durée de la boucle en s (la même que dans fabrique-vehicules.py) ; n : niveau tout près ; d : distance en m où il est réduit de moitié ;
-   r : vitesse de lecture à l'arrêt et à la vitesse v (m/s) */
+   r : vitesse de lecture à l'arrêt et à la vitesse v (m/s) ; a : dB ajoutés au-dessus de 300 Hz (un moteur de bateau est tout en graves,
+   qu'un haut-parleur de téléphone ne rend pas). (31/12/2026) portées multipliées par quatre : à 40 m, une voiture se perdait dans les vagues */
 const VEHICULES = {
-  'v-voiture':  { D: 12, n: 1.1, d: 14, r: [.85, 1.5], v: 25 },
-  'v-camion':   { D: 14, n: 1.4, d: 20, r: [.85, 1.4], v: 22 },
-  'v-moto':     { D: 10, n: 1.2, d: 18, r: [.85, 1.6], v: 25 },
-  'v-bateau':   { D: 14, n: 1.3, d: 30, r: [.85, 1.2], v: 12 },
-  'v-helico':   { D: 12, n: 1.6, d: 60, r: [.95, 1.08], v: 60 },
-  'v-helice':   { D: 5, n: 1.5, d: 70, r: [.8, 1], v: 80 },
-  'v-reacteur': { D: 14, n: 1.7, d: 110, r: [.8, 1.15], v: 80 },
+  'v-voiture':  { D: 12, n: 1.8, d: 55, r: [.85, 1.5], v: 25 },
+  'v-camion':   { D: 14, n: 2.1, d: 75, r: [.85, 1.4], v: 22 },
+  'v-moto':     { D: 10, n: 2, d: 70, r: [.85, 1.6], v: 25 },
+  'v-bateau':   { D: 14, n: 1.9, d: 110, a: 14, r: [.85, 1.2], v: 12 },
+  'v-helico':   { D: 12, n: 2.1, d: 220, r: [.95, 1.08], v: 60 },
+  'v-helice':   { D: 5, n: 2, d: 240, r: [.8, 1], v: 80 },
+  'v-reacteur': { D: 14, n: 2.2, d: 320, r: [.8, 1.15], v: 80 },
 };
 const FAMILLES = { voiture: 'v-voiture', utilitaire: 'v-voiture', camion: 'v-camion', bus: 'v-camion', moto: 'v-moto', bateau: 'v-bateau', helico: 'v-helico', avion: 'v-reacteur' };
 const HELICES = /^vhavi-(0[67]|11)$/, SANS_MOTEUR = /^vhbat-07$/ /* kitesurf */, VOIX_MAX = 6, INAUDIBLE = .02;
@@ -109,28 +116,32 @@ function vehicules() { // les véhicules qui s'entendent, le plus fort d'abord :
   return L.sort((a, b) => b.g-a.g).slice(0, VOIX_MAX); }
 
 /* ---- lecture : un contexte audio, créé au premier geste ; une source en boucle par piste ---- */
-let ctx = null, sortie = null, geste = false, arme = false, tArret = 0;
+let ctx = null, sortie = null, ambiance = null, moteurs = null, geste = false, arme = false, tArret = 0;
 const P = {}; for (const p of PISTES.concat(Object.keys(VEHICULES))) P[p] = { tampon: null, attente: null, gain: null, src: null, niveau: 0, tMuet: 0, tVoulu: 0, echec: 0 };
 const demandes = []; // adresses demandées au réseau (pour les bancs)
 function charge(p) { const o = P[p]; if (o.tampon || o.attente || o.echec > 2) return; const u = BASE + p + '.mp3' + JETON; demandes.push(u);
   o.attente = fetch(u).then(r => { if (!r.ok) throw new Error(r.status + ' ' + u); return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b)).then(t => { o.tampon = t; o.attente = null; regle(); })
     .catch(x => { o.attente = null; o.echec++; console.warn('[sons]', x && x.message || x); }); }
 function joue(p) { const o = P[p]; if (o.src || !o.tampon) return; const s = ctx.createBufferSource(); s.buffer = o.tampon; s.loop = true; s.loopStart = MARGE; s.loopEnd = MARGE+PERIODE;
-  if (!o.gain) { o.gain = ctx.createGain(); o.gain.gain.value = 0; o.gain.connect(sortie); } s.connect(o.gain); s.start(0, MARGE+Math.random()*PERIODE); o.src = s; }
+  if (!o.gain) { o.gain = ctx.createGain(); o.gain.gain.value = 0; o.gain.connect(ambiance); } s.connect(o.gain); s.start(0, MARGE+Math.random()*PERIODE); o.src = s; }
 function tais(p) { const o = P[p]; if (!o.src) return; try { o.src.stop(); } catch (e) {} o.src.disconnect(); o.src = null; }
 function ouvre() { if (ctx) return true; const A = window.AudioContext || window.webkitAudioContext; if (!A) return false;
   try { ctx = new A({ latencyHint: 'playback' }); } catch (e) { try { ctx = new A(); } catch (x) { return false; } }
-  sortie = ctx.createGain(); sortie.gain.value = VOLUME; sortie.connect(ctx.destination); return true; }
+  sortie = ctx.createGain(); sortie.gain.value = VOLUME; sortie.connect(ctx.destination);
+  ambiance = ctx.createGain(); ambiance.gain.value = force('amb'); ambiance.connect(sortie);
+  moteurs = ctx.createGain(); moteurs.gain.value = force('veh'); const l = ctx.createDynamicsCompressor(), g = ctx.createGain(); l.threshold.value = -8; l.knee.value = 0; l.ratio.value = 12; l.attack.value = .003; l.release.value = .25; g.gain.value = .6; // .6 : annule le gain que le limiteur ajoute de lui-même
+  moteurs.connect(l); l.connect(g); g.connect(sortie); return true; }
+function volumes() { if (ctx) for (const [n, k] of [[ambiance, 'amb'], [moteurs, 'veh']]) n.gain.setTargetAtTime(force(k), ctx.currentTime, .06); }
 /* une voix par véhicule entendu ; plusieurs voix partagent la boucle de leur famille */
 const voix = new Map();
 function fait(o, L) { // o : la voix d'un véhicule
   const t = ctx.currentTime; o.gain.gain.setTargetAtTime(L ? L.g : 0, t, L ? .2 : .35); if (!L) return; if (o.pan) o.pan.pan.setTargetAtTime(L.p, t, .15); o.src.playbackRate.setTargetAtTime(L.r, t, .3); }
-function coupe(o) { try { o.src.stop(); } catch (e) {} o.src.disconnect(); o.gain.disconnect(); if (o.pan) o.pan.disconnect(); }
+function coupe(o) { try { o.src.stop(); } catch (e) {} o.src.disconnect(); if (o.clair) o.clair.disconnect(); o.gain.disconnect(); if (o.pan) o.pan.disconnect(); }
 function roule(L, t) {
   const vus = new Set();
   for (const l of L) { const b = P[l.f]; vus.add(l.it); let o = voix.get(l.it); if (o && o.f !== l.f) { coupe(o); voix.delete(l.it); o = null; } // modèle changé
     if (!o) { if (!b.tampon) { charge(l.f); continue; } const s = ctx.createBufferSource(), D = VEHICULES[l.f].D; s.buffer = b.tampon; s.loop = true; s.loopStart = MARGE; s.loopEnd = MARGE+D; s.playbackRate.value = l.r;
-      o = { f: l.f, src: s, gain: ctx.createGain(), pan: ctx.createStereoPanner ? ctx.createStereoPanner() : null, muet: 0 }; o.gain.gain.value = 0; s.connect(o.gain); if (o.pan) { o.pan.pan.value = l.p; o.gain.connect(o.pan); o.pan.connect(sortie); } else o.gain.connect(sortie);
+      o = { f: l.f, src: s, gain: ctx.createGain(), pan: ctx.createStereoPanner ? ctx.createStereoPanner() : null, muet: 0 }; o.gain.gain.value = 0; if (VEHICULES[l.f].a) { const q = o.clair = ctx.createBiquadFilter(); q.type = 'highshelf'; q.frequency.value = 300; q.gain.value = VEHICULES[l.f].a; s.connect(q); q.connect(o.gain); } else s.connect(o.gain); if (o.pan) { o.pan.pan.value = l.p; o.gain.connect(o.pan); o.pan.connect(moteurs); } else o.gain.connect(moteurs);
       s.start(0, MARGE+Math.random()*D); voix.set(l.it, o); }
     o.muet = 0; o.g = l.g; o.p = l.p; o.r = l.r; fait(o, l); }
   for (const [it, o] of voix) if (!vus.has(it)) { if (!o.muet) { o.muet = t; o.g = 0; fait(o, null); } else if (t-o.muet > 2500) { coupe(o); voix.delete(it); } } }
@@ -162,13 +173,23 @@ function poseBouton() {
     bouton.style.color = st.on ? '#ff8a3d' : '#e8e9ec'; bouton.style.borderColor = st.on ? '#ff8a3d' : '#3a4150'; }
   const a = amb(), d = a && a.on && voisin.style.display !== 'none' ? 'inline-flex' : 'none'; if (bouton.style.display !== d) bouton.style.display = d; // comme « Classique » : caché quand la pastille du téléphone est repliée
 }
+/* ---- les volumes, dans la palette, sous les autres curseurs ---- */
+let bloc = null, blocVu = '';
+function poseVolumes() {
+  const bar = document.getElementById('bpo-amb'), etal = bar && bar.querySelector('#amb-e'); if (!etal) return;
+  if (!bloc || !bar.contains(bloc)) { bloc = document.createElement('div'); bloc.id = 'bpo-sons-vol'; blocVu = ''; bloc.setAttribute('role', 'group'); bloc.style.cssText = 'width:100%;border-top:1px solid #343a45;padding-top:6px;';
+    bloc.innerHTML = '<div style="font-weight:700;line-height:20px"></div>' + ['amb', 'veh'].map(k => '<label style="display:grid;grid-template-columns:74px 1fr 26px;align-items:center;gap:8px;width:100%;font-weight:600"><span></span><input type="range" min="0" max="100" step="1" data-son="' + k + '" style="width:100%;height:30px;margin:0;accent-color:#ff8a3d"><output style="text-align:right;font-variant-numeric:tabular-nums;opacity:.8"></output></label>').join('');
+    bloc.querySelectorAll('input').forEach(i => i.oninput = () => { geste = true; st[i.dataset.son] = +i.value; st.on = 1; garde(); volumes(); regle(); poseBouton(); poseVolumes(); }); etal.before(bloc); } // toucher un volume, c'est vouloir entendre : le son s'active
+  const lg = typeof LANG === 'undefined' ? 'fr' : LANG, v = [lg, st.on, st.amb, st.veh].join(); if (v === blocVu) return; blocVu = v; const M = MOTS[lg] || MOTS.en;
+  bloc.firstChild.textContent = M[0]; bloc.setAttribute('aria-label', M[0]); bloc.querySelectorAll('input').forEach((i, n) => { i.value = st[i.dataset.son]; i.previousSibling.textContent = M[n+1]; i.nextSibling.textContent = i.value; i.parentNode.style.opacity = st.on ? 1 : .6; });
+}
 let tics = 0;
-function tic() { tics++; try { poseBouton(); if (st.on && !geste) attendGeste(); regle(); } catch (e) { console.warn('[sons]', e); } }
+function tic() { tics++; try { poseBouton(); poseVolumes(); if (st.on && !geste) attendGeste(); regle(); } catch (e) { console.warn('[sons]', e); } }
 setInterval(tic, 300); document.addEventListener('visibilitychange', tic);
 
 window.BPO_sons = { etat: st, active: v => { st.on = v ? 1 : 0; garde(); tic(); }, melange, vehicules,
   /* pour les bancs : ce qui est demandé, chargé, joué */
-  bilan: () => ({ on: st.on, geste, tics, contexte: ctx ? ctx.state : null, demandes: demandes.slice(), charges: PISTES.filter(p => P[p].tampon), jouees: PISTES.filter(p => P[p].src), niveaux: Object.fromEntries(PISTES.map(p => [p, P[p].niveau])),
+  bilan: () => ({ on: st.on, volumes: ctx ? [ambiance.gain.value, moteurs.gain.value] : null, geste, tics, contexte: ctx ? ctx.state : null, demandes: demandes.slice(), charges: PISTES.filter(p => P[p].tampon), jouees: PISTES.filter(p => P[p].src), niveaux: Object.fromEntries(PISTES.map(p => [p, P[p].niveau])),
     gains: Object.fromEntries(PISTES.map(p => [p, P[p].gain ? Math.round(P[p].gain.gain.value*1000)/1000 : 0])), boucle: [MARGE, MARGE+PERIODE],
     voix: Array.from(voix.values(), o => ({ f: o.f, g: Math.round(o.g*1000)/1000, p: Math.round(o.p*100)/100, r: Math.round(o.r*100)/100, reel: Math.round(o.gain.gain.value*1000)/1000 })) }), _noeud: () => sortie, _ctx: () => ctx };
 })();
