@@ -79,7 +79,7 @@ function panneau() {
   var it = MODE === 'scene' && SCENE && SCENE.instances && SCENE.sel >= 0 ? SCENE.instances[SCENE.sel] : null, d = document.getElementById('scnChoisi'); if (!d || !it || it.group || it.mode !== 'vehicule' || !etat(it.params)) return;
   var L = document.createElement('label'), S = document.createElement('select'); L.id = 'portesUI'; L.style.cssText = 'margin-top:7px;padding-top:7px;border-top:1px solid var(--ln);display:flex;align-items:center;gap:8px;font-size:11px;font-weight:600;'; L.appendChild(document.createTextNode('Portes'));
   S.style.cssText = 'flex:1;height:28px;font:600 12px system-ui;border-radius:6px;border:1px solid var(--ln);background:var(--p2);color:var(--tx);padding:0 6px;'; [['fermees', 'Fermées'], ['ouvertes', 'Ouvertes']].forEach(function (o) { var x = document.createElement('option'); x.value = o[0]; x.textContent = o[1]; S.appendChild(x); });
-  S.value = etat(it.params); S.onchange = function () { it.params.portes = S.value; try { undoSchedule(); } catch (e) {} try { bpoAutoSaveSoon(); } catch (e) {} build(); try { BPO_ambiance.relit(); } catch (e) {} buildSceneUI(); try { drawGizov(); } catch (e) {} };
+  S.value = etat(it.params); S.onchange = function () { it.params.portes = S.value; try { scnRegle(it, ['portes']); } catch (e) {} try { undoSchedule(); } catch (e) {} try { bpoAutoSaveSoon(); } catch (e) {} build(); try { BPO_ambiance.relit(); } catch (e) {} buildSceneUI(); try { drawGizov(); } catch (e) {} };
   L.appendChild(S); d.appendChild(L); }
 
 window.BPO_portes = { etat: etat, _T: TABLE };
