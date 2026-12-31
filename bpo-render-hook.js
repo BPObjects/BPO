@@ -309,6 +309,7 @@
         out.push({ pos: [(L.x || 0) / 100, (L.y || 0) / 100, (L.z || 0) / 100], radius: (L.radius || 0.2), color: [srgb2lin(c[0] / 255), srgb2lin(c[1] / 255), srgb2lin(c[2] / 255)], intensity: (L.intensity == null ? 30 : L.intensity) });
       }
     } catch (e) {}
+    try { if (window.BPO_phares) out = out.concat(BPO_phares.photo()); } catch (e) {} /* phares des vehicules, la nuit */
     return out;
   }
   /* Feuillage végétation (16/08) : teinte moyenne PONDÉRÉE PAR L'ALPHA et taux de
