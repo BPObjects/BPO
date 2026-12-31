@@ -16,9 +16,10 @@ function est(it) { return !!(it && !it.group && it.mode === 'vehicule' && it.par
 function enScene() { try { return MODE === 'scene' && !!SCENE && !!SCENE.instances; } catch (e) { return false; } }
 function lis(a, b, t) { t = Math.max(0, Math.min(1, (t - a) / (b - a))); return t * t * (3 - 2 * t); }
 
-/* a la distance d du crochet, a l'instant t : [ecart lateral, sa pente vers l'avant, vrille, hauteur] */
-function onde(d, t, o) { var e = 1 - Math.exp(-d / 40), a = .75 * Math.pow(e, 1.1), p = TAU * (d / 10 - .75 * t) + .6, q = TAU * (d / 4.2 - 1.35 * t) + 2.1, s = Math.sin(p) + .18 * Math.sin(q);
-  o[0] = a * s; o[1] = -(.825 * Math.pow(Math.max(e, 1e-9), .1) * (1 - e) / 40 * s + a * TAU * (Math.cos(p) / 10 + .18 * Math.cos(q) / 4.2)); o[2] = .13 * e * Math.sin(TAU * (d / 13 - .55 * t) + 1.1); o[3] = .15 * e * Math.sin(TAU * (d / 14 - .5 * t)); return o; }
+/* des vagues longues et douces (12 degres au plus) : plus raides, elles se cachent l'une l'autre des qu'on regarde la toile de biais, et mangent les lettres.
+   a la distance d du crochet, a l'instant t : [ecart lateral, sa pente vers l'avant, vrille, hauteur] */
+function onde(d, t, o) { var e = 1 - Math.exp(-d / 40), a = .6 * Math.pow(e, 1.1), p = TAU * (d / 27 - .3 * t) + .6, q = TAU * (d / 11.5 - .62 * t) + 2.1, s = Math.sin(p) + .15 * Math.sin(q);
+  o[0] = a * s; o[1] = -(.66 * Math.pow(Math.max(e, 1e-9), .1) * (1 - e) / 40 * s + a * TAU * (Math.cos(p) / 27 + .15 * Math.cos(q) / 11.5)); o[2] = .05 * e * Math.sin(TAU * (d / 23 - .33 * t) + 1.1); o[3] = .3 * e * Math.sin(TAU * (d / 25 - .3 * t)); return o; }
 
 /* les pieces mobiles du paquet, remises a plat : n0 premiere face, puis par coin [d, y, z] et sa normale. Elles sont les dernieres du paquet */
 function fiches() { var c = typeof VH_CACHE !== 'undefined' && VH_CACHE[ID], f = c && c.ready && c.faces; if (!f || !f.length) return null; if (F && F.f === f) return F;
@@ -37,12 +38,13 @@ function lieu(T, s) { var av = 0, a, q; if (T.ferme) s = (s % T.L + T.L) % T.L; 
 /* noeuds : place C, avant T, haut U, cote S. Sans trajet, tout droit derriere l'avion */
 function noeuds(it, H) { var q = R.genre(it) && R.actif(it) ? R.pose(it) : null, T = q && R.trajet(it), L = [], i, d, w = 0, M, v = function (x, y, z) { return [M[0] * x + M[1] * y + M[2] * z, M[4] * x + M[5] * y + M[6] * z, M[8] * x + M[9] * y + M[10] * z]; };
   if (T) { var r = R._E.get(it); w = lis(0, 2.5, J.t - (r && r.t0 > 0 ? r.t0 : 0)); }
-  for (i = 0; i < NN; i++) { d = i * DX; L.push({ C: [XH - d, 0, 0], T: [1, 0, 0], U: [0, 1, 0], S: [0, 0, 1] }); } if (!w) return L;
+  for (i = 0; i < NN; i++) { d = i * DX; L.push({ g: 1, C: [XH - d, 0, 0], T: [1, 0, 0], U: [0, 1, 0], S: [0, 0, 1] }); } if (!w) return L;
   M = scnModel(it); var U = v(0, 1, 0), c0 = null; for (i = 0; i < NN; i++) { d = i * DX; var p = lieu(T, q.s - d + XH), C = v(p.x - M[12], p.y - M[13], p.z - M[14]), n = L[i], k = function (a, b) { return [0, 1, 2].map(function (j) { return a[j] + (b[j] - a[j]) * w; }); };
     /* le cable part du crochet, ou que l'inclinaison de l'avion l'ait mis */ if (!i) c0 = [XH - C[0] - U[0] * YH, YH - C[1] - U[1] * YH, -C[2] - U[2] * YH]; var e = Math.exp(-d / 6); C = [C[0] + c0[0] * e, C[1] + c0[1] * e, C[2] + c0[2] * e];
+    /* la toile se tend dans les virages : g reduit l'onde selon la courbure, lue sur 16 m */ var va = lieu(T, q.s - d + XH + 8).cap - lieu(T, q.s - d + XH - 8).cap; va = Math.abs(Math.atan2(Math.sin(va), Math.cos(va))) / 16; n.g = 1 + (1 / (1 + 40 * va) - 1) * w;
     n.C = k(n.C, C); n.T = k(n.T, v(p.c, 0, p.s)); n.U = k(n.U, U); n.S = k(n.S, v(-p.s, 0, p.c)); } return L; }
 function calcule(it, H) { var T = R.genre(it) ? R.trajet(it) : null; if (H.t === J.t && H.T === T && H.F === F && H.p) return H; var f = F, n = f.n * 3, i, j, k, a, o, p = H.p && H.p.length === n * 3 ? H.p : new Float32Array(n * 3), m = H.m && H.m.length === n * 3 ? H.m : new Float32Array(n * 3), t = J.t, L = noeuds(it, H), B = new Float32Array(NN * 16);
-  L.forEach(function (n, i) { var w = onde(i * DX, t, [0, 0, 0, 0]); for (j = 0; j < 3; j++) { B[i * 16 + j] = n.C[j] + n.U[j] * w[3] + n.S[j] * (w[0] - YC * w[2]); B[i * 16 + 3 + j] = n.U[j] + n.S[j] * w[2]; B[i * 16 + 6 + j] = n.S[j]; B[i * 16 + 9 + j] = n.T[j]; } B[i * 16 + 12] = w[1]; B[i * 16 + 13] = w[2]; });
+  L.forEach(function (n, i) { var w = onde(i * DX, t, [0, 0, 0, 0]).map(function (v) { return v * n.g; }); n.w = w; for (j = 0; j < 3; j++) { B[i * 16 + j] = n.C[j] + n.U[j] * w[3] + n.S[j] * (w[0] - YC * w[2]); B[i * 16 + 3 + j] = n.U[j] + n.S[j] * w[2]; B[i * 16 + 6 + j] = n.S[j]; B[i * 16 + 9 + j] = n.T[j]; } B[i * 16 + 12] = w[1]; B[i * 16 + 13] = w[2]; });
   var g = G.BPO_rotors ? BPO_rotors.angle({ q: 0, n: 2, s: 1 }, t) : 0, c = Math.cos(g), s = Math.sin(g), h = f.h * 3;
   for (i = 0; i < h; i++) { o = i * 3; var y = f.p[o + 1] - AXE, z = f.p[o + 2]; p[o] = f.p[o]; p[o + 1] = AXE + c * y - s * z; p[o + 2] = s * y + c * z; y = f.m[o + 1]; z = f.m[o + 2]; m[o] = f.m[o]; m[o + 1] = c * y - s * z; m[o + 2] = s * y + c * z; }
   for (; i < n; i++) { o = i * 3; k = f.k[i] * 16; a = f.q[i]; var Y = f.p[o + 1], Z = f.p[o + 2], b = 1 - a, x = f.m[o], fz = f.m[o + 2], pe = B[k + 12] * b + B[k + 28] * a, vr = B[k + 13] * b + B[k + 29] * a, nx = x - pe * fz, ny = f.m[o + 1] - vr * fz, l = 0;

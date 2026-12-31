@@ -399,7 +399,7 @@ function estVehicule(i) { return !!(i && !i.group && i.mode === 'vehicule' && i.
 function genre(i) { if (!estVehicule(i)) return ''; var a = i.anim; return !a ? '' : a.roule === 'route' ? 'route' : a.roule === 'trace' && a.trace && a.trace.length > 1 ? 'trace' : ''; }
 function type(i) { return LIBRE[i.params.type] ? i.params.type : 'voiture'; }
 /* un kitesurf vire plus court et va plus vite qu'un chalutier */
-function libre(i) { return i.params.modele === 'vhbat-07' ? [7, 28] : i.params.modele === 'vhavi-11' ? [35, 60] : LIBRE[type(i)]; }
+function libre(i) { return i.params.modele === 'vhbat-07' ? [7, 28] : i.params.modele === 'vhavi-11' ? [55, 60] : LIBRE[type(i)]; }
 /* meme regle que vhMesh() */
 function modele(i) { var id = i.params.modele, t = type(i), L = VH_TYPES[t] || VH_TYPES.voiture; for (var k = 0; k < L.length; k++) if (L[k].id === id) return id; return !id || !VH_ID_OK.test(id) || vhAilleurs(id, t) ? L[0].id : id; }
 function gabarit(i) { var id = modele(i), t = TABLE[id], d; if (t) return t; if (id === 'vhavi-11') return { av: 1, a: 2.45, b: -.25, v: 0, g: [] }; /* avion a banderole : il se penche dans les virages */ d = VH_CACHE[id] && VH_CACHE[id].dims || [10, 3, 3]; return { av: ENVERS[id] ? -1 : 1, a: (ENVERS[id] ? -1 : 1) * d[0] * .3, b: (ENVERS[id] ? 1 : -1) * d[0] * .3, v: Math.max(.5, d[2] * .15), g: [] }; }
