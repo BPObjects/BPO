@@ -318,7 +318,14 @@ fn skyColor(d : vec3f) -> vec3f {
    10 facade, 11 toit, 12 uni, 13 eau du bassin, 14 mer. (PAS DE BACKTICK ICI.) */
 fn decor() -> bool { return U.lightN.y > 0.5; }
 fn fbm4(pp : vec2f) -> f32 { var a = 0.5; var s = 0.0; var p = pp; for (var i = 0; i < 4; i = i + 1) { s = s + a * vnoise(p); p = mat2x2f(1.6, 1.2, -1.2, 1.6) * p; a = a * 0.5; } return s; }
+/* STUDIO : cyclo blanc, memes formules que bpo-ambiance.js */
+const BLANC : vec3f = vec3f(2.7, 2.7, 2.715);
+fn studio() -> bool { return U.eau.w > 8.5; }
+fn cyG(w : vec3f) -> vec2f { let F = U.eau.z; let q = w.xz - U.cen.xy; let a = abs(q); let g = sign(q); let e = a - (F - 6.0); let co = e.x > 0.0 && e.y > 0.0; var s = F - max(a.x, a.y); if (co) { s = 6.0 - length(e); } if (s >= 3.0) { return w.xz; }
+  var v = F - 3.0 + 4.712 + w.y - 3.0; if (w.y < 3.0) { v = F - 3.0 + 3.0 * atan2(3.0 - s, 3.0 - w.y); } if (co) { return vec2f(v, F - 6.0 + 6.3662 * atan2(e.y, e.x)) + U.cen.xy; } if (a.x > a.y) { return vec2f(g.x * v + U.cen.x, w.z); } return vec2f(w.x, g.y * v + U.cen.y); }
+fn trait9(g : vec2f, px : f32, pas : f32, l : f32) -> f32 { let d = abs(fract(g / pas + 0.5) - 0.5) * pas; let k = max(l, px * 0.55); let t = (1.0 - smoothstep(vec2f(k - px * 0.5), vec2f(k + px * 0.5), d)) * clamp(l / k * 2.2, 0.0, 1.0) * (1.0 - smoothstep(0.12, 0.45, px / pas)); return max(t.x, t.y); }
 fn ambBase(dd : vec3f) -> vec3f {
+  if (studio()) { return BLANC; }
   let d = dd; let y = max(d.y, 0.0); let sd = U.sun.xyz; let mu = max(dot(d, sd), 0.0);
   let az = dot(normalize(d.xz + 1e-5), normalize(sd.xz + 1e-5)) * 0.5 + 0.5;
   var c = mix(U.skyHor.rgb * mix(vec3f(0.62, 0.84, 1.28), vec3f(1.0), az), U.skyTop.rgb, 1.0 - exp(-y * 3.9));
@@ -326,6 +333,7 @@ fn ambBase(dd : vec3f) -> vec3f {
   return c;
 }
 fn ambSky(dd : vec3f) -> vec3f {
+  if (studio()) { return BLANC; }
   let d = normalize(vec3f(dd.x, max(dd.y, 0.0005), dd.z)); var c = ambBase(d); let mu = max(dot(d, U.sun.xyz), 0.0);
   let sc = U.sunCol.rgb * U.sunCol.w;
   if (d.y > 0.01/*PLUS:CIEL*/) {
@@ -823,6 +831,10 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
       }
       if (md > 7.5 || sousEau) {                       // TERRAIN, ECORCE, BATI, et tout ce qui est sous l'eau : diffus
         var al = albedo; var em = vec3f(0.0); var ombreV = 1.0; var roN = 0.0; let ly9 = i32(m2.w + 0.5) - 1; let pxN = pixel(h.p) / max(0.25, abs(dot(n, rd)));
+        if (studio() && md < 8.5 && md > 7.5) {        // cyclo : blanc de plateau, ombre portee et ombre de contact
+          let po9 = h.p + n * 3e-3; var s9 = 1.0; if (n.y > 0.5 && traverse(po9, sampleSun(), INF, true).hit) { s9 = 0.0; } var a9 = 1.0; if (traverse(po9, cosineDir(n), 1.6, true).hit) { a9 = 0.62; }
+          var c9 = BLANC * (0.42 + 0.58 * s9) * a9; if (U.eau.w > 9.5) { let g9 = cyG(h.p); c9 = c9 * (1.0 - max(trait9(g9, pxN, 1.0, 0.007) * 0.50, trait9(g9, pxN, 5.0, 0.015) * 0.72)); }
+          L = L + thr * (c9 + lampesEn(po9, n) * 0.8); break; }
         if (md < 5.5) {                                // objet immergé : couleur de sa tuile s'il en a une
           let ly = i32(m2.w + 0.5) - 1; if (md > 3.5 && ly >= 0) { let ld = lodAt(u32(h.tri), h.p, ng, rd, f32(textureDimensions(vtex).x)); al = pow(textureSampleLevel(vtex, gsamp, uvAt(u32(h.tri), h.bary), ly, ld).rgb, vec3f(2.2)); }
         }

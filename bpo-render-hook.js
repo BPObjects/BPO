@@ -110,7 +110,7 @@
     if (D.mousse && D.mousse.length) { var bq = lot(D.mousse.length / 9, mat(0, { albedo: [0.86, 0.89, 0.91], rough: 0.95 }), {}); bq.p.set(D.mousse); B.push(bq); }   /* surfeur : gouttes et écume de sa vague */
     /* plantes : cartes de feuillage, plus ou moins nombreuses selon la distance, comme dans la vue */
     var LOD = [1, 0.55, 0.22], MAX = 300000, tot = 0, L2 = [], nT = 0, o = D.oeil;
-    var gazon = RENDER_GRASS_R > 0 && D.dec !== 3 && o[1] < 40 && !(window.PREFS && PREFS.grass === 0), brinsV = gazon && D.prairie && !D.perso && D.prairie.photo, touf = [];
+    var gazon = RENDER_GRASS_R > 0 && D.dec < 9 && D.dec !== 3 && o[1] < 40 && !(window.PREFS && PREFS.grass === 0), brinsV = gazon && D.prairie && !D.perso && D.prairie.photo, touf = [];
     D.plantes.forEach(function (P) { if (P.oyat && brinsV) { touf = touf.concat(P.l); return; } P.l.forEach(function (a) {
       var d = Math.hypot(a[0] - o[0], a[1] + a[6] * 0.5 - o[1], a[2] - o[2]) / Math.max(1.5, a[6]), q = P.entier === 2 ? 1 : LOD[d < 4.5 ? 0 : d < 12 ? 1 : 2];
       tot += P.cartes.length * q; var T0 = P.loin && d > 9 ? P.loin : P.tronc; nT += T0.length / 33; L2.push([P, a, q, 0, T0]); }); });
