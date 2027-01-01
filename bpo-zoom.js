@@ -89,6 +89,16 @@ WGL.wheelZoom = function (dy, mx, my, h) { const t = performance.now(), k = Math
   try { if (dy < 0 && !ORTHO && !(window.BPO_mobile && BPO_mobile.enMarche())) { const c = WGL.cam, b = WGL.camBasis(), q = 2*Math.tan(.95/2)/Math.max(1, h), F = b.fwd, D = [0, 1, 2].map(i => F[i]+b.right[i]*mx*q-b.up[i]*my*q), T = [c.tx || 0, c.ty || 0, c.tz || 0], f = Math.exp(-.12);
     if (avance(c, T.map((v, i) => v-F[i]*c.r), b, D, Math.max(.05, c.r*f), 1-f, k, .003)) return; } } catch (e) { console.warn('[zoom]', e); }
   return origine.apply(this, arguments); };
+/* ---- au doigt (01/01/2027, AL : « sur l'iPhone, avec les deux doigts, je ne peux pas zoomer à fond ») ----
+   q : écart des doigts rapporté au précédent ; au-dessus de 1, on avance comme à la molette, sans butée. Les petits mouvements s'ajoutent :
+   un geste envoie jusqu'à 120 événements par seconde, et chaque avance mesure la distance devant soi. */
+let reste = 1, derP = 0;
+WGL.pinchZoom = function (q, mx, my, h) { if (!(q > 0) || !isFinite(q)) return; const t = performance.now(); if (t-derP > 250) reste = 1; derP = t; const c = WGL.cam;
+  reste *= q; if (reste > 1 && reste < 1.025 && c.r < 3) return; const z = Math.max(.5, Math.min(2, reste)); reste = 1;
+  const nr = Math.max(.05, Math.min(4e3, c.r/z)), b = WGL.camBasis(), g = 2*Math.tan(.95/2)/Math.max(1, h);
+  try { if (z > 1 && !ORTHO && !(window.BPO_mobile && BPO_mobile.enMarche())) { const F = b.fwd, D = [0, 1, 2].map(i => F[i]+b.right[i]*mx*g-b.up[i]*my*g), T = [c.tx || 0, c.ty || 0, c.tz || 0], f = 1-Math.exp(-.12);
+    if (avance(c, T.map((v, i) => v-F[i]*c.r), b, D, nr, f, Math.min(3, (1-1/z)/f), .003)) return; } } catch (e) { console.warn('[zoom]', e); }
+  const k = g*(c.r-nr); ['tx', 'ty', 'tz'].forEach((n, i) => { c[n] = (c[n] || 0)+b.right[i]*mx*k-b.up[i]*my*k; }); c.r = nr; };
 /* le plan de coupe proche est à 2 cm : il recule avec l'œil quand on est le nez sur un petit objet, et revient dès qu'on s'éloigne */
 const coupe = WGL._near; if (coupe) WGL._near = function (c) { const n = coupe.apply(this, arguments); return U.tient && c && !enScene() ? Math.min(n, Math.max(8e-4, .3*(U.d+Math.max(0, c.r-U.r)))) : n; };
 /* ---- le peintre logiciel (vue en perspective) : x, y du curseur en profondeur 1 ; p : la part franchie ---- */

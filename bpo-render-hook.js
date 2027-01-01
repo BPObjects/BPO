@@ -1361,7 +1361,7 @@
         var dx = t.x - T0.x, dy = t.y - T0.y; if (!vif && t.n === 1 && Math.hypot(dx, dy) < 4) return; rapide();
         if (t.n === 1) { c.th -= dx * 0.008; c.ph = Math.max(0.15, Math.min(2.9, c.ph - dy * 0.008));
           if ((c.ty || 0) >= 0 && c.r > 0) c.ph = Math.min(c.ph, Math.max(1.2, Math.acos(Math.max(-1, Math.min(1, (0.25 - (c.ty || 0)) / c.r))))); }
-        else { if (window.WGL && WGL.pan) WGL.pan(dx, dy, overlay.clientHeight || H); c.r = Math.max(0.05, Math.min(4000, (c.r || 10) * T0.d / t.d)); }
+        else { if (window.WGL && WGL.pan) WGL.pan(dx, dy, overlay.clientHeight || H); if (window.WGL && WGL.pinchZoom) { var rz = overlay.getBoundingClientRect(); WGL.pinchZoom(t.d / T0.d, t.x - rz.left - rz.width / 2, t.y - rz.top - rz.height / 2, rz.height || H); } else c.r = Math.max(0.05, Math.min(4000, (c.r || 10) * T0.d / t.d)); }
         T0 = t; applyCamR(); }, { passive: false });
       ['touchend', 'touchcancel'].forEach(function (n) { host.addEventListener(n, function (e) { if (!T0) return; if (e.touches.length) { T0 = lit(e); return; } T0 = null; net(); }); });
       var aide = document.createElement('div'); aide.textContent = (typeof LANG === 'undefined' || LANG === 'fr') ? 'Un doigt : tourner · Deux doigts : déplacer, zoomer' : 'One finger: rotate · Two fingers: move, zoom';

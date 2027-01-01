@@ -61,7 +61,7 @@ function glisse(e) {
   if (M) return enGL(e.target) ? regard(e) : undefined;
   if (ap && Math.hypot(e.touches[0].clientX-ap[0], e.touches[0].clientY-ap[1]) > 8) ap = null;
   if (!G) return; const T = e.touches; e.preventDefault();
-  if (G.m === 'deux' && T.length >= 2) { if (G.natif) return; const n = deux(T), c = WGL.cam, h = ($('vp').clientHeight || 600); c.r = Math.max(.05, Math.min(4000, c.r*G.d/n.d)); WGL.pan(n.x-G.x, n.y-G.y, h); G.x = n.x; G.y = n.y; G.d = n.d; redessine(); return; }
+  if (G.m === 'deux' && T.length >= 2) { if (G.natif) return; const n = deux(T), c = WGL.cam, h = ($('vp').clientHeight || 600); WGL.pan(n.x-G.x, n.y-G.y, h); if (WGL.pinchZoom) { const rc = $('vp').getBoundingClientRect(); WGL.pinchZoom(n.d/G.d, n.x-rc.left-rc.width/2, n.y-rc.top-rc.height/2, h); } else c.r = Math.max(.05, Math.min(4000, c.r*G.d/n.d)); G.x = n.x; G.y = n.y; G.d = n.d; redessine(); return; }
   if (T.length !== 1) return; const x = T[0].clientX, y = T[0].clientY;
   if (G.m === 'poignee') { if (G.tap) { if (Math.hypot(x-G.tap[0], y-G.tap[1]) < 7) return; G.tap = null; } G.x = x+G.dx; G.y = y+G.dy; souris('mousemove', G.x, G.y, window); return; }
   if (G.m !== 'orbite') return; if (!G.bouge && Math.hypot(x-G.x0, y-G.y0) < 7) return; if (!G.bouge) { G.bouge = true;
