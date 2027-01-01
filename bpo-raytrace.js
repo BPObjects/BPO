@@ -835,6 +835,7 @@ fn radiance(roIn : vec3f, rdIn : vec3f) -> vec3f {
           else if (mont5()) { ombreV = vc.r; if (n.y < 0.0) { n = -n; } let rm5 = max(length(h.p.xz - U.cen.xy) - U.eau.z + 16.0, 0.0); let kv = smoothstep(12.0, 60.0, rm5 + fbm4(h.p.xz * 0.35) * 20.0); if (kv > 0.001) { var nv = n; al = mix(al, montagne(h.p, n, &nv), kv); n = nv; } } }
         else if (ly9 >= 0 && md > 12.42 && md < 12.48) { var nr = n; al = pierre(h.p, pxN, &nr, vc, ly9, &roN); n = nr; }
         else if (md < 9.5) { var re = 0.0; if (ly9 >= 0) { var ne = n; al = ecorce(md, h.p, pxN, &ne, vc, ly9, &roN) * 1.05; n = ne; re = 0.62 * (al.x + al.y + al.z) / max(vc.x + vc.y + vc.z, 0.001); } else { re = fbm4(vec2f(atan2(n.z, n.x) * 5.0, h.p.y * 2.6)) + 0.3 * vnoise(h.p.xy * 17.0); al = vc * (0.45 + 0.95 * re); } if (i32(U.eau.w + 0.5) == 6) { al = mix(al, vec3f(0.040, 0.060, 0.016) * (0.6 + 0.9 * re), 0.75 * smoothstep(0.40, 0.62, fbm4(h.p.xz * 1.7 + h.p.y * 0.55) + 0.22 * n.y - 0.16 * n.z - 0.012 * max(h.p.y, 0.0))); } }
+        else if (md > 9.55 && md < 9.75) { al = vc; if (rnd() < 0.28) { n = -n; al = al * vec3f(1.15, 1.05, 0.60); } }   // palme, lame, petale (bpo-flore.js) : une part de la lumiere traverse
         else if (md < 10.5) {
           let hh = select(h.p.x, h.p.z, abs(n.x) > abs(n.z)); let gf = vec2f(hh / 2.7, (h.p.y - 0.25) / 3.05); let id = floor(gf); let f = fract(gf); let w = clamp(pixel(h.p), 0.0, 0.4);
           al = vc * (0.90 + 0.14 * fbm4(vec2f(hh, h.p.y) * 0.7));

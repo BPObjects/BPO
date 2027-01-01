@@ -113,11 +113,12 @@
     var gazon = RENDER_GRASS_R > 0 && D.dec !== 3 && o[1] < 40 && !(window.PREFS && PREFS.grass === 0), brinsV = gazon && D.prairie && !D.perso && D.prairie.photo, touf = [];
     D.plantes.forEach(function (P) { if (P.oyat && brinsV) { touf = touf.concat(P.l); return; } P.l.forEach(function (a) {
       var d = Math.hypot(a[0] - o[0], a[1] + a[6] * 0.5 - o[1], a[2] - o[2]) / Math.max(1.5, a[6]), q = P.entier === 2 ? 1 : LOD[d < 4.5 ? 0 : d < 12 ? 1 : 2];
-      tot += P.cartes.length * q; nT += P.tronc.length / 33; L2.push([P, a, q]); }); });
+      tot += P.cartes.length * q; var T0 = P.loin && d > 9 ? P.loin : P.tronc; nT += T0.length / 33; L2.push([P, a, q, 0, T0]); }); });
     var part = Math.min(1, MAX / Math.max(1, tot)), nF = D.feu.length / 12, nC = nF;
-    L2.forEach(function (e) { e[2] = e[0].entier === 2 ? 1 : Math.max(e[0].entier ? 0.3 : 0.02, e[2] * part); e[3] = Math.max(1, Math.round(e[0].cartes.length * e[2])); nC += e[3]; });
+    L2.forEach(function (e) { e[2] = e[0].entier === 2 ? 1 : Math.max(e[0].entier ? 0.3 : 0.02, e[2] * part); e[3] = Math.min(e[0].cartes.length, Math.max(1, Math.round(e[0].cartes.length * e[2]))); nC += e[3]; });
     /* troncs : un lot par écorce (6 à 6,3) */
-    var nG = {}, bts = {}, its = {}; D.plantes.forEach(function (P) { if (P.tronc.length && !(P.oyat && brinsV)) { var g9 = Math.round((3 + P.tronc[9]) * 1000) / 1000; nG[g9] = (nG[g9] || 0) + P.tronc.length / 33 * P.l.length; } });
+    var nG = {}, bts = {}, its = {}; var cpt = new Map(), g9De = function (T, i) { return Math.round((3 + T[i + 9]) * 1000) / 1000; };   /* une plante peut mêler écorce et feuilles (bpo-flore.js) */
+    L2.forEach(function (e) { var T = e[4], c = cpt.get(T), g; if (!c) { c = {}; for (var i = 0; i + 32 < T.length; i += 33) { g = g9De(T, i); c[g] = (c[g] || 0) + 1; } cpt.set(T, c); } for (g in c) nG[g] = (nG[g] || 0) + c[g]; });
     Object.keys(nG).forEach(function (g9) { if (idM[g9] == null) idM[g9] = mat(+g9, natL ? { leafLayer: natL } : null); bts[g9] = lot(nG[g9], idM[g9], { vn: 1, col: 1 }); its[g9] = 0; });
     var par = []; for (var t0 = 0; t0 < 16; t0++) par.push([]);
     /* une carte : centre, demi-taille, normale d'ensemble, rotation, couleur, type. Tournée à moitié vers l'œil, à moitié au hasard. */
@@ -135,14 +136,13 @@
       par[ty].push(x, y, z, ux * c + vx * s2, vy * s2, uz * c + vz * s2, vx * c - ux * s2, vy * c, vz * c - uz * s2, nx, ny, nz, cr, cg, cb);
     }
     L2.forEach(function (e) {
-      var P = e[0], a = e[1], n = e[3], k = Math.abs(a[3]), c = a[4], s2 = a[5], G = Math.pow(e[2], -0.42), T = P.tronc, i, v, g9 = T.length ? Math.round((3 + T[9]) * 1000) / 1000 : 0, bt = bts[g9], it = its[g9] || 0;
+      var P = e[0], a = e[1], n = e[3], k = Math.abs(a[3]), c = a[4], s2 = a[5], G = Math.pow(e[2], -0.42), T = e[4], i, v, g9, bt, it;
       for (i = 0; i < n; i++) { var q = P.cartes[i], x = q[0] * k, z = q[2] * k, ty = Math.floor(q[11]), w = Math.pow(q[8], 2.2), w1 = Math.pow(q[9], 2.2), w2 = Math.pow(q[10], 2.2);
         carte(a[0] + c * x + s2 * z, a[1] + q[1] * k, a[2] - s2 * x + c * z, q[3] * k * G, c * q[4] + s2 * q[6], q[5], -s2 * q[4] + c * q[6], q[7], w, w1, w2, ty); }
-      for (i = 0; i + 32 < T.length; i += 33, it++) { for (v = 0; v < 3; v++) { var h = i + v * 11, j = it * 9 + v * 3;
+      for (i = 0; i + 32 < T.length; i += 33) { g9 = g9De(T, i); bt = bts[g9]; it = its[g9]++; for (v = 0; v < 3; v++) { var h = i + v * 11, j = it * 9 + v * 3;
           bt.p[j] = (c * T[h] + s2 * T[h + 2]) * k + a[0]; bt.p[j + 1] = T[h + 1] * k + a[1]; bt.p[j + 2] = (-s2 * T[h] + c * T[h + 2]) * k + a[2];
           bt.vn[j] = c * T[h + 3] + s2 * T[h + 5]; bt.vn[j + 1] = T[h + 4]; bt.vn[j + 2] = -s2 * T[h + 3] + c * T[h + 5]; }
         bt.col.set(lin3(T[i + 6], T[i + 7], T[i + 8]), it * 3); }
-      if (bt) its[g9] = it;
     });
     for (var f = 0; f < nF; f++) { var F = D.feu, h2 = f * 12, cc = lin3(F[h2 + 8], F[h2 + 9], F[h2 + 10]); carte(F[h2], F[h2 + 1], F[h2 + 2], F[h2 + 3], F[h2 + 4], F[h2 + 5], F[h2 + 6], F[h2 + 7], cc[0], cc[1], cc[2], F[h2 + 11] < 1 ? 0 : 2); }
     Object.keys(bts).forEach(function (g9) { if (its[g9]) { bts[g9].n = its[g9]; B.push(bts[g9]); } });

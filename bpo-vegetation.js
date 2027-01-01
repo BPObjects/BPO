@@ -18,11 +18,12 @@ const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0]/l,
 /* le type d'une carte est sa case dans feuillage(), plus bas ; pour l'épicéa (7) et la fougère (14, 15), couchés le long de leur branche, la « normale » d'une carte est la direction de cette branche */
 const VERTS = { chene: [.31,.38,.19], platane: [.38,.45,.23], peuplier: [.35,.43,.22], bouleau: [.42,.49,.25], fruitier: [.35,.43,.23], pin: [.34,.42,.21], sapin: [.27,.32,.17], epicea: [.215,.262,.158], hetre: [.265,.315,.165], chenef: [.255,.295,.155], bouleauf: [.31,.355,.20], gaulis: [.285,.345,.175], fougere: [.285,.345,.165], ronce: [.205,.255,.135], parasol: [.245,.295,.155], alep: [.295,.340,.185], lentisque: [.215,.262,.135], romarin: [.285,.320,.225], oyat: [.330,.355,.245], cypres: [.26,.31,.17], buisson: [.33,.41,.21], fleuri: [.34,.41,.23], haie: [.29,.38,.18], touffe: [.50,.51,.30], vigne: [.350,.436,.196] };
 const AUTOMNE = { chene: [[.55,.33,.12],[.44,.26,.10],[.62,.42,.14]], platane: [[.64,.46,.16],[.52,.34,.13],[.48,.45,.18]], peuplier: [[.76,.60,.15],[.68,.52,.13]], bouleau: [[.80,.64,.18],[.72,.55,.15]], fruitier: [[.62,.28,.12],[.70,.42,.14],[.45,.40,.15]], buisson: [[.55,.25,.12],[.62,.38,.14]], fleuri: [[.52,.33,.14],[.42,.36,.15]], haie: [[.46,.34,.14],[.34,.34,.13]], touffe: [[.66,.54,.30],[.58,.46,.24]] };
+/* palmiers, yuccas, bambous, fleurs… : bpo-flore.js */ const FL = window.BPO_flore; if (FL) { Object.assign(VERTS, FL.VERTS); Object.assign(AUTOMNE, FL.AUTOMNE); }
 const FLEURS = [[.82,.78,.75],[.80,.58,.64],[.82,.71,.46],[.76,.46,.58]];
 
-function fabrique(ess, graine, saison, h, lon) {
+function fabrique(ess, graine, saison, h, lon, reg) {
   s = (2654435761*(1+(graine|0)))>>>0; for (let i = 0; i < 5; i++) rnd();
-  const C = [], T = [], base = VERTS[ess] || VERTS.chene, aut = saison === 'automne' && AUTOMNE[ess], ton = rr(.9, 1.12);
+  const C = [], T = []; let loin = null, base = VERTS[ess] || VERTS.chene; const aut = saison === 'automne' && AUTOMNE[ess], ton = rr(.9, 1.12);
   const teinte = () => { const c = aut ? aut[rnd()*aut.length|0] : base, g = ton*rr(.90, 1.10), j = rr(-.015, .025); return [Math.max(0, c[0]+j)*g, c[1]*g, c[2]*g*rr(.75, 1.1)]; };
   const carte = (p, t, n, col, type, ao, rot) => C.push([p[0], p[1], p[2], t, n[0], n[1], n[2], rot == null ? rnd()*TAU : rot, col[0], col[1], col[2], type+Math.min(.98, Math.max(.02, ao))]);
   /* écorce : 6 à sillons, 6,1 à écailles, 6,2 lisse, 6,3 bouleau (lu par bpo-ambiance.js et bpo-raytrace.js) */
@@ -53,7 +54,10 @@ function fabrique(ess, graine, saison, h, lon) {
     for (let i = 0; i < o.nb; i++) { const k = (i+.5)/o.nb, y = o.hb+(.93-o.hb)*Math.pow(k, .92), pr = Math.pow(Math.sin(Math.PI*Math.min(1, .20+.77*k)), .72); br(y, i*2.39996+a0+rr(-.3, .3), o.R*pr*rr(.72, 1.22), rr(.25, .75)+.55*k, o.n, k); }
     for (let i = 0; i < (o.bas || 0); i++) br(rr(o.hb*.45, o.hb), rnd()*TAU, o.R*rr(.25, .5), rr(-.05, .3), o.n*.28|0, .1);
     masse([pts[8][0], .945, pts[8][2]], [o.R*.30, .045, o.R*.30], o.n, o.t, o.ty, [pts[8][0], .90, pts[8][2]], [o.R*.4, .09, o.R*.4]); };
-  if (ess === 'hetre') futaie({ hb: rr(.36, .50), R: rr(.17, .215), r0: .0105, si: .006, ec: [.50,.485,.45], nb: 30, n: 58, t: .0215, ty: 2, bo: .42, bas: 5 });
+  if (FL && FL.neuf(ess)) { const s0 = s, b0 = base, outils = t => ({ T: t, rnd, rr, teinte, masse, feuillu, fleurit, carte, norm, cross, mix, fixe: c => { base = c; } }); loin = [];
+    FL.fabrique(ess, outils(loin), reg, saison, true); for (const x of T) loin.push(x); C.length = 0; T.length = 0; s = s0; base = b0; FL.fabrique(ess, outils(T), reg, saison, false);
+    /* la hauteur demandée est celle du sommet de la plante */ let y = 0; for (let i = 1; i < T.length; i += 11) y = Math.max(y, T[i]); for (const c of C) y = Math.max(y, c[1]+c[3]*.5); const e = Math.max(.9, Math.min(1.6, 1/(y || 1))); for (const A of [T, loin]) for (let i = 0; i < A.length; i += 11) { A[i] *= e; A[i+1] *= e; A[i+2] *= e; } for (const c of C) for (let i = 0; i < 4; i++) c[i] *= e; }
+  else if (ess === 'hetre') futaie({ hb: rr(.36, .50), R: rr(.17, .215), r0: .0105, si: .006, ec: [.50,.485,.45], nb: 30, n: 58, t: .0215, ty: 2, bo: .42, bas: 5 });
   else if (ess === 'chenef') futaie({ hb: rr(.40, .50), R: rr(.20, .25), r0: .0140, si: .020, ec: [.34,.285,.235], nb: 24, n: 66, t: .0235, ty: 1, bo: .55, bas: 4 });
   else if (ess === 'bouleauf') futaie({ hb: rr(.44, .54), R: rr(.115, .145), r0: .0072, si: .012, ec: [.74,.725,.68], nb: 24, n: 44, t: .0185, ty: 10, bo: .40, bas: 2 });
   else if (ess === 'gaulis') futaie({ hb: rr(.10, .20), R: rr(.30, .40), r0: .0075, si: .030, ec: [.42,.38,.33], nb: 15, n: 26, t: .055, ty: 2, bo: .5, sg: 5 });
@@ -94,12 +98,13 @@ function fabrique(ess, graine, saison, h, lon) {
   else feuillu({ tr: .40, co: .12, r0: .034, ec: [.40,.32,.25], yc: .61, Rh: .41, Rv: .36, nb: 42, b: .33, n: 56, t: .050, ty: 1, plein: 1 });
   // ordre mélangé : n'en dessiner qu'une partie garde la silhouette (niveaux de détail)
   for (let i = C.length-1; i > 0; i--) { const j = rnd()*(i+1)|0; [C[i], C[j]] = [C[j], C[i]]; }
-  return { cartes: C, tronc: T };
+  if (reg && ess !== 'haie') { if (reg.den < 100 && C.length > 60) C.length = Math.round(C.length*reg.den/100); C.forEach(c => FL.deforme(c, 12, 4, reg)); FL.deforme(T, 11, 3, reg); if (loin) FL.deforme(loin, 11, 3, reg); }
+  return { cartes: C, tronc: T, loin: loin && loin.length ? loin : null };
 }
 const memo = new Map();
 /* modèle partagé : hauteur 1 (à multiplier par la hauteur), sauf la haie, en mètres */
-function modele(ess, graine, saison, h, lon) { if (!VERTS[ess]) ess = 'chene'; const haie = ess === 'haie', v = (graine|0)%(haie ? 2 : 6), sa = saison === 'automne' ? 'automne' : 'ete', H = haie ? Math.round(h*20)/20 : 1, L = haie ? Math.round((lon || 3)*10)/10 : 0, cle = [ess, v, sa, H, L].join('|');
-  let m = memo.get(cle); if (!m) { m = fabrique(ess, v, sa, H, L); m.cle = cle; m.entier = ess === 'touffe' || ess === 'fougere' || ess === 'oyat'; m.haie = haie; memo.set(cle, m); } return m; }
+function modele(ess, graine, saison, h, lon, q) { if (!VERTS[ess]) ess = 'chene'; const haie = ess === 'haie', v = (graine|0)%(haie ? 2 : 6), sa = saison === 'automne' ? 'automne' : 'ete', H = haie ? Math.round(h*20)/20 : 1, L = haie ? Math.round((lon || 3)*10)/10 : 0, reg = FL ? FL.reglages(q) : null, cle = [ess, v, sa, H, L].concat(reg && FL.cle(reg) !== '0/100/100/100/std/1' ? FL.cle(reg) : []).join('|');
+  let m = memo.get(cle); if (!m) { if (memo.size > 120) memo.delete(memo.keys().next().value); m = fabrique(ess, v, sa, H, L, reg); m.cle = cle; m.entier = ess === 'touffe' || ess === 'fougere' || ess === 'oyat'; m.haie = haie; memo.set(cle, m); } return m; }
 
 /* ---- feuillage dessiné feuille par feuille (31/12/2026) : 4 × 4 cases, aucune image à télécharger ----
    rouge = découpe · vert = nuance (feuille claire ou à l'ombre d'une autre, nervures) ; sous .12 : bois du rameau, ou cœur d'une fleur · bleu et alpha = pente de la feuille, pour la lumière
@@ -172,17 +177,25 @@ function caseSeule(k, n) { const F = feuillage(n > 256 ? n : 256), l = Math.log2
 
 /* ---- faces BPO : objet seul et rendu photo ---- */
 const TUILE = ['veg_aiguilles','veg_feuilles','veg_clair','veg_aiguilles','veg_herbes','veg_fleuri','veg_aiguilles','veg_aiguilles','veg_feuilles','veg_feuilles','veg_clair','veg_clair','veg_aiguilles','veg_feuilles','veg_aiguilles','veg_aiguilles'], TUILE_ESS = { chene: 'veg_feuilles', platane: 'veg_feuilles', peuplier: 'veg_feuilles', buisson: 'veg_feuilles', fleuri: 'veg_feuilles', haie: 'veg_feuilles', fruitier: 'veg_feuilles', bouleau: 'veg_clair' };
-function faces(ess, h, graine, lon, saison) {
-  const m = modele(ess, graine, saison, h, lon), k = m.haie ? 1 : h, out = [], N = Math.min(m.cartes.length, m.haie ? 1500 : 560), G = Math.min(2.1, Math.sqrt(m.cartes.length/N))*1.22, T = m.tronc, a = saison === 'automne' ? '_a' : '';
+function faces(ess, h, graine, lon, saison, q) {
+  const m = modele(ess, graine, saison, h, lon, q), k = m.haie ? 1 : h, out = [], N = Math.min(m.cartes.length, m.haie ? 1500 : 560), G = Math.min(2.1, Math.sqrt(m.cartes.length/N))*1.22, T = m.tronc, a = saison === 'automne' ? '_a' : '';
   for (let i = 0; i < T.length; i += 33) { const V = [], n = []; for (let j = 0; j < 3; j++) { const o = i+j*11; V.push([T[o]*k, T[o+1]*k, T[o+2]*k]); n.push([T[o+3], T[o+4], T[o+5]]); } out.push({ verts: V, n: norm([0,1,2].map(q => n[0][q]+n[1][q]+n[2][q])), vn: n, col: [T[i+6]*255|0, T[i+7]*255|0, T[i+8]*255|0], al: 1 }); }
   s = 4242; for (let i = 0; i < N; i++) { const c = m.cartes[i], ty = c[11]|0, ao = c[11]-ty, n = [c[4], c[5], c[6]], f = norm([n[0]+rr(-.7, .7), n[1]*.6+rr(-.5, .5), n[2]+rr(-.7, .7)]), droit = ty === 4, F = droit ? norm([Math.cos(i*2.4), .06, Math.sin(i*2.4)]) : f, u0 = norm(cross([0,1,0], F)), v0 = cross(F, u0), r = c[7], cr = Math.cos(r), sr = Math.sin(r), u = [0,1,2].map(q => u0[q]*cr+v0[q]*sr), v = [0,1,2].map(q => v0[q]*cr-u0[q]*sr), t = c[3]*k*G;
     let tx = ty === 5 ? 'veg_fleuri' : (ty === 1 || ty === 2 || ty > 7) ? TUILE_ESS[ess] || TUILE[ty] : TUILE[ty]; if (tx !== 'veg_aiguilles') tx += a; if (ao < .60) tx += '_s'; const P = (x, y) => [0,1,2].map(q => c[q]*k+u[q]*t*x+v[q]*t*y);
     out.push({ verts: [P(-1,-1), P(1,-1), P(1,1), P(-1,1)], n, vn: [n, n, n, n], col: [96,128,64], al: 1, tex: vegTuile(tx), uv: droit ? [[0,1],[1,1],[1,0],[0,0]] : [[0,0],[1,0],[1,1],[0,1]], veg: 1 }); }
   return out; }
+/* version légère (vue Classique, exports) : maillage simplifié des plantes de bpo-flore.js, sinon la géométrie d'origine, avec les mêmes réglages */
+const reglVeg = () => { try { return PVEG; } catch (e) { return null; } };
+function legere(moi, f0, ess, h, graine, lon, saison) {
+  const q = reglVeg() || {}, e = FL.ESS[ess], mail = e && FL.neuf(ess) && (!/^(a|b)$/.test(e.cat) || ess === 'pampa' || ess === 'lavande');
+  if (mail) { const T = modele(ess, graine, saison, h, lon, q).loin, out = []; for (let i = 0; T && i < T.length; i += 33) { const V = [0,11,22].map(j => [T[i+j]*h, T[i+j+1]*h, T[i+j+2]*h]), a = V[1].map((x, k) => x-V[0][k]), b = V[2].map((x, k) => x-V[0][k]); let n = norm(cross(a, b)); if (n[0]*T[i+3]+n[1]*T[i+4]+n[2]*T[i+5] < 0) { V.reverse(); n = n.map(x => -x); } out.push({ verts: V, n, col: [T[i+6]*255|0, T[i+7]*255|0, T[i+8]*255|0], al: 1 }); } return out; }
+  const out = f0.call(moi, ess === 'romarin' || ess === 'lentisque' || ess === 'fougere' ? 'buisson' : ess, h, graine, lon, ess === 'erablejap' ? 'automne' : saison);
+  if (ess !== 'haie' && ((+q.pen || 0) || (q.amp != null && +q.amp !== 100))) for (const g of out) { const t = []; g.verts.forEach(p => t.push(p[0], p[1], p[2])); FL.deforme(t, 3, -1, FL.reglages(q), h); g.verts = g.verts.map((_, k) => t.slice(k*3, k*3+3)); const a = g.verts[1].map((x, k) => x-g.verts[0][k]), b = g.verts[2].map((x, k) => x-g.verts[0][k]), n = norm(cross(a, b)); if (!g.veg && Math.hypot(n[0], n[1], n[2]) > .5) g.n = n; }
+  return out; }
 /* `seule` : vrai seulement pendant la construction de l'objet affiché seul. instanceFaces change MODE le temps d'une
    instance : tester MODE ici ferait passer le modèle détaillé dans les scènes et leurs exports. */
 let seule = false, enInstance = 0;
-function branche() { const f0 = window.vegArbreFaces; if (typeof f0 !== 'function' || f0._volume) return; const f = function (ess, h, graine, lon, saison) { let fin = false; try { fin = window.BPO_VEG_FIN || seule; } catch (e) {} if (fin) try { return faces(ess, h, graine, lon, saison); } catch (e) { console.warn('[végétation]', e); } return f0.apply(this, arguments); }; f._volume = 1; window.vegArbreFaces = f;
+function branche() { const f0 = window.vegArbreFaces; if (typeof f0 !== 'function' || f0._volume) return; const f = function (ess, h, graine, lon, saison) { let fin = false; try { fin = window.BPO_VEG_FIN || seule; } catch (e) {} if (fin) try { return faces(ess, h, graine, lon, saison, reglVeg()); } catch (e) { console.warn('[végétation]', e); } if (!FL) return f0.apply(this, arguments); return legere(this, f0, ess, h, graine, lon, saison); }; f._volume = 1; window.vegArbreFaces = f;
   const b0 = window.build; if (typeof b0 === 'function') window.build = function () { const av = seule; seule = MODE === 'vegetation' && !enInstance; try { return b0.apply(this, arguments); } finally { seule = av; } };
   const i0 = window.instanceFaces; if (typeof i0 === 'function') window.instanceFaces = function () { const av = seule; seule = false; enInstance++; try { return i0.apply(this, arguments); } finally { enInstance--; seule = av; } }; }
 document.addEventListener('DOMContentLoaded', branche); addEventListener('load', branche); if (document.readyState !== 'loading') branche();
