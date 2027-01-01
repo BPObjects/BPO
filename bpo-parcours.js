@@ -23,13 +23,14 @@ function pied(x, z, y) { try { return BPO_mobile.pied(x, z, y); } catch (e) { re
 /* ==================== lecture : points et courbe, en metres dans la scene ==================== */
 /* un personnage porte par un vehicule ou un meuble marche a plat : meme regle que porte() de bpo-humains-anim.js */
 function porte(it) { var y = (it.y || 0) / 100, x = (it.x || 0) / 100, z = (it.z || 0) / 100; if (y - pied(x, z, y) < .3 || y < .3) return false; return SCENE.instances.some(function (o) { if (!o || o === it || !/^(vehicule|furn|meuble|cuisine|fabprod)$/.test(o.mode)) return false; try { var b = scnBBox(o); return x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1; } catch (e) { return false; } }); }
-function suit(it) { if (it.anim.plat || !window.BPO_mobile || !BPO_mobile.pied) return false; if (/^(humain|animalvif)$/.test(it.mode)) return !porte(it); var J = R.trajet(it); return !!(J && J.suit); }
+function enVol(it) { return !!(A.chemin && window.BPO_anvifs && BPO_anvifs.vol && BPO_anvifs.vol(it)); }
+function suit(it) { if (enVol(it) || it.anim.plat || !window.BPO_mobile || !BPO_mobile.pied) return false; if (/^(humain|animalvif)$/.test(it.mode)) return !porte(it); var J = R.trajet(it); return !!(J && J.suit); }
 function points(it) { var X = (it.x || 0) / 100, Z = (it.z || 0) / 100; return it.anim.trace.map(function (p) { return [X + p[0] / 100, Z + p[1] / 100]; }); }
 /* la courbe suivie, [x, z, y] : celle que le module d'animation dessine */
 function courbe(it) {
   if (!/^(humain|animalvif)$/.test(it.mode)) return R.trace(it) || [];
   var a = it.anim, k = [it.x, it.y, it.z, a.boucle, a.plat, A.cleSol(), JSON.stringify(a.trace)].join(); if (vuC.k === k) return vuC.C;
-  var C = M.chemin(points(it), !!a.boucle), P = [], s = suit(it), y = (it.y || 0) / 100, X = (it.x || 0) / 100, Z = (it.z || 0) / 100, m = 1e9, k0 = 0, i, d, p;
+  var C = enVol(it) ? A.chemin(it) : M.chemin(points(it), !!a.boucle), P = [], s = suit(it), y = (it.y || 0) / 100, X = (it.x || 0) / 100, Z = (it.z || 0) / 100, m = 1e9, k0 = 0, i, d, p;
   if (C) { P = C.filter(function (_, i) { return i % 6 === 0; }).map(function (p) { return [p[0], p[1], y]; }); if (s) { for (i = 0; i < P.length; i++) { d = Math.hypot(P[i][0] - X, P[i][1] - Z); if (d < m) { m = d; k0 = i; } } for (i = 0; i < P.length; i++) { p = P[(k0 + i) % P.length]; p[2] = y = pied(p[0], p[1], y); } } }
   vuC = { k: k, C: P }; return P; }
 /* le point de la courbe au droit de p ; f : part du parcours ou on l'attend, pour ne pas prendre l'autre passage d'un trace qui se croise ou d'un escalier tournant */

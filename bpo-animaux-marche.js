@@ -35,18 +35,23 @@ var PATTES = ['ar.G', 'av.G', 'ar.D', 'av.D'];
 var ALLURES = {
   pas:   { d: .64, o: [0, .75, .5, .25], leve: .16, bal: .010, tan: .010, cou: .055, tour: 2 },
   trot:  { d: .44, o: [0, .5, .5, 0],    leve: .24, bal: .030, tan: .008, cou: .012, tour: 2 },
-  galop: { d: .27, o: [0, .42, .10, .54], leve: .30, bal: .045, tan: .050, cou: .070, tour: 1 } };
+  galop: { d: .27, o: [0, .42, .10, .54], leve: .30, bal: .045, tan: .050, cou: .070, tour: 1 },
+  marche: { d: .60, o: [0, .75, .5, .25], leve: .12, bal: .016, tan: 0, cou: 0, tour: 2 } }; /* oiseaux : deux pattes */
 
-function Animal(e, opt) {
-  var t = this; this.e = e; this.o = opt = opt || {}; this.ech = opt.echelle || 1; this.fl = opt.flip ? -1 : 1; this.gr = opt.graine || 0; this.nv = e.posR.length / 3; this.r = e.rig.reglages || {};
-  var os = this.os = e.rig.os, n = os.length; this.i = {}; os.forEach(function (b, k) { t.i[b.n] = k; });
-  this.R = new Array(n); this.P = new Array(n); this.M = new Float32Array(n * 12); this.L = new Array(n); this.gonfle = 0;
-  this.pos = new Float32Array(this.nv * 3); this.nrm = new Float32Array(this.nv * 3);
-  var sk = e.skin, deb = new Uint32Array(this.nv + 1), O = [], W = [], v, k; for (v = 0; v < this.nv; v++) { var s = 0; for (k = 0; k < 4; k++) s += sk[v * 8 + 4 + k]; for (k = 0; k < 4; k++) if (sk[v * 8 + 4 + k]) { O.push(sk[v * 8 + k] * 12); W.push(sk[v * 8 + 4 + k] / (s || 1)); } deb[v + 1] = O.length; } this.deb = deb; this.iO = new Uint16Array(O); this.iW = new Float32Array(W);
-  this.haut = 0; for (v = 1; v < e.posR.length; v += 3) this.haut = Math.max(this.haut, e.posR[v]);
-  this.pattes = PATTES.map(function (nom, j) { var c = nom.slice(-2), av = nom[1] === 'v', p = av ? 'av' : 'ar', q = av ? [1, 2, 3, 4, 5] : [0, 1, 2, 3, 4], I = q.map(function (x) { return x ? t.i[p + x + c] : -1; }), A = I.map(function (x) { return x < 0 ? null : os[x].a; }), J = { j: j, av: av, g: c === '.G' ? 1 : -1, ep: I[0], h: I[1], k: I[2], m: I[3], d: I[4], A: A };
+/* ce que tous les animaux a os ont en commun : os, influences compactees, hauteur */
+function socle(t, e, opt) {
+  t.e = e; t.o = opt = opt || {}; t.ech = opt.echelle || 1; t.fl = opt.flip ? -1 : 1; t.gr = opt.graine || 0; t.nv = e.posR.length / 3; t.r = e.rig.reglages || {};
+  var os = t.os = e.rig.os, n = os.length; t.i = {}; os.forEach(function (b, k) { t.i[b.n] = k; });
+  t.R = new Array(n); t.P = new Array(n); t.M = new Float32Array(n * 12); t.L = new Array(n); t.gonfle = 0;
+  t.pos = new Float32Array(t.nv * 3); t.nrm = new Float32Array(t.nv * 3);
+  var sk = e.skin, deb = new Uint32Array(t.nv + 1), O = [], W = [], v, k; for (v = 0; v < t.nv; v++) { var s = 0; for (k = 0; k < 4; k++) s += sk[v * 8 + 4 + k]; for (k = 0; k < 4; k++) if (sk[v * 8 + 4 + k]) { O.push(sk[v * 8 + k] * 12); W.push(sk[v * 8 + 4 + k] / (s || 1)); } deb[v + 1] = O.length; } t.deb = deb; t.iO = new Uint16Array(O); t.iW = new Float32Array(W);
+  t.haut = 0; for (v = 1; v < e.posR.length; v += 3) t.haut = Math.max(t.haut, e.posR[v]); }
+function patteDe(t, nom, j) { var os = t.os; var c = nom.slice(-2), av = nom[1] === 'v', p = av ? 'av' : 'ar', q = av ? [1, 2, 3, 4, 5] : [0, 1, 2, 3, 4], I = q.map(function (x) { return x ? t.i[p + x + c] : -1; }), A = I.map(function (x) { return x < 0 ? null : os[x].a; }), J = { j: j, av: av, g: c === '.G' ? 1 : -1, ep: I[0], h: I[1], k: I[2], m: I[3], d: I[4], A: A };
     J.l1 = long(moins(A[2], A[1])); J.l2 = long(moins(A[3], A[2])); J.met = moins(A[3], A[4]); J.y0 = A[4][1]; J.x0 = A[4][0]; J.z0 = A[4][2]; J.d1 = unit(moins(A[2], A[1])); J.d2 = unit(moins(A[3], A[2]));
-    var w = moins(A[3], A[1]), u = unit(w), g = moins(A[2], A[1]); J.pole = unit(plus(g, u, -dot(g, u))); J.doigt = os[I[4]].b[2] - A[4][2] + .012 * t.haut; return J; });
+    var w = moins(A[3], A[1]), u = unit(w), g = moins(A[2], A[1]); J.pole = unit(plus(g, u, -dot(g, u))); J.doigt = os[I[4]].b[2] - A[4][2] + .012 * t.haut; return J; }
+function Animal(e, opt) {
+  var t = this; socle(this, e, opt);
+  this.pattes = PATTES.map(function (nom, j) { return patteDe(t, nom, j); });
   this.zA = (this.pattes[1].z0 + this.pattes[3].z0) / 2; this.zR = (this.pattes[0].z0 + this.pattes[2].z0) / 2; this.hh = (this.pattes[0].A[1][1] + this.pattes[2].A[1][1]) / 2; this.piv = [0, this.hh, (this.zA + this.zR) / 2];
   this.fixe(); this.pos0 = this.pos.slice(); }
 Animal.prototype = {
@@ -186,6 +191,101 @@ Poisson.prototype = {
     /* un battement avance le corps de 0,62 longueur : frequence tiree de la vitesse, avec un minimum pour la nage lente */
     var bat = Math.max(.7 / Math.sqrt(this.ech), r / .62), amp = borne(.38 + .22 * r, .4, 1); this.corps(amp, t * bat + this.gr, borne(mele(c.kap[i], c.kap[j], f) * this.ech, -1.1 / this.lg, 1.1 / this.lg), [.12 * Math.sin(t * 3.1 + this.gr) + borne(r * .12, 0, .35), .10 + .10 * Math.sin(t * 3.1)], -Math.atan(borne(pe, -.6, .6)), 0, this.lg * .02 * Math.sin(t * .7 + this.gr));
     return this.lieu = { x: mele(c.C[i][0], c.C[j][0], f), z: mele(c.C[i][1], c.C[j][1], f), cap: mele(c.cap[i], c.cap[i + 1], f), dz: 0, y: y }; } };
-var M = { Animal: Animal, Poisson: Poisson, ALLURES: ALLURES };
+/* ==================== oiseaux (01/01/2027) ====================
+   Oiseau : a terre, sur deux pattes (les appuis et la jambe viennent d'Animal) ; il marche, sautille, picore, ou nage quand l'eau le porte.
+   Volier : en l'air, un oiseau ou un groupe de opt.nb ; chacun suit le chemin a sa place, bat des ailes ou plane, et s'incline dans les virages. */
+function Oiseau(e, opt) {
+  var t = this; socle(this, e, opt); this.eau = this.o.eau || null; this.flotte = this.o.flotte || null; this.ti = (this.r.tirant || 0) * 1; this.pattes = [0, 2].map(function (j) { return patteDe(t, PATTES[j], j); });
+  this.hh = (this.pattes[0].A[1][1] + this.pattes[1].A[1][1]) / 2; this.zA = .3 * this.hh; this.zR = -.3 * this.hh; this.piv = [0, this.hh, (this.pattes[0].A[1][2] + this.pattes[1].A[1][2]) / 2]; this.fixe(); this.pos0 = this.pos.slice(); }
+Oiseau.prototype = Object.create(Animal.prototype);
+(function (O) {
+  O.genre = function () { return this.r.saute ? 'sautille' : 'marche'; };
+  O.corps = function (u) { var c = this.ch, o = this.ou(u), a = this.ou(u + .5 * this.hh * this.ech / c.ds); return { x: o.x, z: o.z, cap: o.cap, pli: angle(a.cap - o.cap), y: o.y, pente: 0 }; };
+  /* tete d'oiseau : elle saute d'un regard a l'autre */
+  O.regard = function (t, f) { var g = this.gr, r = this.r, h = function (n, k) { var q = Math.sin(n * 127.1 + g * 311.7 + k * 41) * 43758.5453; return (q - Math.floor(q)) * 2 - 1; }, c = function (k, T) { var u = t / T + g * k, i = Math.floor(u); return mele(h(i - 1, k), h(i, k), doux((u - i) * T / .22)); }, T = r.calme || 1.7, y = c(1.7, T) * f, x = c(2.3, T * 1.3) * f, z = c(3.1, T * .9) * f; this.tourne('cou1', -.03 * x, y * .12, 0); this.tourne('tete', .10 * x, y * .55, z * .16); };
+  /* de 0 a 1 : il se penche ; p secondes entre deux, d secondes en bas */
+  O.penche = function (t, p, d) { var u = frac(t / p + this.gr * .37) * p; return doux(u / .45) * (1 - doux((u - d) / .45)); };
+  O.remue = function (t) { var u = frac(t / 4.3 + this.gr * .61) * 4.3; return u < .7 ? Math.sin(u / .7 * TAU * 3) * (1 - u / .7) : 0; };
+  /* k : il picore ou filtre l'eau ; rend la bascule du corps */
+  O.mange = function (k, t) { var r = this.r, b = r.boit, i; if (!k) return 0; if (b) { var s = .05 * Math.sin(t * 7) * k; for (i = 0; i < b.length; i++) this.tourne(i < b.length - 1 ? 'cou' + (i + 1) : 'tete', b[i] * k + (i === b.length - 1 ? s : 0), i ? 0 : .12 * Math.sin(t * .9) * k, 0); return (r.penche || 0) * k; } var q = Math.max(0, Math.sin(t * 9)) * k; this.tourne('cou1', (.35 + .25 * q) * k, 0, 0); this.tourne('tete', (.25 + .1 * q) * k, 0, 0); return ((r.penche || .9) + .12 * q) * k; };
+  /* l'eau le porte-t-il ici ? */
+  O.surleau = function () { return this.ti && this.flotte ? !!this.flotte() : false; };
+  O.pagaie = function (J, a) { var H = this.hh, s = J.g * Math.sin(a); this.patte(J, [J.x0 * .8, J.A[1][1] - .62 * H, J.A[1][2] - .12 * H + s * .22 * H], .7 - .5 * s, .6 + .5 * Math.max(0, s), 0, 0); };
+  O.vie = function (t) {
+    var g = this.gr, H = this.hh, r = this.r, self = this, eau = this.surleau(); this.vide(); var k = eau || !(r.picore || r.boit) ? 0 : this.penche(t, r.picore || 15, r.boit ? 7 : 1.5), res = Math.sin(t * 2.1 + g), tan = this.mange(k, t); this.regard(t, 1 - k); var w = this.remue(t) * (r.remue || 0);
+    this.tourne('queue1', k * -.1, w, 0); var on = Math.sin(t * .41 + g) * .6 + Math.sin(t * .89 + g * 1.7) * .4;
+    if (eau) this.tronc(0, .02 * H * Math.sin(t * 1.3 + g), 0, .02 * Math.sin(t * 1.1 + g), .06 * on, .025 * Math.sin(t * .9 + g * 2)); else this.tronc(on * .010 * H, -.012 * H + res * .002 * H - k * .02 * H, 0, tan, on * .02, -on * .01);
+    this.pattes.forEach(function (J) { if (eau) self.pagaie(J, t * 2.2); else self.patte(J, J.A[4], 0, 0, 0, 0); }); this.peau(); };
+  O.trace = function (C, v, sol, y0, k0) {
+    var self = this, k = this.ech, ti = this.ti * k, E = ti && this.eau, c, i, n = C.length, N = null; if (this.r.saute) return this.bonds(C, v, sol, y0, k0); if (E) { N = new Float64Array(n); var s0 = sol; if (s0) sol = function (x, z, p) { var h = s0(x, z, p), e = E(x, z); return e ? Math.max(h, e.s - ti) : h; }; }
+    this.N = null; c = Animal.prototype.trace.call(this, C, v, sol, y0, k0); if (N) { for (i = 0; i < n; i++) { var e = E(C[i][0], C[i][1]); N[i] = e && (c.H ? c.H[i] : c.y) < e.s - ti + .03 && e.s - e.f > ti ? 1 : 0; } this.N = lisse(N, Math.max(2, Math.round(.4 * this.hh * k / c.ds)), 2); } return c; };
+  O.marche = function (t, sansPeau) {
+    if (this.r.saute) return this.sautille(t); var c = this.ch, A = c.A, T = ((t % c.duree) + c.duree) % c.duree, u = cherche(c.T, T), i0 = Math.min(c.n - 1, Math.floor(u)), p = mele(c.ph[i0], c.ph[i0 + 1], u - i0), B = this.corps(u), k = this.ech, H = this.hh, self = this, r = this.r, a = TAU * p, f = borne(c.L0 / k / H / 2.2, .4, 1.1), n = this.N ? this.N[i0] : 0, m = 1 - n; this.vide();
+    var dy = .016 * H * Math.cos(2 * a - TAU * .6) * m + n * .015 * H * Math.sin(t * 1.9), rou = (r.roule || .02) * Math.cos(a - TAU * .3) * m, lac = (r.lacet || .02) * Math.sin(a - TAU * .3) * m + n * .03 * Math.sin(t * 2.2);
+    /* la tete reste en place pendant que le corps avance, puis rattrape son avance */
+    var s = frac(2 * p + .1), bo = (r.bob || 0) * (s < .58 ? 1 - 2 * s / .58 : -1 + 2 * doux((s - .58) / .42)) * mele(1, .35, n), vi = borne(B.pli, -.6, .6); this.tourne('cou1', bo + .04, vi * .5 - lac, -rou * .7); this.tourne('tete', -bo - .04, vi * .5, -rou * .3); this.tourne('queue1', 0, lac * 1.5 + this.remue(t) * (r.remue || 0) * .5, 0);
+    var pi = (this.baisse || 0) * m; this.tronc(r.dandine ? r.dandine * H * Math.cos(a - TAU * .3) * m : 0, dy - pi, 0, n * .02, lac, rou); this.manque = 0; this.etat = []; var C = Math.cos(B.cap), S = Math.sin(B.cap), loc = function (q) { var X = (q.x - B.x) / k, Z = (q.z - B.z) / k; return [C * X - S * Z, (q.y - B.y) / k, S * X + C * Z]; };
+    this.pattes.forEach(function (J) { var q = p - A.o[J.j], e0 = Math.floor(q), v = q - e0, F = self.pose(J, e0), o, mt, d, cp, ap = v < A.d; if (n > .5) { self.pagaie(J, t * 5); return; }
+      if (ap) { var s = v / A.d, L = loc(F), lv = doux((s - .62) / .38); mt = mele(-.28, .62, s) * f; d = Math.max(0, mt) * lv * .8; o = [L[0], L[1] + J.y0 + Math.sin(d) * J.doigt * 1.25, L[2]]; cp = angle(F.cap - B.cap); }
+      else { var N = self.pose(J, e0 + 1), w = (v - A.d) / (1 - A.d), La = loc(F), Lb = loc(N), e = mele(w * w * w * (10 + w * (6 * w - 15)), w, .3), hx = Math.sin(Math.PI * Math.pow(w, .8)); mt = mele(.62, -.28, doux(w)) * f + hx * hx * (r.plie || .5); d = mele(.5 * f, 0, doux(w * 1.4)) + hx * hx * (r.plie || .5) * 1.5; d = mele(d, 0, doux((w - .7) / .3)); o = [mele(La[0], Lb[0], e), mele(La[1], Lb[1], doux(w * 1.3)) + J.y0 + Math.max(Math.sin(Math.max(0, d)) * J.doigt * 1.25, hx * (r.leve || .12) * H) + (La[1] < Lb[1] ? .05 * H * hx : 0), mele(La[2], Lb[2], e)]; cp = mele(angle(F.cap - B.cap), angle(N.cap - B.cap), e); }
+      var mq = self.patte(J, o, mt, d, cp, 0, ap); if (ap) self.manque = Math.max(self.manque, mq); self.etat[J.j] = { sol: ap, manque: mq, x: B.x + C * self.P[J.d][0] * k + S * self.P[J.d][2] * k, z: B.z - S * self.P[J.d][0] * k + C * self.P[J.d][2] * k }; });
+    if (!sansPeau) this.peau(); return this.lieu = { x: B.x, z: B.z, cap: B.cap, dz: 0, y: B.y }; };
+  /* rouge-gorge : des series de petits bonds a pieds joints, des arrets pour regarder et picorer. L'allure choisie regle la longueur des arrets */
+  var AIR = .125, SOL = .085;
+  O.bonds = function (C, v, sol, y0, k0) {
+    var n = C.length, S = C.S, ds = S / n, i, j, v0 = this.v0 = v || this.allure(), L = 1.05 * this.hh * this.ech, nb = Math.max(3, Math.round(S / L)), g = 0, cap = new Float64Array(n + 1), B = [], t = 0, rest = 0, self = this, h = function (q) { var x = Math.sin(q * 91.7 + self.gr * 13) * 43758.5453; return x - Math.floor(x); }; L = S / nb;
+    for (i = 0; i < n; i++) { var a = C[(i + n - 1) % n], b = C[(i + 1) % n], c = Math.atan2(b[0] - a[0], b[1] - a[1]); cap[i] = i ? cap[i - 1] + angle(c - cap[i - 1]) : c; } cap[n] = cap[n - 1] + angle(cap[0] - cap[n - 1]); this.ch = { C: C, n: n, S: S, ds: ds, cap: cap, tour: cap[n] - cap[0], v0: v0, H: null, Ls: new Float64Array(n).fill(L), y: y0 || 0, T: null };
+    var Y = new Float64Array(nb).fill(y0 || 0); if (sol) { var d0 = Math.round((k0 || 0) * ds / L) % nb, p = y0 || 0; for (i = 0; i < nb; i++) { j = (d0 + i) % nb; var q = this.ou(j * L / ds); p = sol(q.x, q.z, p); Y[j] = p; } }
+    for (i = 0; i < nb; i++) { if (!g) { g = 3 + Math.floor(h(i) * 5); rest = g; } g--; var pa = g ? 0 : Math.max(0, rest * (L / v0 - AIR - SOL)) * (.6 + .8 * h(i + .5)); B.push({ t: t, pause: pa, u: i * L / ds, y: Y[i], y1: Y[(i + 1) % nb] }); t += pa + SOL + AIR; }
+    this.ch.B = B; this.ch.du = L / ds; this.ch.duree = t; this.ch.T = { length: n }; for (i = 0; i < n; i++) this.ch.T[i] = B[Math.min(nb - 1, Math.floor(i / n * nb))].t; return this.ch; };
+  O.sautille = function (t) {
+    var c = this.ch, T = ((t % c.duree) + c.duree) % c.duree, a = 0, b = c.B.length, self = this, H = this.hh; while (b - a > 1) { var m = (a + b) >> 1; if (c.B[m].t <= T) a = m; else b = m; } var b0 = c.B[a], s = T - b0.t, k = 0, w = 0, im = 0, tan = 0; this.vide();
+    if (s < b0.pause) { k = b0.pause > 1.3 ? doux((s - .35) / .3) * (1 - doux((s - b0.pause + .55) / .3)) : 0; if (a % 2) k = 0; tan = this.mange(k, t); this.regard(t, 1 - k); } else { s -= b0.pause; if (s < SOL) im = Math.sin(s / SOL * Math.PI / 2) * .8; else { w = (s - SOL) / AIR; im = 1 - w; tan = -.22 * Math.sin(Math.PI * w); } }
+    var o = this.ou(b0.u + c.du * w), sa = 4 * w * (1 - w), y = mele(b0.y, b0.y1, w); if (!w && b0.pause < .01 || s < .06 && b0.pause) im = Math.max(im, .5 * (1 - s / .06)); this.tourne('queue1', .25 * sa - .15 * im + this.remue(t) * .25, 0, 0); this.tronc(0, sa * .32 * H - im * .07 * H, 0, tan + im * .10, 0, 0);
+    this.pattes.forEach(function (J) { self.patte(J, [J.A[4][0], J.A[4][1] + sa * .30 * H, J.A[4][2] + (w ? (w - .5) * .25 * H * Math.sin(Math.PI * w) : 0)], .45 * sa + .15 * im, .7 * sa, 0, 0); }); this.peau(); return this.lieu = { x: o.x, z: o.z, cap: o.cap, dz: 0, y: y }; };
+})(Oiseau.prototype);
+
+function Volier(e, opt) {
+  var b = this.b = Object.create(Animal.prototype), n = this.nb = Math.max(1, Math.min(30, Math.round(opt && opt.nb || 1))), k; socle(b, e, opt); this.e = e; this.r = b.r; this.ech = b.ech; this.gr = b.gr; this.haut = b.haut; this.dessus = opt.dessus || null; b.piv = b.os[b.i.bassin].a.slice(); this.nv = b.nv * n; this.pos = new Float32Array(this.nv * 3); this.nrm = new Float32Array(this.nv * 3); this.vol = 1;
+  this.env = 0; for (k = 0; k < e.posR.length; k += 3) this.env = Math.max(this.env, 2 * Math.abs(e.posR[k])); this.V = []; for (k = 0; k < n; k++) this.V.push([this.pos.subarray(k * b.nv * 3, (k + 1) * b.nv * 3), this.nrm.subarray(k * b.nv * 3, (k + 1) * b.nv * 3)]);
+  this.F = Volier.rangs(n, this.env * (this.r.ecart || 1.5)); this.fixe(); this.pos0 = this.pos.slice(); }
+/* place de chacun dans le groupe, en metres du paquet : [gauche, haut, devant]. La meme a l'arret et en vol */
+Volier.rangs = function (n, d) { var O = [[0, 0, 0]], k, h = function (q) { var x = Math.sin(q * 78.233) * 43758.5453; return x - Math.floor(x); }; for (k = 1; k < n; k++) { var r = d * Math.sqrt(k) * (.92 + .16 * h(k)), a = k * 2.39996 + .5 * h(k + .3); O.push([Math.sin(a) * r, (h(k + .7) - .5) * d * .9, Math.cos(a) * r * 1.25]); } return O; };
+/* chemin de vol : virages larges ; un trace ouvert s'aime aller et retour, avec un demi-tour ample */
+Volier.chemin = function (pts, boucle, R) {
+  var P = [], i, j, n; pts.forEach(function (p) { var q = P[P.length - 1]; if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > .2) P.push([+p[0], +p[1]]); }); if (boucle && P.length > 3 && Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < .2) P.pop(); if (P.length < 2) return null; if (P.length < 3) boucle = false; n = P.length;
+  if (!boucle) { var N = P.map(function (p, k) { var a = P[Math.max(0, k - 1)], b = P[Math.min(n - 1, k + 1)], x = b[0] - a[0], z = b[1] - a[1], l = Math.hypot(x, z) || 1; return [x / l, z / l]; }), A = [], B = [], bout = function (p, t, s) { for (var q = 1; q < 6; q++) { var a = q / 6 * Math.PI, u = Math.cos(a) * R, v = Math.sin(a) * R * 1.3; A.push([p[0] + t[1] * u * s + t[0] * v * s, p[1] - t[0] * u * s + t[1] * v * s]); } };
+    for (i = 0; i < n; i++) A.push([P[i][0] + N[i][1] * R, P[i][1] - N[i][0] * R]); bout(P[n - 1], N[n - 1], 1); for (i = n - 1; i >= 0; i--) A.push([P[i][0] - N[i][1] * R, P[i][1] + N[i][0] * R]); bout(P[0], N[0], -1); P = A; }
+  /* courbe passant par les points (Catmull-Rom centripete), puis pas egal */
+  n = P.length; var O = []; for (i = 0; i < n; i++) { var p0 = P[(i + n - 1) % n], p1 = P[i], p2 = P[(i + 1) % n], p3 = P[(i + 2) % n], d1 = Math.sqrt(Math.hypot(p1[0] - p0[0], p1[1] - p0[1])) || .1, d2 = Math.sqrt(Math.hypot(p2[0] - p1[0], p2[1] - p1[1])) || .1, d3 = Math.sqrt(Math.hypot(p3[0] - p2[0], p3[1] - p2[1])) || .1, m = Math.max(4, Math.ceil(d2 * d2 / .25));
+    for (j = 0; j < m; j++) { var t = j / m, q = [0, 0], c; for (c = 0; c < 2; c++) { var m1 = (p1[c] - p0[c]) / d1 - (p2[c] - p0[c]) / (d1 + d2) + (p2[c] - p1[c]) / d2, m2 = (p2[c] - p1[c]) / d2 - (p3[c] - p1[c]) / (d2 + d3) + (p3[c] - p2[c]) / d3; m1 *= d2; m2 *= d2; q[c] = (2 * p1[c] - 2 * p2[c] + m1 + m2) * t * t * t + (-3 * p1[c] + 3 * p2[c] - 2 * m1 - m2) * t * t + m1 * t + p1[c]; } O.push(q); } }
+  var L = [0]; n = O.length; for (i = 0; i < n; i++) L.push(L[i] + Math.hypot(O[(i + 1) % n][0] - O[i][0], O[(i + 1) % n][1] - O[i][1])); var S = L[n], M2 = Math.max(24, Math.round(S / .1)), C = []; j = 0; for (i = 0; i < M2; i++) { var s = i * S / M2; while (L[j + 1] < s) j++; var w = (s - L[j]) / Math.max(1e-9, L[j + 1] - L[j]), a = O[j], b = O[(j + 1) % n]; C.push([mele(a[0], b[0], w), mele(a[1], b[1], w)]); }
+  var X = lisse(C.map(function (p) { return p[0]; }), 6, 2), Z = lisse(C.map(function (p) { return p[1]; }), 6, 2); C = C.map(function (_, k) { return [X[k], Z[k]]; }); C.S = S; return C; };
+Volier.prototype = {
+  allure: function () { return this.r.v || 9; },
+  genre: function (v) { return v < this.r.v * .75 ? 'plane' : v < this.r.v * 1.4 ? 'vole' : 'file'; },
+  /* un oiseau : place P, cap et inclinaisons ; A : force du battement (0 : il plane), f : phase */
+  un: function (k, P, cap, tan, rou, A, f) {
+    var b = this.b, r = this.r, s = Math.sin(f), c = Math.cos(f), up = Math.max(0, c) * A, am = r.ample || .6, i; b.vide(); b.pos = this.V[k][0]; b.nrm = this.V[k][1];
+    var a1 = mele(r.plat1 == null ? .07 : r.plat1, .10, A) + A * am * s, a2 = mele(-.07, -.05, A) + A * am * .55 * Math.sin(f - .75) - .42 * up, a3 = mele(-.05, 0, A) + A * am * .55 * Math.sin(f - 1.35) - .18 * up, tw = -.16 * A * c;
+    for (i = 0; i < 2; i++) { var d = i ? '.D' : '.G', g = i ? -1 : 1; b.tourne('aile1' + d, tw, g * -.10 * up, g * (a1 + (r.pointe || 0) * 0)); b.tourne('aile2' + d, tw * .5, g * .12 * up, g * a2); b.tourne('aile3' + d, 0, g * (.34 * up + (1 - A) * (r.fleche || .1)), g * a3); }
+    b.tourne('cou1', -tan * .4, 0, -rou * .35); b.tourne('tete', -tan * .4, 0, -rou * .35); b.tourne('queue1', .05 * A * s, 0, rou * .25); b.R0 = mm(ry(cap), mm(rx(-tan), rz(rou))); b.P0 = [b.piv[0] + P[0], b.piv[1] + P[1] - A * am * .075 * this.env * s, b.piv[2] + P[2]]; for (i = 0; i < b.os.length; i++) b.place(i); b.peau(); },
+  fixe: function () { for (var k = 0; k < this.nb; k++) this.un(k, this.F[k], 0, 0, 0, 0, 0); },
+  vie: function () { this.fixe(); },
+  trace: function (C, v) {
+    var n = C.length, S = C.S, ds = S / n, i, v0 = v || this.allure(), y = arguments[3] || 0, cap = new Float64Array(n + 1), kap = new Float64Array(n), Y = new Float64Array(n).fill(y), w = Math.max(2, Math.round(1.2 / ds)), T = new Float64Array(n + 1);
+    for (i = 0; i < n; i++) { var a = C[(i + n - 1) % n], b = C[(i + 1) % n], c = Math.atan2(b[0] - a[0], b[1] - a[1]); cap[i] = i ? cap[i - 1] + angle(c - cap[i - 1]) : c; } cap[n] = cap[n - 1] + angle(cap[0] - cap[n - 1]); var tour = cap[n] - cap[0], ca = function (q) { var m = Math.floor(q / n); return cap[q - m * n] + m * tour; }; for (i = 0; i < n; i++) kap[i] = (ca(i + w) - ca(i - w)) / (2 * w * ds); kap = lisse(kap, Math.max(3, Math.round(2.5 / ds)), 2);
+    /* il passe au-dessus de ce qui se dresse sur sa route */
+    if (this.dessus) { var pas = Math.max(1, Math.round(1 / ds)), ma = 1 + .25 * this.env * this.ech, la = this.F.reduce(function (a, f) { return Math.max(a, Math.abs(f[0])); }, .5 * this.env) * this.ech, mo = 0, e = 0, D = new Float64Array(n); for (i = 0; i < n; i += pas) { var m = y, q; for (q = -1; q < 2; q++) { var h = this.dessus(C[i][0] + Math.cos(cap[i]) * q * la, C[i][1] - Math.sin(cap[i]) * q * la); if (h != null && h + ma > y) m = Math.max(m, h + ma); } mo = Math.max(mo, m - y); for (q = 0; q < pas && i + q < n; q++) D[i + q] = m; if (m > y + .01) e = 1; } if (e) { var W = Math.max(2, Math.round(Math.max(5, mo * 1.6) / ds)), M3 = new Float64Array(n), blo = Math.max(1, Math.round(.5 / ds)); for (i = 0; i < n; i++) { m = y; for (q = -W; q <= W; q += blo) m = Math.max(m, D[((i + q) % n + n) % n]); M3[i] = m; } Y = lisse(M3, Math.max(1, Math.floor((W - blo - pas) / 2)), 2); /* deux passes : jamais plus large que la marge prise */ } }
+    for (i = 0; i < n; i++) T[i + 1] = T[i] + ds / v0; return this.ch = { C: C, n: n, S: S, ds: ds, cap: cap, tour: tour, kap: kap, T: T, duree: T[n], v0: v0, Y: Y }; },
+  depart: Poisson.prototype.depart,
+  ou: function (u) { var c = this.ch, n = c.n, q = Math.floor(u / n), r = u - q * n, i = Math.min(n - 1, Math.floor(r)), f = r - i, j = (i + 1) % n, a = c.C[i], b = c.C[j], w = Math.max(1, Math.round(1 / c.ds)); return { x: mele(a[0], b[0], f), z: mele(a[1], b[1], f), cap: mele(c.cap[i], c.cap[i + 1], f) + q * c.tour, y: mele(c.Y[i], c.Y[j], f), kap: mele(c.kap[i], c.kap[j], f), pe: (c.Y[(i + w) % n] - c.Y[((i - w) % n + n) % n]) / (2 * w * c.ds) }; },
+  marche: function (t) {
+    var c = this.ch, k = this.ech, r = this.r, T = ((t % c.duree) + c.duree) % c.duree, u = T * c.v0 / c.ds, L = this.ou(u), C = Math.cos(L.cap), S = Math.sin(L.cap), q, F = (r.bat || 3) / Math.sqrt(k) * mele(.85, 1.15, doux(c.v0 / r.v - .5)), ef = borne((c.v0 / r.v - 1) * .8, -.5, .6);
+    for (q = 0; q < this.nb; q++) { var g = this.gr + q * 2.17, f = this.F[q], der = q ? .18 * this.env : 0, la = (f[0] + der * Math.sin(t * .37 + g)) * k, av = (f[2] + der * Math.sin(t * .29 + g * 1.7)) * k, ha = (f[1] + .12 * this.env * Math.sin(t * .43 + g * 1.3)) * k, o = q ? this.ou(u + av / c.ds) : L, X = o.x + Math.cos(o.cap) * la - L.x, Z = o.z - Math.sin(o.cap) * la - L.z;
+      var A = doux((Math.sin(t * (r.cycle || .5) + g * 1.9) + Math.sin(t * (r.cycle || .5) * .43 + g) * .6) * 1.4 + .5 - (r.plane == null ? .3 : r.plane) * 1.9 + ef + Math.max(0, o.pe) * 4), tan = Math.atan(o.pe) * .9 + A * .05, rou = -borne(Math.atan(c.v0 * c.v0 * o.kap / G9), -.85, .85) + .05 * Math.sin(t * .61 + g);
+      this.un(q, [(C * X - S * Z) / k, (o.y - L.y + ha) / k, (S * X + C * Z) / k], angle(o.cap - L.cap), tan, rou, mele(.02, 1, A), t * TAU * F * (1 + .04 * Math.sin(g * 5)) + g * 3); }
+    return this.lieu = { x: L.x, z: L.z, cap: L.cap, dz: 0, y: L.y }; } };
+var M = { Animal: Animal, Poisson: Poisson, Oiseau: Oiseau, Volier: Volier, ALLURES: ALLURES };
 if (typeof module !== 'undefined' && module.exports) module.exports = M; else racine.BPO_amarche = M;
 })(typeof window !== 'undefined' ? window : this);
