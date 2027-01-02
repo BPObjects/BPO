@@ -221,6 +221,24 @@
   '#ckBar button:hover,#ckBar select:hover{color:var(--tx);background:var(--p2)}',
   '#ckBar button[aria-pressed="true"],#ckBar button[aria-expanded="true"]{color:var(--tx);background:var(--p2)}',
   '#ckBar .ck-o button[aria-pressed="true"]{background:none;border-radius:0;box-shadow:inset 0 -2px 0 var(--am)}',
+  /* scènes enregistrées : un chevron collé au bouton Scène, et leur liste dessous (AL, 02/01/2027) */
+  '#ckBar .ck-sc{display:flex;align-items:center;position:relative}',
+  '#ckBar .ck-sc #ckScene{padding-inline-end:5px}',
+  '#ckBar #ckScenes{min-width:0;width:26px;padding:0}',
+  '#ckBar #ckScenes svg{width:13px;height:13px;stroke-width:2}',
+  '#ckBar .ck-o #ckScenes.ck-on{color:var(--tx);border-radius:0;box-shadow:inset 0 -2px 0 var(--am)}',
+  '#ckScn{position:absolute;top:calc(100% + 7px);left:50%;transform:translateX(-50%);box-sizing:border-box;min-width:240px;max-width:340px;max-height:min(62vh,520px);overflow-y:auto;padding:6px;background:var(--pn);border:1px solid var(--ln);border-radius:10px;box-shadow:0 12px 34px rgba(0,0,0,.45);z-index:310;text-align:start}',
+  '#ckScn[hidden]{display:none}',
+  /* menu ouvert : la barre passe devant l'écran d'accueil de la vue (#gsIntro, z-index 9999), qui cachait la liste */
+  'html.cockpit.ck-scn header{z-index:10000}',
+  '#ckScn .ck-st{font:600 10px/1 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--dm);padding:6px 10px 7px}',
+  '#ckScn .ck-sv{font:400 13px/1.4 system-ui,sans-serif;color:var(--dm);padding:2px 10px 8px}',
+  '#ckScn .ck-sd{font:600 12px/1.2 system-ui,sans-serif;color:var(--dm);padding:8px 10px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+  '#ckBar #ckScn button{display:flex;width:100%;height:auto;min-height:34px;min-width:0;justify-content:space-between;gap:14px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--tx);font:400 13px/1.2 system-ui,sans-serif;text-align:start;box-shadow:none}',
+  '#ckBar #ckScn button:hover,#ckBar #ckScn button:focus-visible{background:var(--p2)}',
+  '#ckBar #ckScn button[aria-current="true"]{background:var(--p2);box-shadow:inset 2px 0 0 var(--am)}',
+  '#ckScn .ck-sn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}',
+  '#ckScn .ck-sq{color:var(--dm);font-variant-numeric:tabular-nums;flex:none}',
   '#ckBar button.ck-rien{opacity:.45}',
   '#ckBar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}',
   'html.ck-mep #ckBar .ck-v{visibility:hidden}',
@@ -276,14 +294,14 @@
     bar=D.createElement('div'); bar.id='ckBar';
     /* au centre, ce que l'on édite ; à droite, comment on le regarde (AL, 02/01/2027) */
     bar.appendChild(zone('ck-g', m));
-    bar.appendChild(zone('ck-c', zone('ck-o', bouton('ckObjet','Objet','',function(){ clique('pt-params'); }), bouton('ckScene','Scène','',function(){ clique('pt-scene'); }), bouton('ckMep','Mise en page','',function(){ clique('pt-mep'); }))));
+    bar.appendChild(zone('ck-c', zone('ck-o', bouton('ckObjet','Objet','',function(){ clique('pt-params'); }), zone('ck-sc', bouton('ckScene','Scène','',function(){ clique('pt-scene'); }), bouton('ckScenes',svg('<path d="m6 9 6 6 6-6"/>'),'',function(){ scenes(el('ckScn').hidden); })), bouton('ckMep','Mise en page','',function(){ clique('pt-mep'); }))));
     bar.appendChild(zone('ck-d', zone('ck-v',
       bouton('ckUndo',svg('<path d="M8 5 4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),'Annuler (Ctrl+Z)',function(){ clique('undoBtn'); }),
       bouton('ckRedo',svg('<path d="m16 5 4 4-4 4"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'),'Refaire (Ctrl+Y)',function(){ clique('redoBtn'); }), v, r),
       bouton('ckTheme',svg('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>')+'<span></span>','',changeTheme),
       bouton('ckSeule',svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')+'<span>Vue seule</span>','Vue seule',function(){ seule(!R.classList.contains('ck-seule')); }),
       bouton('ckMenu',svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),'Menu',function(){ menu(!R.classList.contains('ck-menu')); })));
-    hd.insertBefore(bar, hd.firstChild);
+    hd.insertBefore(bar, hd.firstChild); construitScenes();
     el('ckMenu').setAttribute('aria-controls','langbar'); el('ckMenu').setAttribute('aria-expanded','false');
     var lb=el('langbar'), c=bouton('ckClassique','Interface classique','',function(){ bascule(false); }); if(lb) lb.appendChild(c);
     if(lb) lb.addEventListener('click', function(e){ if(e.target.closest && e.target.closest('button,a')) menu(false); });
@@ -753,7 +771,7 @@
     if(!bar || !actif()) return;
     if(typeof LANG!=='undefined' && LANG!==langue) redit();
     var on=function(id){ var b=el(id); return !!b && b.classList.contains('on'); }, mep=on('pt-mep');
-    appuie('ckObjet', on('pt-params')); appuie('ckScene', on('pt-scene')); appuie('ckMep', mep); classe(R,'ck-mep',mep);
+    appuie('ckObjet', on('pt-params')); appuie('ckScene', on('pt-scene')); classe(el('ckScenes'),'ck-on',on('pt-scene')); appuie('ckMep', mep); classe(R,'ck-mep',mep);
     classe(el('ckUndo'),'ck-rien', el('undoBtn') && el('undoBtn').style.opacity==='0.5'); classe(el('ckRedo'),'ck-rien', el('redoBtn') && el('redoBtn').style.opacity==='0.5');
     suisVolet(); titre(); classe(R,'ck-plie',el('app').classList.contains('panelhid')); bord();
     if(typeof LAYOUT!=='undefined'){ var q=(LAYOUT==='quad'), x=q?'quad':(SINGLEVIEW||'persp'), ov=el('viewOverlay'); if(el('ckVue').value!==x) el('ckVue').value=x; classe(R,'ck-quad',q); classe(ov,'ck-vide',!q && ov && ov.children.length<3); }
@@ -776,7 +794,69 @@
     }
     etat();
   }
-  function menu(on){ classe(R,'ck-menu',on); var b=el('ckMenu'); if(b) b.setAttribute('aria-expanded', String(!!on)); }
+  /* ---- scènes enregistrées : le menu déroulant du bouton Scène (AL, 02/01/2027) -------------------------------------------
+     La liste est relue à chaque ouverture (scnLoad, scnFoldLoad : celles du panneau Scène) et rangée comme lui, par dossiers ;
+     une scène s'ouvre par scnOuvre, la fonction du panneau. Les noms sont des textes saisis : data-nom (bpoNomMarque), jamais
+     traduits mot à mot. Le menu n'existe que dans la barre du Cockpit. */
+  function listeScenes(){
+    var S=[], F=[], out=[], vus={};
+    try{ S=scnLoad()||[]; F=scnFoldLoad()||[]; }catch(e){}
+    var pid=function(p){ return p && F.some(function(d){ return d.id===p; }) ? p : null; };
+    (function niveau(id, prof){ if(prof>30) return;
+      F.filter(function(f){ return pid(f.parent)===id; }).forEach(function(f){ var n=out.length; out.push({dossier:String(f.name||''), prof:prof}); niveau(f.id, prof+1); if(out.length===n+1) out.pop(); });   /* dossier vide : pas montré */
+      S.filter(function(s){ return pid(s.parent)===id; }).forEach(function(s){ vus[s.id]=1; out.push({sc:s, prof:prof}); });
+    })(null, 0);
+    S.forEach(function(s){ if(!vus[s.id]) out.push({sc:s, prof:0}); });   /* dossiers qui se contiennent l'un l'autre : la scène reste atteignable */
+    return out;
+  }
+  function nomSaisi(e, t){ e.textContent=t; if(typeof bpoNomMarque==='function') bpoNomMarque(e); else e.setAttribute('data-nom',''); return e; }
+  function peintScenes(m){
+    var L=listeScenes(), cur=(typeof SCN_CUR!=='undefined' && SCN_CUR) || null, t=D.createElement('div'), ouvrir=dit("Charger (remplace l'assemblage courant)");
+    m.textContent=''; m.setAttribute('aria-label', dit('Scènes enregistrées'));
+    t.className='ck-st'; t.textContent=dit('Scènes enregistrées'); m.appendChild(t);
+    if(!L.length){ var v=D.createElement('div'); v.className='ck-sv'; v.textContent=dit('Aucune scène enregistrée.'); m.appendChild(v); return; }
+    L.forEach(function(x){
+      var pas=(10+14*x.prof)+'px';
+      if(!x.sc){ var d=D.createElement('div'); d.className='ck-sd'; d.style.paddingInlineStart=pas; m.appendChild(nomSaisi(d, x.dossier)); return; }
+      var s=x.sc, b=D.createElement('button'), q=D.createElement('span');
+      b.type='button'; b.setAttribute('role','menuitem'); b.style.paddingInlineStart=pas; b.title=ouvrir;
+      if(s.id===cur) b.setAttribute('aria-current','true');
+      q.className='ck-sq'; q.textContent=String(s.instances ? s.instances.length : 0);
+      b.appendChild(nomSaisi(D.createElement('span'), String(s.name||''))).className='ck-sn'; b.appendChild(q);
+      b.onclick=function(){ ouvreScene(s.id); };
+      m.appendChild(b);
+    });
+  }
+  function scenes(on){
+    var m=el('ckScn'), b=el('ckScenes'); if(!m || !b) return;
+    on=!!on; if(on===!m.hidden) return;
+    if(on){ menu(false); peintScenes(m); }
+    m.hidden=!on; b.setAttribute('aria-expanded', String(on)); classe(R,'ck-scn',on);
+    if(on){ var c=m.querySelector('[aria-current="true"]') || m.querySelector('button'); if(c) c.focus(); }
+  }
+  function ouvreScene(id){
+    var trouve=function(){ try{ return scnLoad().filter(function(x){ return x.id===id; })[0] || null; }catch(e){ return null; } };
+    scenes(false);
+    if(!trouve() || typeof scnOuvre!=='function') return;
+    if((typeof MEP_MODE!=='undefined' && MEP_MODE) || MODE!=='scene') clique('pt-scene');   /* depuis Objet ou Mise en page : on passe à la scène, puis on l'ouvre */
+    var sc=trouve(); if(sc && MODE==='scene') scnOuvre(sc);
+    var b=el('ckScene'); if(b) b.focus();
+  }
+  function construitScenes(){
+    var b=el('ckScenes'), m=D.createElement('div'); if(!b) return;
+    m.id='ckScn'; m.hidden=true; m.setAttribute('role','menu'); b.parentNode.appendChild(m);
+    nomme(b,'Scènes enregistrées'); b.setAttribute('aria-haspopup','menu'); b.setAttribute('aria-controls','ckScn'); b.setAttribute('aria-expanded','false');
+    D.addEventListener('pointerdown', function(e){ if(m.hidden) return; if(!(e.target.closest && e.target.closest('#ckScn,#ckScenes'))) scenes(false); }, true);
+    D.addEventListener('keydown', function(e){
+      if(m.hidden) return;
+      if(e.key==='Escape'){ scenes(false); b.focus(); e.preventDefault(); return; }
+      if(e.key==='Tab'){ scenes(false); return; }
+      var k={ArrowDown:1, ArrowUp:-1, Home:-9, End:9}[e.key], B=[].slice.call(m.querySelectorAll('button')), i; if(!k || !B.length) return;
+      i=B.indexOf(D.activeElement); i = k===-9 ? 0 : k===9 ? B.length-1 : i<0 ? (k>0 ? 0 : B.length-1) : (i+k+B.length)%B.length;
+      B[i].focus(); e.preventDefault();
+    });
+  }
+  function menu(on){ if(on) scenes(false); classe(R,'ck-menu',on); var b=el('ckMenu'); if(b) b.setAttribute('aria-expanded', String(!!on)); }
   function seule(on){ menu(false); classe(R,'ck-seule',on); appuie('ckSeule',on); var b=el('ckSeule'); if(b){ nomme(b, on?'Quitter la vue seule':'Vue seule'); } redessine(); }
 
   /* Nuit ou Studio : mêmes classes et mêmes drapeaux que applyPrefs, sans toucher à PREFS */
