@@ -15,6 +15,7 @@ const LOIN = 1e9, G = new WeakMap(), PROD = new Map(), RELIEF = /^(Terrain\b|alt
 let U = { t: 0, s: 0, d: LOIN, o: null, D: null, n: 0 };
 const lis = (f, d) => { try { const v = f(); return v == null ? d : v; } catch (e) { return d; } };
 const enScene = () => lis(() => MODE === 'scene', false);
+const fv = () => WGL._fv ? WGL._fv() : .95; /* angle vertical de la vue : la focale choisie en scène */
 const paquet = p => lis(() => TEX_OBJECTS[p], null);
 const estRelief = it => it.mode === 'terrain' || it.mode === 'fabprod' && lis(() => { const D = paquet(it.prod); return !!(D.meta.tgrid || D.groups.some(g => g && RELIEF.test(g.name))); }, false);
 
@@ -86,7 +87,7 @@ function avance(C, o, b, D, nr, f, k, min) { const e = echelle(), t = performanc
 /* ---- WebGL : scène, configurateurs, rendu photo ---- */
 const origine = WGL.wheelZoom; let der = 0;
 WGL.wheelZoom = function (dy, mx, my, h) { const t = performance.now(), k = Math.max(.3, Math.min(1, (t-der)/24)); der = t; /* un pavé tactile envoie soixante crans par seconde */
-  try { if (dy < 0 && !ORTHO && !(window.BPO_mobile && BPO_mobile.enMarche())) { const c = WGL.cam, b = WGL.camBasis(), q = 2*Math.tan(.95/2)/Math.max(1, h), F = b.fwd, D = [0, 1, 2].map(i => F[i]+b.right[i]*mx*q-b.up[i]*my*q), T = [c.tx || 0, c.ty || 0, c.tz || 0], f = Math.exp(-.12);
+  try { if (dy < 0 && !ORTHO && !(window.BPO_mobile && BPO_mobile.enMarche())) { const c = WGL.cam, b = WGL.camBasis(), q = 2*Math.tan(fv()/2)/Math.max(1, h), F = b.fwd, D = [0, 1, 2].map(i => F[i]+b.right[i]*mx*q-b.up[i]*my*q), T = [c.tx || 0, c.ty || 0, c.tz || 0], f = Math.exp(-.12);
     if (avance(c, T.map((v, i) => v-F[i]*c.r), b, D, Math.max(.05, c.r*f), 1-f, k, .003)) return; } } catch (e) { console.warn('[zoom]', e); }
   return origine.apply(this, arguments); };
 /* ---- au doigt (01/01/2027, AL : « sur l'iPhone, avec les deux doigts, je ne peux pas zoomer à fond ») ----
@@ -95,7 +96,7 @@ WGL.wheelZoom = function (dy, mx, my, h) { const t = performance.now(), k = Math
 let reste = 1, derP = 0;
 WGL.pinchZoom = function (q, mx, my, h) { if (!(q > 0) || !isFinite(q)) return; const t = performance.now(); if (t-derP > 250) reste = 1; derP = t; const c = WGL.cam;
   reste *= q; if (reste > 1 && reste < 1.025 && c.r < 3) return; const z = Math.max(.5, Math.min(2, reste)); reste = 1;
-  const nr = Math.max(.05, Math.min(4e3, c.r/z)), b = WGL.camBasis(), g = 2*Math.tan(.95/2)/Math.max(1, h);
+  const nr = Math.max(.05, Math.min(4e3, c.r/z)), b = WGL.camBasis(), g = 2*Math.tan(fv()/2)/Math.max(1, h);
   try { if (z > 1 && !ORTHO && !(window.BPO_mobile && BPO_mobile.enMarche())) { const F = b.fwd, D = [0, 1, 2].map(i => F[i]+b.right[i]*mx*g-b.up[i]*my*g), T = [c.tx || 0, c.ty || 0, c.tz || 0], f = 1-Math.exp(-.12);
     if (avance(c, T.map((v, i) => v-F[i]*c.r), b, D, nr, f, Math.min(3, (1-1/z)/f), .003)) return; } } catch (e) { console.warn('[zoom]', e); }
   const k = g*(c.r-nr); ['tx', 'ty', 'tz'].forEach((n, i) => { c[n] = (c[n] || 0)+b.right[i]*mx*k-b.up[i]*my*k; }); c.r = nr; };
@@ -104,5 +105,8 @@ const coupe = WGL._near; if (coupe) WGL._near = function (c) { const n = coupe.a
 /* ---- le peintre logiciel (vue en perspective) : x, y du curseur en profondeur 1 ; p : la part franchie ---- */
 function peintre(c, cam, x, y, p) { try { const T = [c.tx || 0, c.ty || 0, c.tz || 0], F = cam.fwd, o = [cam.ex, cam.ey, cam.ez]; if (Math.abs(Math.hypot(T[0]-o[0], T[1]-o[1], T[2]-o[2])-c.r) > 1e-3*c.r) return false; /* tracé en cours : la vue est un plan */
     return avance(c, o, cam, [0, 1, 2].map(i => F[i]+cam.right[i]*x+cam.up[i]*y), Math.max(.05, c.r*(1-p)), p, 1, .03); } catch (e) { console.warn('[zoom]', e); return false; } }
-window.BPO_zoom = { peintre, echelle, vue: () => U };
+/* profondeur, le long du regard, de ce qui est sous le point (mx, my) compté du centre d'une vue haute de h ; null si rien */
+function distance(mx, my, h) { const C = WGL.cam, b = WGL.camBasis(), q = 2*Math.tan(fv()/2)/Math.max(1, h), F = b.fwd, D = [0, 1, 2].map(i => F[i]+b.right[i]*mx*q-b.up[i]*my*q), o = [C.tx || 0, C.ty || 0, C.tz || 0].map((v, i) => v-F[i]*C.r), e = echelle(); PRES = .02; e.max = 3000;
+  const d = visible(o, D, e)[0], s = solDevant(o, D, Math.min(d, e.max), e), m = Math.min(d, s); return m < e.max ? m : null; }
+window.BPO_zoom = { peintre, echelle, distance, vue: () => U };
 })();

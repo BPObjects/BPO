@@ -703,6 +703,73 @@
      physique = focale/(2N) ; mise au point sur la CIBLE de l'orbite — l'objet
      regarde est net, l'avant et l'arriere s'ouvrent avec N. */
   var APERTURE_N = 0;
+  /* APPAREIL PHOTO (02/01/2027, demande AL) : focale, ouverture, mise au point, format et vues servent à la vue de la scène comme au rendu
+     photo ; le panneau de la scène (bpo-ambiance.js) et la palette du rendu règlent les mêmes valeurs. Tant qu'on n'y a pas touché, la vue
+     reste celle d'avant : 23 mm, net partout. FOYER : le point visé, en mètres dans la scène ; sans lui, on fait le point au centre de l'orbite. */
+  var FOYER = null, PH_ON = false, PH_R = 0, phSuit = [];
+  var FORMATS = [['libre', 'Libre', 0], ['169', '16:9', 16 / 9], ['32', '3:2', 1.5], ['43', '4:3', 4 / 3], ['a4l', 'A4 paysage', Math.SQRT2], ['11', '1:1', 1],
+    ['a4p', 'A4 portrait', 1 / Math.SQRT2], ['34', '3:4', 0.75], ['916', '9:16', 9 / 16]];
+  var OUVERTURES = [[0, 'Net partout'], [16, 'f/16'], [8, 'f/8'], [4, 'f/4'], [2.8, 'f/2.8'], [2, 'f/2'], [1.4, 'f/1.4']];
+  function phAngle(f) { return f === 23 ? 0.95 : 2 * Math.atan(12 / Math.max(8, f)); }
+  function phRatio(o) { if (o.rw > 0 && o.rh > 0) return o.rw / o.rh; for (var i = 0; i < FORMATS.length; i++) if (FORMATS[i][0] === o.fmt) return FORMATS[i][2]; return 0; }
+  function phLit() { var o = rpLoad() || {}; PH_ON = !!o.ph; FOCAL_MM = PH_ON && o.focal > 0 ? +o.focal : 23; APERTURE_N = PH_ON && o.apN > 0 ? +o.apN : 0; PH_R = PH_ON ? phRatio(o) : 0; FOYER = PH_ON && o.foy && o.foy.p ? o.foy : null; }
+  /* plus : autres préférences à écrire avec (format, dimensions) */
+  function phEcrit(plus) { var o = rpLoad() || {}; for (var k in plus || {}) o[k] = plus[k]; if (HORS) { if (plus) rpSave(o); return; } o.ph = 1; o.focal = FOCAL_MM; o.apN = APERTURE_N; o.foy = FOYER && FOYER.k !== 'global' ? FOYER : null; rpSave(o); PH_ON = true; PH_R = phRatio(o); phDit(); }
+  /* HORS : rendu d'un objet du catalogue, dont la vue est toujours à 23 mm : il part de là, et les réglages de la scène l'attendent à la fermeture */
+  var HORS = null;
+  function phOuvre() { HORS = null; var m = 'scene'; try { m = MODE; } catch (e) {} if (m === 'scene') return; HORS = [FOCAL_MM, APERTURE_N, FOYER]; FOCAL_MM = 23; APERTURE_N = 0; FOYER = null; }
+  function phFerme() { if (!HORS) return; FOCAL_MM = HORS[0]; APERTURE_N = HORS[1]; FOYER = HORS[2]; HORS = null; PH_R = PH_ON ? phRatio(rpLoad() || {}) : 0; }
+  function phDit() { phSuit.forEach(function (f) { try { f(); } catch (e) {} }); }
+  function phVue() { if (window.BPO_RENDU_OUVERT) return; try { WGL.render(); } catch (e) {} try { drawGizov(); } catch (e) {} }
+  function phAvant() { var c = WGL.cam, s = Math.sin(c.ph); return [-s * Math.sin(c.th), -Math.cos(c.ph), -s * Math.cos(c.th)]; }
+  /* distance du plan net, le long du regard */
+  function phDist() { var c = (window.WGL && WGL.cam) ? WGL.cam : window.cam, r = Math.max(0.2, c.r || 0); if (!FOYER || FOYER.k !== vScn()) return r;
+    var f = phAvant(), p = FOYER.p, d = (p[0] - (c.tx || 0)) * f[0] + (p[1] - (c.ty || 0)) * f[1] + (p[2] - (c.tz || 0)) * f[2] + (c.r || 0); return d > 0.2 ? d : r; }
+  /* le point net à la distance d, décalé de (x, y) en profondeur 1 */
+  function phPoint(d, x, y) { var c = WGL.cam, f = phAvant(), b = WGL.camBasis(), o = [c.tx || 0, c.ty || 0, c.tz || 0]; return { k: vScn(), p: [0, 1, 2].map(function (i) { return Math.round((o[i] - f[i] * c.r + (f[i] + b.right[i] * (x || 0) + b.up[i] * (y || 0)) * d) * 1000) / 1000; }) }; }
+  /* VISER : le prochain appui dans la zone choisit ce qui est net. prof(u, v) : profondeur lue dans l'image, sinon mesurée sur la scène. */
+  var phOte = null;
+  function phVise(hote, zone, z, prof, fini) {
+    if (phOte) { phOte(); return; }
+    var a = hote.getBoundingClientRect(), r = zone.getBoundingClientRect(), v = document.createElement('div'), m = document.createElement('div'), pris = false; v.id = 'bpo-vise';
+    v.style.cssText = 'position:absolute;left:' + (r.left - a.left) + 'px;top:' + (r.top - a.top) + 'px;width:' + r.width + 'px;height:' + r.height + 'px;z-index:' + z + ';cursor:crosshair;touch-action:none;';
+    m.textContent = tr(tactileR() ? 'Touchez ce qui doit être net' : 'Cliquez sur ce qui doit être net');
+    m.style.cssText = 'position:absolute;left:50%;bottom:18%;transform:translateX(-50%);width:max-content;max-width:88%;box-sizing:border-box;padding:9px 14px;border-radius:18px;background:rgba(18,22,30,.9);color:#fff;font:600 14px/1.35 system-ui;text-align:center;pointer-events:none;';
+    v.appendChild(m); hote.appendChild(v);
+    function touche(e) { if (e.key === 'Escape') { e.stopPropagation(); phOte && phOte(); } }
+    phOte = function () { phOte = null; window.removeEventListener('keydown', touche, true); v.remove(); if (fini) fini(); }; window.addEventListener('keydown', touche, true);
+    ['pointerup', 'pointermove', 'mousedown', 'mouseup', 'click', 'dblclick', 'wheel', 'touchstart', 'touchmove', 'touchend', 'contextmenu'].forEach(function (n) { v.addEventListener(n, function (e) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); }, { passive: false }); });
+    v.addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); if (pris) return; pris = true;
+      var q = v.getBoundingClientRect(), x = e.clientX - q.left, y = e.clientY - q.top, t = Math.tan(WGL._fv() / 2), d = null;
+      try { d = prof ? prof(x / q.width, y / q.height) : null; } catch (er) {} if (!(d > 0)) try { d = BPO_zoom.distance(x - q.width / 2, y - q.height / 2, q.height); } catch (er) {}
+      if (d > 0) { d = Math.max(0.1, Math.min(3000, d)); FOYER = phPoint(d, (2 * x / q.width - 1) * t * q.width / q.height, (1 - 2 * y / q.height) * t); phEcrit(); phVue(); }
+      m.remove(); var c = document.createElement('div'); c.style.cssText = 'position:absolute;left:' + (x - 19) + 'px;top:' + (y - 19) + 'px;width:34px;height:34px;border:2px solid #ff8a3d;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.5);transition:opacity .25s .25s;'; v.appendChild(c); v.style.cursor = '';
+      requestAnimationFrame(function () { requestAnimationFrame(function () { c.style.opacity = '0'; }); }); var o = phOte; setTimeout(function () { if (phOte === o && o) o(); }, 520); });   /* gardé un instant : l'appui fabrique encore un clic */
+    if (fini) fini();
+  }
+  /* ---- vues nommées : cadrage complet (caméra, focale, format, ouverture, mise au point) mémorisé par scène ---- */
+  var VUES_KEY = 'bpo_rendu_vues';
+  function vScn() { return (typeof SCN_CUR !== 'undefined' && SCN_CUR) ? String(SCN_CUR) : 'global'; }
+  function vuesLoad() { try { return JSON.parse(localStorage.getItem(VUES_KEY)) || {}; } catch (e) { return {}; } }
+  function vuesStore(o) { try { localStorage.setItem(VUES_KEY, JSON.stringify(o)); } catch (e) {} }
+  function vueAjoute() { var L = vuesLoad(), l = L[vScn()] = L[vScn()] || [], c = (window.WGL && WGL.cam) ? WGL.cam : window.cam, nom = prompt(tr('Nom de la vue :'), tr('Vue') + ' ' + (l.length + 1)); if (nom === null || !c) return -1; var o = rpLoad() || {};
+    l.push({ nom: nom.trim() || tr('Vue'), th: c.th, ph: c.ph, r: c.r, tx: c.tx || 0, ty: c.ty || 0, tz: c.tz || 0, focal: FOCAL_MM, apN: APERTURE_N, fmt: PH_ON && o.fmt || 'libre', rw: PH_ON && o.rw || 0, rh: PH_ON && o.rh || 0, foy: FOYER && FOYER.k === vScn() ? FOYER.p : null }); vuesStore(L); return l.length - 1; }
+  function vueOte(i) { var L = vuesLoad(), l = L[vScn()] || []; l.splice(i, 1); L[vScn()] = l; vuesStore(L); }
+  function vuePose(v) { var c = (window.WGL && WGL.cam) ? WGL.cam : window.cam; if (c) { c.th = v.th; c.ph = v.ph; c.r = v.r; c.tx = v.tx; c.ty = v.ty; c.tz = v.tz; } if (v.focal > 0) FOCAL_MM = v.focal; APERTURE_N = v.apN || 0; FOYER = v.foy ? { k: vScn(), p: v.foy } : null; }
+  phLit();
+  window.BPO_photo = {
+    /* angle vertical de la vue de la scène, aspect = largeur / hauteur ; élargi si le format est plus large que la vue, pour que le cadre montre toute la photo */
+    fov: function (aspect) { if (window.BPO_RENDU_OUVERT) return phAngle(FOCAL_MM); var a = PH_ON ? phAngle(FOCAL_MM) : 0.95; if (!(PH_R > 0) || !(aspect > 0) || PH_R <= aspect) return a; return 2 * Math.atan(Math.tan(a / 2) * PH_R / aspect); },
+    angle: function () { return PH_ON ? phAngle(FOCAL_MM) : 0.95; }, ratio: function () { return PH_R; },
+    etat: function () { var o = PH_ON && rpLoad() || {}; return { focal: FOCAL_MM, apN: APERTURE_N, vise: !!(FOYER && FOYER.k === vScn()), fmt: o.fmt || 'libre' }; },
+    lentille: function () { return APERTURE_N > 0 ? FOCAL_MM / 1000 / (2 * APERTURE_N) : 0; }, distance: phDist, formats: FORMATS, ouvertures: OUVERTURES,
+    focale: function (v) { FOCAL_MM = v; phEcrit(); phVue(); }, ouvre: function (v) { APERTURE_N = v; phEcrit(); phVue(); },
+    point: function (d) { FOYER = d > 0 ? phPoint(d) : null; phEcrit(); phVue(); },
+    format: function (id) { var r = phRatio({ fmt: id }), l = 1280; phEcrit(r > 0 ? { fmt: id, rw: r >= 1 ? l : Math.round(l * r), rh: r >= 1 ? Math.round(l / r) : l } : { fmt: 'libre', rw: 0, rh: 0 }); phVue(); },
+    vues: function () { return (vuesLoad()[vScn()] || []).map(function (v) { return v.nom; }); }, vueAjoute: vueAjoute, vueOte: vueOte, scene: vScn,
+    vuePose: function (i) { var v = (vuesLoad()[vScn()] || [])[i]; if (!v) return; vuePose(v); phEcrit({ fmt: v.fmt || 'libre', rw: v.rw || 0, rh: v.rh || 0 }); phVue(); },
+    vise: phVise, enVise: function () { return !!phOte; }, annuleVise: function () { if (phOte) phOte(); }, suit: function (f) { phSuit.push(f); }
+  };
   function getCamera(aspect) {
     var c = (window.WGL && WGL.cam) ? WGL.cam : window.cam;
     if (!c) throw new Error('caméra introuvable (WGL.cam)');
@@ -711,9 +778,9 @@
              c.ty + c.r * Math.cos(c.ph),
              tz + c.r * Math.sin(c.ph) * Math.cos(c.th)];
     return { origin: o, target: [tx, c.ty, tz], up: [0, 1, 0],
-             fovY: 2 * Math.atan(12 / Math.max(8, FOCAL_MM)), aspect: aspect,
+             fovY: phAngle(FOCAL_MM), aspect: aspect,
              aperture: (APERTURE_N > 0) ? (FOCAL_MM / 1000) / (2 * APERTURE_N) : 0,
-             focusDist: Math.max(0.2, c.r || 0) };
+             focusDist: phDist() };
   }
 
   /* ---- soleil : conversion direction <-> (azimut, hauteur) --------------------
@@ -887,7 +954,45 @@
     ok.onclick = async function () { ok.disabled = true; var t0 = ok.textContent; ok.textContent = fr ? 'Un instant…' : 'One moment…'; if (await WGL.gardeScene(true)) { location.reload(); return; } ok.disabled = false; ok.textContent = t0; p.textContent = fr ? 'Ta scène est trop lourde pour être gardée : enregistre-la, puis recharge la page.' : 'Your scene is too large to keep: save it, then reload the page.'; }; non.onclick = function () { d.remove(); };
     c.appendChild(p); c.appendChild(ok); c.appendChild(non); d.appendChild(c); document.body.appendChild(d); ok.focus();
   }
+  /* ATTENTE (02/01/2027, demande AL) : dès l'appui, un carton par-dessus la vue dit où en est la préparation. La barre avance par une
+     transition du navigateur : elle bouge même pendant qu'un calcul occupe la page. Chaque étape prend la durée notée la dernière fois. */
+  var TOUR = 0, DUREES = 'BPO_RENDU_DUREES';
+  function peint(n) { return new Promise(function (r) { var t = setTimeout(r, n || 160); requestAnimationFrame(function () { requestAnimationFrame(function () { clearTimeout(t); setTimeout(r, 0); }); }); }); }
+  function attente(hote, longue) {
+    var P = { vue: 500, objets: 700, lumiere: 500, moteur: longue ? 2500 : 250, image: 500 }, L = ['vue', 'objets', 'lumiere', 'moteur', 'image'], k0 = '', t0 = 0, lu = {};
+    var NOM = { vue: 'Lecture de la scène', objets: 'Objets et végétation', lumiere: 'Lumière et matières', moteur: 'Moteur de rendu', image: 'Première image' };
+    try { lu = JSON.parse(localStorage.getItem(DUREES)) || {}; } catch (e) {}
+    L.forEach(function (k) { if (lu[k] > 0 && (k !== 'moteur' || !longue)) P[k] = Math.max(120, Math.min(15000, lu[k])); });
+    var tot = L.reduce(function (s, k) { return s + P[k]; }, 0), calme = false; try { calme = matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) {}
+    var c = document.createElement('div'); c.id = 'rtAttente'; c.setAttribute('role', 'status');
+    c.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:min(340px,calc(100% - 32px));box-sizing:border-box;padding:16px 18px 14px;border-radius:12px;background:rgba(20,23,28,.95);border:1px solid #343a45;color:#e8e9ec;font:13px/1.4 system-ui;box-shadow:0 12px 44px rgba(0,0,0,.5);transition:opacity .2s;';
+    var h = document.createElement('div'), p = document.createElement('div'), piste = document.createElement('div'), b = document.createElement('div'), bas = document.createElement('div'), e = document.createElement('span'), x = mkBtn(tr('Annuler'));
+    h.textContent = tr('Le rendu photo se prépare'); h.style.cssText = 'font-weight:700;font-size:15px;';
+    p.textContent = tr('Quelques secondes et l’image apparaît.'); p.style.cssText = 'color:#b6bcc6;margin-top:2px;';
+    piste.style.cssText = 'height:6px;border-radius:3px;background:#2b313b;overflow:hidden;margin:13px 0 11px;';
+    b.style.cssText = 'height:100%;width:100%;border-radius:3px;background:#ff8a3d;transform-origin:0 50%;transform:scaleX(.02);will-change:transform;';
+    bas.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:30px;'; x.style.minHeight = tactileR() ? '44px' : '30px';
+    piste.appendChild(b); bas.appendChild(e); bas.appendChild(x); c.appendChild(h); c.appendChild(p); c.appendChild(piste); c.appendChild(bas); hote.appendChild(c);
+    function note(k) { var t = performance.now(); if (k0) lu[k0] = Math.round(t - t0); k0 = k; t0 = t; }
+    return { bouton: x,
+      etape: function (k) { note(k); if (k === 'moteur') setTimeout(function () { if (k0 === 'moteur') { p.textContent = tr('Première préparation du moteur : encore quelques secondes.'); } }, 1500); var s = 0, i = L.indexOf(k); for (var j = 0; j < i; j++) s += P[L[j]];
+        e.textContent = tr(NOM[k]); b.style.transition = 'none'; b.style.transform = 'scaleX(' + Math.max(.02, s / tot) + ')'; b.getBoundingClientRect();
+        b.style.transition = calme ? 'none' : 'transform ' + P[k] + 'ms cubic-bezier(.2,.6,.5,1)'; b.style.transform = 'scaleX(' + (s + P[k] * .94) / tot + ')'; return peint(k === 'vue' ? 900 : 160); },
+      fin: function () { note(''); if (longue) delete lu.moteur; try { localStorage.setItem(DUREES, JSON.stringify(lu)); } catch (er) {} b.style.transition = 'transform .15s'; b.style.transform = 'none'; c.style.opacity = '0'; setTimeout(function () { c.remove(); }, 260); } };
+  }
+  /* copie de la vue affichée, à faire dans la tâche même où elle vient d'être dessinée */
+  function figeVue(hote) { try { var a = document.getElementById('ambcv'), g = a && a.style.display !== 'none' && a.width > 2 ? a : document.getElementById('glcv'); if (!g || !(g.width > 2)) return;
+    var c = document.createElement('canvas'); c.width = g.width; c.height = g.height; c.getContext('2d').drawImage(g, 0, 0); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;'; c.id = 'rtFond'; hote.insertBefore(c, hote.firstChild); } catch (e) {} }
+  /* PRÉPARÉ D'AVANCE : le programme de calcul demande plusieurs secondes à la carte la première fois. Une scène à l'écran, rien touché depuis
+     quatre secondes : on le prépare à ce moment-là. Jamais sur téléphone (mémoire) : là, seulement au lancement. */
+  var chaud = false, touche = 0, auCalme = 0;
+  function eauVue() { try { var m = BPO_ambiance.mouillage && BPO_ambiance.mouillage(); return m && m[0] > 0.01 ? m : null; } catch (e) { return null; } }
+  function chauffe() { if (chaud || !window.BPO_RT || !BPO_RT.prepare || !BPO_RT.available()) return; chaud = true; var d = false; try { d = !DECOR_NON && BPO_ambiance.etat.on !== 0; } catch (e) {}
+    BPO_RT.prepare(d, d ? eauVue() : null).catch(function () {}); }
+  ['pointerdown', 'pointermove', 'wheel', 'keydown'].forEach(function (n) { window.addEventListener(n, function () { touche = performance.now(); }, { capture: true, passive: true }); });
+  var _ch = setInterval(function () { if (chaud || tactileR()) { clearInterval(_ch); return; } try { if (document.hidden || window.BPO_RENDU_OUVERT || MODE !== 'scene' || !WGL.gActive || !SCENE.instances.length || performance.now() - touche < 4000) { auCalme = 0; return; } } catch (e) { return; } if (++auCalme > 2) chauffe(); }, 1000);
   async function launch() {
+    if (host) return;
     if (!window.BPO_RT) { alert('Moteur de rendu non chargé (bpo-raytrace.js absent).'); return; }
     /* Diagnostic précis : au lieu d'un « WebGPU requis » opaque, on dit POURQUOI.
        - navigator.gpu absent  -> la fonctionnalité n'est pas activée (mauvais
@@ -900,7 +1005,6 @@
             'ou le GPU est désactivé. Test rapide : ouvre cette scène dans Chrome/Edge récent.');
       return;
     }
-    try { await BPO_RT.carte(); } catch (e) { sansCarte(e); return; }
     if (!BPO_RT.available()) {
       alert('Le rendu photo nécessite WebGPU (application BPO desktop, ou Chrome/Edge récent).');
       return;
@@ -913,13 +1017,12 @@
     /* dimensions memorisees (0/absent = auto ecran) + focale */
     var RP0 = rpLoad();
     if (RP0 && RP0.rw > 0 && RP0.rh > 0) { W = Math.min(4096, RP0.rw); H = Math.min(4096, RP0.rh); }
-    if (RP0 && RP0.focal > 0) FOCAL_MM = RP0.focal;
-    if (RP0 && RP0.apN != null) APERTURE_N = RP0.apN;   /* 0 (« Sans ») est une valeur LEGITIME — un garde >0 laissait revivre l'ancien f-number du module (revue 26/08) */
+    if (phOte) phOte(); phOuvre();   /* focale, ouverture, mise au point : celles de la vue, déjà en mémoire */
 
     host = document.createElement('div');
-    host.style.cssText = 'position:absolute;inset:0;z-index:500;background:#0d0f13;display:flex;align-items:center;justify-content:center;';
+    host.style.cssText = 'position:absolute;inset:0;z-index:500;background:rgba(13,15,19,.35);display:flex;align-items:center;justify-content:center;';
     overlay = document.createElement('canvas'); overlay.width = W; overlay.height = H;
-    overlay.style.cssText = 'flex:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;box-shadow:0 8px 50px rgba(0,0,0,.6);';
+    overlay.style.cssText = 'flex:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;box-shadow:0 8px 50px rgba(0,0,0,.6);position:relative;z-index:1;opacity:0;transition:opacity .35s;';
     host.appendChild(overlay);
     /* TAILLE A L'ECRAN (25/12) : calculee, pas laissee a max-width/max-height — dans une boite flex, un telephone
        couche etirait l'image. En taille « Ecran », tourner le telephone refait l'image au nouveau format. */
@@ -935,7 +1038,7 @@
     /* Barre COMPACTE : juste l'échantillonnage + « Options ▾ » + Fermer. Tout le
        reste (export, sol, intérieur, ciel, curseurs) est dans un menu déroulant. */
     panel = document.createElement('div');
-    panel.style.cssText = 'position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;' +
+    panel.style.cssText = 'visibility:hidden;z-index:2;position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;' +
       'background:rgba(26,29,35,.92);border:1px solid #343a45;border-radius:10px;padding:8px 12px;color:#e8e9ec;font:12px system-ui;';
     var lbl = document.createElement('span'); lbl.textContent = '0 ' + tr('échantillons');
     lbl.style.cssText = 'min-width:' + (tactileR() ? 104 : 120) + 'px;text-align:center;white-space:nowrap;';
@@ -949,7 +1052,7 @@
        DEPLACABLE par son en-tete, comme « Ma bibliotheque ». Position
        memorisee dans les preferences de rendu (px/py). */
     var pal = document.createElement('div');
-    pal.style.cssText = 'position:absolute;top:58px;right:8px;display:none;flex-direction:column;gap:8px;width:270px;max-height:calc(100% - 76px);overflow-y:auto;overflow-x:hidden;' +
+    pal.style.cssText = 'z-index:2;position:absolute;top:58px;right:8px;display:none;flex-direction:column;gap:8px;width:270px;max-height:calc(100% - 76px);overflow-y:auto;overflow-x:hidden;' +
       'background:rgba(26,29,35,.97);border:1px solid #343a45;border-radius:10px;padding:0 12px 11px;color:#e8e9ec;font:12px system-ui;box-shadow:0 10px 34px rgba(0,0,0,.55);';
     var palHead = document.createElement('div');
     palHead.textContent = '≡ ' + tr('Options de rendu');
@@ -1002,16 +1105,26 @@
         }
       } };
     vp.appendChild(host);
+    var tour = ++TOUR, env, prog = null, att = attente(host, !(BPO_RT.pret && BPO_RT.pret(!DECOR_NON && !!(window.BPO_ambiance && BPO_ambiance.etat && BPO_ambiance.etat.on), eauVue())));
+    function parti() { return tour !== TOUR; }
+    att.bouton.onclick = function () { DECOR_NON = false; close(); };
+    await att.etape('vue'); if (parti()) return;
+    try { await BPO_RT.carte(); } catch (e) { if (parti()) return; close(); sansCarte(e); return; }
+    if (parti()) return;
 
     /* le décor affiché dans la vue (null en Classique, en vue orthographique, sans WebGL 2, ou ciel choisi à la main) */
     DECOR = null; if (!DECOR_NON) try { DECOR = (window.BPO_ambiance && BPO_ambiance.rendu) ? BPO_ambiance.rendu() : null; } catch (e) { console.warn('[rendu] décor de la scène indisponible :', e && e.message); }
+    if (!DECOR) try { WGL.render(); } catch (e) {}
+    figeVue(host);
     window.BPO_RENDU_OUVERT = 1;                               /* la vue, cachée dessous, laisse la carte graphique au rendu */
+    /* le programme se compile pendant qu'on lit la scène */
+    var eau = DECOR && DECOR.mouille > 0.01 ? [DECOR.mouille, DECOR.pluie, DECOR.vent] : null; if (BPO_RT.prepare && !tactileR()) { BPO_RT.prepare(!!DECOR, eau).catch(function () {}); chaud = true; }   /* téléphone : un seul, celui qu'il faut, une fois la scène lue */
     try {
-      renderer = await BPO_RT.create(overlay);
-    } catch (e) { close(); if (e && e.sansCarte) sansCarte(e); else alert('Init WebGPU échouée : ' + e.message); return; }
+      var r0 = await BPO_RT.create(overlay); if (parti()) { r0.libere(); return; } renderer = r0;
+    } catch (e) { if (parti()) return; close(); if (e && e.sansCarte) sansCarte(e); else alert('Init WebGPU échouée : ' + e.message); return; }
     BPO_RT.onPerte = function (i) { if (!renderer) return; close(); sansCarte(i); };       /* coupee en plein rendu */
 
-    var env = DECOR ? envDecor(DECOR) : getEnv();
+    env = DECOR ? envDecor(DECOR) : getEnv();
     /* les DERNIERS réglages de l'utilisateur priment sur les défauts */
     var RP = rpLoad();
     if (!RENDER_GRASS_R) RENDER_GRASS_R = 90;   /* « Sans herbe » ne vaut que pour le rendu où on l'a choisi */
@@ -1034,10 +1147,10 @@
       function _tick(nom) { var t = performance.now(); _TL.push(nom + ' ' + Math.round(t - _T0) + 'ms'); _T0 = t; }
       try { await ensureMeshesDecoded(); } catch (e) {}
       try { if (window.BPO_ambiance && BPO_ambiance.natureCharge && BPO_ambiance.rendu && BPO_ambiance.etat.on !== false) await Promise.race([BPO_ambiance.natureCharge(), new Promise(function (r) { setTimeout(r, 6000); })]); } catch (e) {}   /* écorces et roches */
-      _tick('decodage');
+      if (parti()) return; _tick('decodage'); await att.etape('objets'); if (parti()) return; _T0 = performance.now();
       CRED_PRISE = true; CRED_FACES = null;   /* crédits des données : extractScene note les faces qu'elle rend (IM4) */
       var sc = extractScene();
-      _tick('extraction+herbe');
+      _tick('extraction+herbe'); await att.etape('lumiere'); if (parti()) return; _T0 = performance.now();
       CRED_PRISE = false;
       if (DECOR && DECOR.trou && env.amb) env.amb.trou = DECOR.trou.bb;   /* l'extraction a pu y ajouter la voirie */
       try { CRED_TXT = credTexte(CRED_FACES); } catch (eCred) { CRED_TXT = ''; }   /* crédits des données : ce que montre la vue rendue */
@@ -1046,7 +1159,7 @@
       renderer.setScene({ triangles: sc.triangles, materials: sc.materials, bulk: sc.bulk });
       _tick('setScene/BVH');
       var _Q = sc.masques, _M = _Q.M;
-      var _eau = DECOR && DECOR.mouille > 0.01 ? [DECOR.mouille, DECOR.pluie, DECOR.vent] : null;
+      var _eau = eau;
       if (DECOR && renderer.activeRelief && (DECOR.nuages || _eau || sc.materials.some(function (m) { return m.ior > 5; }))) renderer.activeRelief(_M.length > 0, _eau);
       if (_M.length) renderer.activeMasques(_Q.nx, _Q.ny, _Q.S);
       /* tuiles de feuillage -> tableau de textures du moteur (ordre = couches) */
@@ -1097,8 +1210,9 @@
       if (DECOR && DECOR.nuages && renderer.setNuages) renderer.setNuages(DECOR.nuages);
       if (DECOR && DECOR.trou) renderer.setGroundTex(await createImageBitmap(DECOR.trou.c));   /* masque des bassins */
       renderer.setOpts({ bounces: DECOR ? 7 : 5 });
+      if (parti()) return; await att.etape('moteur'); _T0 = performance.now(); if (parti()) return; if (renderer.pret) await renderer.pret(); if (parti()) return; _tick('programme');
       console.log('[rendu] demarrage :', _TL.join(' | '), '| tris=' + (sc.total || sc.triangles.length));
-    } catch (e) { console.error('Rendu photo :', e); alert('Rendu photo — erreur : ' + e.message); close(); return; }
+    } catch (e) { if (parti()) return; console.error('Rendu photo :', e); alert('Rendu photo — erreur : ' + e.message); close(); return; }
     /* Curseurs. Ceux qui changent la LUMIÈRE (soleil, direction) vident
        l'accumulateur via setEnv/reset ; exposition et ambiance sont du
        post-traitement, instantanés (pas de reset). */
@@ -1110,12 +1224,12 @@
       /* PARTIR de l'objet memorise : px/py (position de la palette), focal et
          rw/rh y vivent aussi — un objet neuf les perdrait */
       var o = rpLoad() || {};
-      if (DECOR) { o.interior = INTERIOR_ON; o.grassR = RENDER_GRASS_R; o.focal = FOCAL_MM; o.rw = RW_SET; o.rh = RH_SET; o.fmt = FMT; o.apN = APERTURE_N; rpSave(o); return; }   /* les réglages du ciel classique restent les siens */
+      if (DECOR) { o.interior = INTERIOR_ON; o.grassR = RENDER_GRASS_R; o.focal = FOCAL_MM; o.rw = RW_SET; o.rh = RH_SET; o.fmt = FMT; rpSave(o); phEcrit(); return; }   /* les réglages du ciel classique restent les siens */
       o.sun = env.sunIntensity; o.warm = env.warm; o.expo = env.expo; o.az = az; o.el = el;
       o.skyTop = env.skyTop; o.skyHor = env.skyHor; o.skyGround = env.skyGround; o.skyInt = env.skyInt;
       o.sunAngle = env.sunAngle; o.ground = GROUND_MODE; o.interior = INTERIOR_ON; o.photoSky = PHOTO_SKY;
-      o.grassR = RENDER_GRASS_R; o.focal = FOCAL_MM; o.rw = RW_SET; o.rh = RH_SET; o.fmt = FMT; o.apN = APERTURE_N;
-      rpSave(o);
+      o.grassR = RENDER_GRASS_R; o.focal = FOCAL_MM; o.rw = RW_SET; o.rh = RH_SET; o.fmt = FMT;
+      rpSave(o); phEcrit();
     }
     function applySun() {
       env.sunDir = dirFromAzEl(az, el);
@@ -1135,20 +1249,23 @@
     apRow.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:11px;color:#cfd3da;';
     var selAp = document.createElement('select');
     selAp.style.cssText = 'font:11px system-ui;background:#242a33;color:#e8e9ec;border:1px solid #3a4150;border-radius:6px;padding:3px 6px;cursor:pointer;flex:1;';
-    [[0, tr('Sans (net partout)')], [16, 'f/16'], [8, 'f/8'], [4, 'f/4'], [2.8, 'f/2.8'], [2, 'f/2'], [1.4, 'f/1.4']].forEach(function (o2) {
-      var op = document.createElement('option'); op.value = o2[0]; op.textContent = o2[1]; selAp.appendChild(op);
+    OUVERTURES.forEach(function (o2) {
+      var op = document.createElement('option'); op.value = o2[0]; op.textContent = tr(o2[1]); selAp.appendChild(op);
     });
     selAp.value = String(APERTURE_N);
-    selAp.onchange = function () { APERTURE_N = +selAp.value; renderer.setCamera(getCamera(W / H)); rpSnap(); };
-    apRow.appendChild(document.createTextNode(tr('Ouverture')));
+    selAp.onchange = function () { APERTURE_N = +selAp.value; renderer.setCamera(getCamera(W / H)); rpSnap(); majFoy(); };
+    apRow.appendChild(document.createTextNode(tr('Ouverture (flou)')));
     apRow.appendChild(selAp);
     menu.insertBefore(apRow, bPng);
+    /* mise au point : au centre de la vue, ou sur ce qu'on vise */
+    var foyRow = document.createElement('div'); foyRow.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:11px;color:#cfd3da;';
+    var foyT = document.createElement('span'), bFoyA = mkBtn(tr('Auto')), bFoyV = mkBtn(tr('Viser')); foyT.style.flex = '1'; foyRow.appendChild(foyT); foyRow.appendChild(bFoyA); foyRow.appendChild(bFoyV);
+    function majFoy() { var e = BPO_photo.etat(); foyRow.style.display = APERTURE_N > 0 ? 'flex' : 'none'; foyT.textContent = tr('Mise au point'); bFoyA.style.background = e.vise ? '#242a33' : '#5a3a22'; bFoyV.style.background = phOte ? '#ff8a3d' : e.vise ? '#5a3a22' : '#242a33'; bFoyA.setAttribute('aria-pressed', !e.vise); bFoyV.setAttribute('aria-pressed', !!phOte); }
+    bFoyA.onclick = function () { if (phOte) phOte(); FOYER = null; renderer.setCamera(getCamera(W / H)); rpSnap(); majFoy(); };
+    bFoyV.onclick = function () { phVise(host, overlay, 1, null, function () { if (!renderer) return; if (!phOte) renderer.setCamera(getCamera(W / H)); majFoy(); }); };
+    menu.insertBefore(foyRow, bPng); majFoy();
     /* ---- VUES NOMMEES : cadrage complet (camera + focale + format +
        ouverture) memorise par SCENE (id de la scene courante) ---- */
-    var VUES_KEY = 'bpo_rendu_vues';
-    function vScn() { return (typeof SCN_CUR !== 'undefined' && SCN_CUR) ? String(SCN_CUR) : 'global'; }
-    function vuesLoad() { try { return JSON.parse(localStorage.getItem(VUES_KEY)) || {}; } catch (e) { return {}; } }
-    function vuesStore(o) { try { localStorage.setItem(VUES_KEY, JSON.stringify(o)); } catch (e) {} }
     var vueRow = document.createElement('div');
     vueRow.style.cssText = 'display:flex;align-items:center;gap:4px;font-size:11px;color:#cfd3da;';
     var selVue = document.createElement('select');
@@ -1164,10 +1281,7 @@
     selVue.onchange = function () {
       if (selVue.value === '') return;
       var v2 = (vuesLoad()[vScn()] || [])[+selVue.value]; if (!v2) return;
-      var c2 = (window.WGL && WGL.cam) ? WGL.cam : window.cam;
-      if (c2) { c2.th = v2.th; c2.ph = v2.ph; c2.r = v2.r; c2.tx = v2.tx; c2.ty = v2.ty; c2.tz = v2.tz; }
-      if (v2.focal > 0) { FOCAL_MM = v2.focal; setSliderVal(sFoc, FOCAL_MM); }
-      APERTURE_N = v2.apN || 0; selAp.value = String(APERTURE_N);
+      vuePose(v2); setSliderVal(sFoc, FOCAL_MM); selAp.value = String(APERTURE_N); majFoy();
       FMT = v2.fmt || 'libre'; selFmt.value = FMT; syncH();
       if (v2.rw > 0 && v2.rh > 0) { RW_SET = v2.rw; RH_SET = v2.rh; applyDims(v2.rw, v2.rh); }
       else {
@@ -1181,20 +1295,11 @@
       rpSnap();
     };
     var bVueAdd = mkBtn('＋'); bVueAdd.title = tr('Mémoriser le cadrage actuel (caméra, focale, format, ouverture)');
-    bVueAdd.onclick = function () {
-      var nom = prompt(tr('Nom de la vue :'), tr('Vue') + ' ' + (((vuesLoad()[vScn()] || []).length) + 1));
-      if (nom === null) return;
-      var c2 = (window.WGL && WGL.cam) ? WGL.cam : window.cam; if (!c2) return;
-      var o2 = vuesLoad(); var l2 = o2[vScn()] = o2[vScn()] || [];
-      l2.push({ nom: (nom.trim() || 'Vue'), th: c2.th, ph: c2.ph, r: c2.r, tx: c2.tx || 0, ty: c2.ty || 0, tz: c2.tz || 0,
-                focal: FOCAL_MM, apN: APERTURE_N, fmt: FMT, rw: RW_SET, rh: RH_SET });
-      vuesStore(o2); vueRefresh(); selVue.value = String(l2.length - 1);
-    };
+    bVueAdd.onclick = function () { rpSnap(); var i2 = vueAjoute(); if (i2 < 0) return; vueRefresh(); selVue.value = String(i2); };
     var bVueDel = mkBtn('🗑'); bVueDel.title = tr('Supprimer la vue sélectionnée');
     bVueDel.onclick = function () {
       if (selVue.value === '') return;
-      var o2 = vuesLoad(); var l2 = o2[vScn()] || [];
-      l2.splice(+selVue.value, 1); o2[vScn()] = l2; vuesStore(o2); vueRefresh();
+      vueOte(+selVue.value); vueRefresh();
     };
     vueRow.appendChild(document.createTextNode(tr('Vue')));
     vueRow.appendChild(selVue); vueRow.appendChild(bVueAdd); vueRow.appendChild(bVueDel);
@@ -1210,10 +1315,7 @@
     /* FORMATS TYPES (26/08, demande AL) : le ratio asservit la hauteur a la
        largeur (champ H grise tant qu'un format est actif) ; « Libre » rend
        les deux champs independants. Persiste (rpSave.fmt). */
-    var FMT_RATIOS = [
-      ['libre', tr('Libre'), 0], ['169', '16:9', 16 / 9], ['32', '3:2', 1.5], ['43', '4:3', 4 / 3],
-      ['a4l', tr('A4 paysage'), Math.SQRT2], ['11', '1:1', 1],
-      ['a4p', tr('A4 portrait'), 1 / Math.SQRT2], ['34', '3:4', 0.75], ['916', '9:16', 9 / 16]];
+    var FMT_RATIOS = FORMATS.map(function (f) { return [f[0], tr(f[1]), f[2]]; });
     var FMT = (RP0 && RP0.fmt) || 'libre';
     function ratioOf(id) { for (var i = 0; i < FMT_RATIOS.length; i++) { if (FMT_RATIOS[i][0] === id) return FMT_RATIOS[i][2]; } return 0; }
     var selFmt = document.createElement('select');
@@ -1325,7 +1427,9 @@
     menu.appendChild(sEl);
     menu.appendChild(mkSlider(tr('Expo'), 0.1, 2, 0.05, env.expo, function (v) { env.expo = v; rpSnap(); }));
     menu.appendChild(sAmb);
-    renderer.onProgress(function (n) { lbl.textContent = n + ' ' + tr('échantillons'); });
+    var vuUn = false;
+    function montre() { if (parti() || !host) return; overlay.style.opacity = '1'; host.style.background = '#0d0f13'; panel.style.visibility = ''; att.fin(); setTimeout(function () { var f = host && host.querySelector('#rtFond'); if (f && !parti()) f.remove(); }, 420); }
+    renderer.onProgress(function (n) { lbl.textContent = n + ' ' + tr('échantillons'); if (!vuUn) { vuUn = true; BPO_RT.carte().then(function (d) { return d.queue.onSubmittedWorkDone(); }).then(montre, montre); } });
     bPng.onclick = function () { var a = document.createElement('a'); a.download = 'BPO-rendu.png'; a.href = renderer.toPNG(); a.click(); };
     /* CRÉDITS DES DONNÉES (16/12/2026 ; 21/12/2026) : l'image téléchargée porte la mention notée au lancement (credPNG, qui
        répond une fois l'image décodée) ; sans mention, ou si la copie échoue, le téléchargement d'avant, à l'identique (dl0) */
@@ -1408,12 +1512,12 @@
         applyCam();
       }, { passive: false });
     })();
-    renderer.start();
+    att.etape('image'); renderer.start();
     if (CIEL_ATTENTE) { var pA = CIEL_ATTENTE; CIEL_ATTENTE = null; selCiel.choisir(pA); }
   }
 
   function close() {
-    window.BPO_RENDU_OUVERT = 0;
+    window.BPO_RENDU_OUVERT = 0; TOUR++; CRED_PRISE = false; if (phOte) phOte(); phFerme();
     try { if (renderer) renderer.stop(); } catch (e) {}
     /* rendre la memoire graphique : sans cela, quelques rendus suffisaient a un telephone pour couper tout l'affichage 3D */
     try { if (renderer && renderer.libere) renderer.libere(); } catch (e) {}
@@ -1421,7 +1525,7 @@
     if (host && host.parentNode) host.parentNode.removeChild(host);
     host = null;
     /* la camera a pu bouger PENDANT le rendu : resynchroniser le viewer */
-    try { if (window.WGL && WGL.render) WGL.render(); } catch (e) {}
+    try { if (window.WGL && WGL.render) WGL.render(); } catch (e) {} try { drawGizov(); } catch (e) {} phDit();
   }
 
   /* Point d'entrée global : permet à un bouton de app.html (celui qui a remplacé
@@ -1540,7 +1644,7 @@
                  : 'position:fixed;top:8px;right:8px;z-index:99998;';
     b.style.cssText = pos + 'height:var(--tbH,30px);font:600 11px system-ui;padding:0 11px;display:inline-flex;align-items:center;' +
       'border-radius:6px;border:1px solid #ff8a3d;background:rgba(255,138,61,.95);color:#151515;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.4);';
-    b.onclick = launch;
+    b.onclick = launch; b.onpointerenter = function (e) { if (e.pointerType === 'mouse') try { if (MODE === 'scene') chauffe(); } catch (er) {} };
     root.appendChild(b);
     /* petit libellé « beta » juste sous le bouton, aligné à droite */
     var bt = document.createElement('div'); bt.id = 'bpo-pt-beta'; bt.textContent = 'beta';
