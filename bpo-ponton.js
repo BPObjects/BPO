@@ -3,6 +3,8 @@
    ----------------------------------------------------------------------------
    PONT    un morceau de la route : la voie garde son profil, son axe monte par des
            rampes ; dessous, tablier, piles, culées, murs de rampe, garde-corps.
+   PONT SEUL  le même, sans route autour : il occupe tout le tracé, à plat, et se pose
+           où l'on veut (ouv : 'pontseul').
    PONTON  le même tracé (branches comprises), en lames de bois sur pieux.
    L'axe de la route (routeCenterline) porte déjà la hauteur : véhicules, tracé
    modifié en scène et vue suivent sans rien savoir de l'ouvrage.
@@ -14,18 +16,19 @@
 'use strict';
 if (typeof window === 'undefined' || window.BPO_ponton) return;
 var PENTE_MAX = .20;
+function estPont(P) { return !!P && (P.ouv === 'pont' || P.ouv === 'pontseul'); }
 function lim(v, a, b) { return Math.max(a, Math.min(b, v)); }
 var BOIS = { pin: ['Pin traité', [190, 150, 104], 'pin'], meleze: ['Mélèze', [186, 140, 98], 'meleze'], teck: ['Bois exotique', [140, 96, 64], 'teck'], gris: ['Bois grisé', [130, 120, 108], 'bois_vieilli'] };
 
 /* ==================== la hauteur de l'axe ==================== */
 /* où est le pont, en mètres le long de l'axe ; p0, p1 : pente de chaque rampe, raidie (20 % au plus) quand la place manque */
-function place(P, L) { var H = Math.max(0, P.pHaut / 100), a = lim(P.pDeb / 100, 0, Math.max(0, L - 2)), b = lim(a + P.pLon / 100, Math.min(L, a + 2), L), p = Math.max(.01, P.pPente / 100), r = function (d) { return lim(H / Math.max(d, .01), Math.min(p, PENTE_MAX), PENTE_MAX); }; return { a: a, b: b, H: H, p0: r(a), p1: r(L - b) }; }
+function place(P, L) { var H = Math.max(0, P.pHaut / 100); if (P.ouv === 'pontseul') return { a: 0, b: L, H: H, p0: 0, p1: 0 }; var a = lim(P.pDeb / 100, 0, Math.max(0, L - 2)), b = lim(a + P.pLon / 100, Math.min(L, a + 2), L), p = Math.max(.01, P.pPente / 100), r = function (d) { return lim(H / Math.max(d, .01), Math.min(p, PENTE_MAX), PENTE_MAX); }; return { a: a, b: b, H: H, p0: r(a), p1: r(L - b) }; }
 function cherche(S, s) { var i = 0; while (i < S.length - 2 && S[i + 1] < s) i++; return i; }
 function lit(S, V, s) { var i = cherche(S, s), d = S[i + 1] - S[i] || 1; return V[i] + (V[i + 1] - V[i]) * lim((s - S[i]) / d, 0, 1); }
 /* arrondit le haut et le bas des rampes ; la fenêtre se ferme aux deux bouts, qui gardent leur hauteur */
 function adoucit(Y, r) { var n = Y.length, C = [0], i, k; for (i = 0; i < n; i++) C[i + 1] = C[i] + Y[i]; return Y.map(function (v, i) { k = Math.min(r, i, n - 1 - i); return (C[i + k + 1] - C[i - k]) / (2 * k + 1); }); }
 function cote(P, S, Y) {
-  var n = S.length, o; if (P.ouv === 'ponton') return Y.map(function (y) { return y + P.nHaut / 100; }); if (P.ouv !== 'pont' || n < 3) return Y;
+  var n = S.length, o; if (P.ouv === 'ponton') return Y.map(function (y) { return y + P.nHaut / 100; }); if (!estPont(P) || n < 3) return Y;
   var L = S[n - 1], q = place(P, L), ya = lit(S, Y, q.a), yb = lit(S, Y, q.b);
   o = Y.map(function (y, i) { var s = S[i]; return s < q.a ? y + Math.max(0, q.H - (q.a - s) * q.p0) : s > q.b ? y + Math.max(0, q.H - (s - q.b) * q.p1) : ya + (yb - ya) * (s - q.a) / (q.b - q.a || 1) + q.H; });   /* entre les culées, tout droit : il franchit un creux sans y descendre */
   o = adoucit(adoucit(o, 5), 5); o.sol = Y; o.q = q; return o; }
@@ -68,18 +71,18 @@ function gardeCorps(cl, a, b, o, y, sorte, h) { if (b - a < .3 || sorte === 'auc
 
 /* ==================== le pont ==================== */
 function pont(cl, pr, q) {
-  var Y = cl && cl.baseY, z; if (!q || q.ouv !== 'pont' || !Y || !Y.q) return; z = Y.q;
-  var P = pr.P, bas = 1e9, ext = P[P.length - 1][0], yb = P[P.length - 1][1], L = cl.S[cl.n - 1], a = z.a, b = z.b, i, tg = _IFCTAG, tx = _CURTEX; P.forEach(function (p) { bas = Math.min(bas, p[1]); }); var ss = bas - q.thick / 100, tab = q.pTab / 100, prof = q.pPied / 100, haut = function (i) { return Y[i] - Y.sol[i]; };
+  var Y = cl && cl.baseY, z; if (!estPont(q) || !Y || !Y.q) return; z = Y.q;
+  var P = pr.P, bas = 1e9, ext = P[P.length - 1][0], yb = P[P.length - 1][1], L = cl.S[cl.n - 1], a = z.a, b = z.b, i, tg = _IFCTAG, tx = _CURTEX; P.forEach(function (p) { bas = Math.min(bas, p[1]); }); var ss = bas - q.thick / 100, tab = q.pTab / 100, prof = q.pPied / 100, haut = function (i) { return Y[i] - Y.sol[i]; }, seul = q.ouv === 'pontseul', pied = function (e, y1) { return seul ? Math.min(e.sol, y1) - prof : e.sol - prof; }; /* posé au ras des berges, un pont seul garde ses appuis */
   var ra = a, rb = b; for (i = cherche(cl.S, a); i >= 0 && haut(i) > .25; i--) ra = Math.min(ra, cl.S[i]); for (i = cherche(cl.S, b) + 1; i < cl.n && haut(i) > .25; i++) rb = Math.max(rb, cl.S[i]);
   var bet = function (ty) { return habille(ty, 'opbeton', [172, 172, 166], 'beton_lisse'); }, c = bet('otablier'), large = ext + .3, dt = Math.max(.5, ext - .6), db = Math.max(.4, dt - .8);
   /* la poutre du tablier, puis une longrine de chaque côté, qui porte le garde-corps */
   balaie(cl, a, b, function (e) { return [[-db, e.y + ss - tab], [db, e.y + ss - tab], [dt, e.y + ss], [-dt, e.y + ss]]; }, c);
   [-1, 1].forEach(function (k) { balaie(cl, ra, rb, function (e) { var o = [[k * ext, e.y + ss], [k * large, e.y + ss], [k * large, e.y + yb + .06], [k * ext, e.y + yb + .06]]; return o; }, c); });
   /* les culées, puis les murs des rampes */
-  c = bet('oculee'); [[a, 1], [b, -1]].forEach(function (k) { var e = en(cl, lim(k[0] + k[1] * .5, 0, L)), y1 = e.y + ss - .002, y0 = e.sol - prof; if (y1 - y0 > .2 && y1 > e.sol - .1) bloc(e, 0, ext + .2, .5, y0, y1, c, 1); });
+  c = bet('oculee'); [[a, 1], [b, -1]].forEach(function (k) { var e = en(cl, lim(k[0] + k[1] * .5, 0, L)), y1 = e.y + ss - .002, y0 = pied(e, y1); if (y1 - y0 > .2 && (seul || y1 > e.sol - .1)) bloc(e, 0, ext + .2, .5, y0, y1, c, 1); });
   [[ra, a], [b, rb]].forEach(function (k) { var u = k[0], v = k[1]; if (v - u < .5) return; balaie(cl, u, v, function (e) { var h = e.y + ss - .004; return rect(0, ext + .2, Math.min(e.sol - prof, h - .05), h); }, c, 0); });
   /* les piles */
-  if (q.pPile !== 'aucune') { c = bet('opile'); var M = partage(a, b, Math.max(2, q.pEsp / 100)); M.slice(1, -1).forEach(function (s) { var e = en(cl, s), y1 = e.y + ss - tab, y0 = e.sol - prof, h = y1 - e.sol, n, j, w, ch; if (h < .3) return; e.k = 1;
+  if (q.pPile !== 'aucune') { c = bet('opile'); var M = partage(a, b, Math.max(2, q.pEsp / 100)); M.slice(1, -1).forEach(function (s) { var e = en(cl, s), y1 = e.y + ss - tab, y0 = pied(e, y1), h = seul ? y1 - y0 : y1 - e.sol, n, j, w, ch; if (h < .3) return; e.k = 1;
       if (q.pPile === 'voile') { w = Math.max(.5, db * .85); var t = .35, u = [-e.r[1], e.r[0]], C = function (y) { return [[-w, 0], [-w + t, -t], [w - t, -t], [w, 0], [w - t, t], [-w + t, t]].map(function (g) { return [e.x + e.r[0] * g[0] + u[0] * g[1], y, e.z + e.r[1] * g[0] + u[1] * g[1]]; }); }; entre(C(y1), C(y0), c, 1); return; }
       ch = Math.min(.9, h * .3); w = db + .25; bloc(e, 0, w, .6, y1 - ch, y1, c); n = Math.max(2, Math.round(w * 2 / 4.5) + 1); for (j = 0; j < n; j++) { var o = -w + .6 + (2 * w - 1.2) * j / (n - 1), p = pt(e, o, 0); fut(p[0], p[2], Math.min(.45, w * .3), y0, y1 - ch, 16, c); } }); }
   [-1, 1].forEach(function (k) { gardeCorps(cl, ra, rb, k * (ext + .15), yb + .06, q.pGc, q.gcH / 100); }); _IFCTAG = tg; _CURTEX = tx; }
@@ -110,16 +113,16 @@ function choisit(P, id) { if (P.ouv === 'pont' && id !== 'pont') { if (avant && 
 function raide(P, v) { try { var cl = routeCenterline(), z = cl.baseY.q, m = Math.max(z.p0, z.p1) * 100; return z.H && m > v + .5 ? '→ ' + Math.round(m) + ' %' : ''; } catch (e) { return ''; } }
 function groupes(P, G) {
   try { updateDims(); } catch (e) {} /* un bouton de choix ne rafraîchit pas les cotes affichées */
-  var s = function (label, key, min, max, step, unit) { return { type: 'slider', label: label, unit: unit || 'cm', key: key, min: min, max: max, step: step }; }, t = [{ title: 'Ouvrage', fields: [{ type: 'choice', key: 'ouv', pick: function (id) { choisit(P, id); }, options: [{ id: 'route', l: 'Route' }, { id: 'pont', l: 'Pont' }, { id: 'ponton', l: 'Ponton' }] }] }], gh = s('Hauteur du garde-corps', 'gcH', 80, 140, 1);
-  if (P.ouv === 'pont') { var pe = s('Pente des rampes', 'pPente', 2, 15, .5, '%'); pe.suffix = function (v) { return raide(P, v); };
-    t.push({ title: 'Pont', fields: [s('Début du pont', 'pDeb', 0, 30000, 50), s('Longueur du pont', 'pLon', 200, 30000, 50), s('Hauteur du pont', 'pHaut', 0, 2000, 10), pe, { type: 'note', text: 'Le pont suit le tracé de la voie principale. Les rampes se raidissent si la route est trop courte.' }] },
+  var s = function (label, key, min, max, step, unit) { return { type: 'slider', label: label, unit: unit || 'cm', key: key, min: min, max: max, step: step }; }, t = [{ title: 'Ouvrage', fields: [{ type: 'choice', key: 'ouv', pick: function (id) { choisit(P, id); }, options: [{ id: 'route', l: 'Route' }, { id: 'pont', l: 'Pont sur la route' }, { id: 'pontseul', l: 'Pont seul' }, { id: 'ponton', l: 'Ponton' }] }] }], gh = s('Hauteur du garde-corps', 'gcH', 80, 140, 1);
+  if (estPont(P)) { var pe = s('Pente des rampes', 'pPente', 2, 15, .5, '%'); pe.suffix = function (v) { return raide(P, v); };
+    t.push({ title: 'Pont', fields: P.ouv === 'pontseul' ? [s('Hauteur du pont', 'pHaut', 0, 2000, 10), { type: 'note', text: 'Le pont occupe tout le tracé, sans rampes : sa longueur se règle dans « Tracé ». Posez-le où vous voulez dans la scène.' }] : [s('Début du pont', 'pDeb', 0, 30000, 50), s('Longueur du pont', 'pLon', 200, 30000, 50), s('Hauteur du pont', 'pHaut', 0, 2000, 10), pe, { type: 'note', text: 'Le pont suit le tracé de la voie principale. Les rampes se raidissent si la route est trop courte.' }] },
       { title: 'Tablier et piles', fields: [s('Épaisseur du tablier', 'pTab', 20, 300, 5), { type: 'choice', label: 'Piles', key: 'pPile', options: [{ id: 'rond', l: 'Colonnes rondes' }, { id: 'voile', l: 'Voile plein' }, { id: 'aucune', l: 'Aucune pile' }] }].concat(P.pPile === 'aucune' ? [] : [s('Espacement des piles', 'pEsp', 400, 6000, 50)]).concat([s('Fondation sous le sol', 'pPied', 0, 2000, 10)]) },
       { title: 'Garde-corps du pont', fields: [{ type: 'choice', key: 'pGc', options: [{ id: 'barreaux', l: 'À barreaux' }, { id: 'lisses', l: 'À lisses' }, { id: 'muret', l: 'Muret béton' }, { id: 'aucun', l: 'Aucun' }] }].concat(P.pGc === 'aucun' ? [] : [gh]) }); return t.concat(G); }
   if (P.ouv === 'ponton') { t.push({ title: 'Plancher du ponton', fields: [s('Largeur du ponton', 'nLarg', 60, 1000, 10), s('Hauteur du plancher', 'nHaut', -100, 600, 5), { type: 'choice', label: 'Bois', key: 'nBois', options: Object.keys(BOIS).map(function (k) { return { id: k, l: BOIS[k][0] }; }) }, { type: 'note', text: 'Une branche du réseau donne un ponton en T.' }] },
       { title: 'Pieux', fields: [s('Espacement des pieux', 'nEsp', 100, 800, 10), s('Longueur des pieux', 'nPied', 50, 1500, 10), { type: 'note', text: 'Dans le décor Bord de mer, les pieux descendent d’eux-mêmes jusqu’au fond.' }] },
       { title: 'Garde-corps du ponton', fields: [{ type: 'choice', key: 'nGc', options: [{ id: 'aucun', l: 'Aucun' }, { id: 'gauche', l: 'À gauche' }, { id: 'droite', l: 'À droite' }, { id: 'deux', l: 'Des deux côtés' }] }].concat(P.nGc === 'aucun' ? [] : [gh]) }); return t.concat(G.filter(function (g) { return g.title === 'Tracé' || g.title === 'Profil en long'; })); }
   return t.concat(G); }
-function finis(L) { var o = typeof PROUTE === 'undefined' ? '' : PROUTE.ouv; return o === 'pont' ? L.concat([{ id: 'opbeton', l: 'Béton du pont' }, { id: 'opgc', l: 'Garde-corps' }]) : o === 'ponton' ? [{ id: 'optbois', l: 'Lames' }, { id: 'optpieu', l: 'Pieux et charpente' }, { id: 'optgc', l: 'Garde-corps' }] : L; }
+function finis(L) { var o = typeof PROUTE === 'undefined' ? '' : PROUTE.ouv; return o === 'pont' || o === 'pontseul' ? L.concat([{ id: 'opbeton', l: 'Béton du pont' }, { id: 'opgc', l: 'Garde-corps' }]) : o === 'ponton' ? [{ id: 'optbois', l: 'Lames' }, { id: 'optpieu', l: 'Pieux et charpente' }, { id: 'optgc', l: 'Garde-corps' }] : L; }
 
 /* ==================== l'export IFC ==================== */
 var IFC = { otablier: ['Tablier', 'IFCSLAB', ',$,.FLOOR.'], opile: ['Piles', 'IFCCOLUMN', ',$,.COLUMN.'], oculee: ['Culees et murs de rampe', 'IFCWALL', ',$,.NOTDEFINED.'], ogc: ['Garde-corps', 'IFCRAILING', ',$,.GUARDRAIL.'], olame: ['Lames', 'IFCSLAB', ',$,.FLOOR.'], opieu: ['Pieux et charpente', 'IFCCOLUMN', ',$,.COLUMN.'] };
