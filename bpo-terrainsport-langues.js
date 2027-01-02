@@ -158,6 +158,33 @@ Filet pare-ballons|Ball-stop netting|Red parabalones|Rete parapalloni|Ballfangne
 Palissade pleine|Solid fence|Valla opaca|Palizzata piena|Geschlossener Zaun|Vedação opaca|Tömör kerítés|实心围挡|目隠しフェンス|ठोस बाड़|Сплошной забор|Суцільний паркан|سياج مصمت
 Parois de padel|Padel walls|Paredes de pádel|Pareti da padel|Padelwände|Paredes de padel|Padelfalak|板式网球围墙|パデル用壁面|पैडल की दीवारें|Стенки для падела|Стінки для падела|جدران البادل
 Balustrade et vitrage|Boards and glass|Valla y cristales|Balaustra e vetri|Bande und Schutzglas|Tabelas e vidros|Palánk és plexi|界墙与防护玻璃|ボードとガラス|बोर्ड और काँच|Борта и защитное стекло|Борти та захисне скло|الحواجز والزجاج
+Bancs de touche|Team benches|Banquillos|Panchine|Spielerbänke|Bancos de suplentes|Cserepadok|替补席|ベンチ|खिलाड़ियों की बेंचें|Скамейки запасных|Лави запасних|مقاعد البدلاء
+Bancs|Benches|Bancos|Panche|Bänke|Bancos|Padok|长凳|ベンチのみ|बेंचें|Скамейки|Лави|مقاعد
+Abris de touche|Dugout shelters|Banquillos cubiertos|Panchine coperte|Überdachte Spielerbänke|Bancos cobertos|Fedett cserepadok|带顶棚的替补席|屋根付きベンチ|छत वाली बेंचें|Крытые скамейки запасных|Криті лави запасних|مقاعد بدلاء مسقوفة
+Longueur d'un banc|Bench length|Longitud de un banquillo|Lunghezza di una panchina|Länge einer Bank|Comprimento de um banco|Egy pad hossza|单个长凳长度|ベンチ1台の長さ|एक बेंच की लंबाई|Длина одной скамейки|Довжина однієї лави|طول المقعد الواحد
+Côté des bancs|Bench side|Lado de los banquillos|Lato delle panchine|Seite der Bänke|Lado dos bancos|A padok oldala|替补席所在侧|ベンチの側|बेंचों की ओर|Сторона скамеек|Сторона лав|جهة المقاعد
+Côté de la tribune|Grandstand side|Lado de la tribuna|Lato della tribuna|Tribünenseite|Lado da bancada|A lelátó oldalán|看台一侧|スタンド側|दर्शक दीर्घा की ओर|Со стороны трибуны|З боку трибуни|جهة المدرج
+Côté opposé|Opposite side|Lado opuesto|Lato opposto|Gegenüberliegende Seite|Lado oposto|Szemközti oldal|对侧|反対側|विपरीत ओर|Противоположная сторона|Протилежний бік|الجهة المقابلة
+Couleur des bancs|Bench colour|Color de los banquillos|Colore delle panchine|Farbe der Bänke|Cor dos bancos|A padok színe|长凳颜色|ベンチの色|बेंचों का रंग|Цвет скамеек|Колір лав|لون المقاعد
+Couleur des assises|Seat colour|Color de los asientos|Colore delle sedute|Farbe der Sitzflächen|Cor dos assentos|Az ülőfelületek színe|座面颜色|座面の色|बैठने की सतह का रंग|Цвет сидений|Колір сидінь|لون سطح الجلوس
+Tribunes|Grandstands|Tribunas|Tribune|Tribünen|Bancadas|Lelátók|看台|スタンド|दर्शक दीर्घाएँ|Трибуны|Трибуни|المدرجات
+Un grand côté|One long side|Un lado largo|Un lato lungo|Eine Längsseite|Um lado comprido|Egy hosszanti oldal|一个长边|長辺の片側|एक लंबी ओर|Одна длинная сторона|Одна довга сторона|جانب طويل واحد
+Deux grands côtés|Both long sides|Los dos lados largos|I due lati lunghi|Beide Längsseiten|Os dois lados compridos|Mindkét hosszanti oldal|两个长边|長辺の両側|दोनों लंबी ओर|Обе длинные стороны|Обидві довгі сторони|الجانبان الطويلان
+Quatre côtés|All four sides|Los cuatro lados|I quattro lati|Alle vier Seiten|Os quatro lados|Mind a négy oldal|四边|四辺すべて|चारों ओर|Четыре стороны|Чотири сторони|الجوانب الأربعة
+Places|Seating|Plazas|Posti|Plätze|Lugares|Ülőhelyek|座位形式|座席|बैठने की जगह|Места|Місця|أماكن الجلوس
+Gradins|Bench tiers|Gradas|Gradoni|Sitzstufen|Degraus de bancada|Ülőlépcsők|阶梯长凳|ベンチシート|सीढ़ीदार बेंचें|Скамьи на ступенях|Лави на сходинах|مصاطب
+Sièges|Individual seats|Asientos|Seggiolini|Einzelsitze|Cadeiras|Székek|独立座椅|個別シート|अलग-अलग सीटें|Отдельные сиденья|Окремі сидіння|مقاعد فردية
+Rangs|Rows|Filas|File|Reihen|Filas|Sorok|排数|列数|कतारें|Ряды|Ряди|الصفوف
+Longueur (0 : celle du terrain)|Length (0: same as the field)|Longitud (0: la del terreno)|Lunghezza (0: quella del campo)|Länge (0: wie das Spielfeld)|Comprimento (0: o do campo)|Hossz (0: a pályáéval azonos)|长度（0：与场地相同）|長さ（0：フィールドと同じ）|लंबाई (0: मैदान जितनी)|Длина (0: как у площадки)|Довжина (0: як у майданчика)|الطول (0: بطول الملعب)
+Hauteur du premier rang|Height of the first row|Altura de la primera fila|Altezza della prima fila|Höhe der ersten Reihe|Altura da primeira fila|Az első sor magassága|第一排高度|最前列の高さ|पहली कतार की ऊँचाई|Высота первого ряда|Висота першого ряду|ارتفاع الصف الأول
+Profondeur d'un rang|Row depth|Profundidad de una fila|Profondità di una fila|Tiefe einer Reihe|Profundidade de uma fila|Egy sor mélysége|每排进深|1列の奥行き|एक कतार की गहराई|Глубина ряда|Глибина ряду|عمق الصف
+Hauteur d'un rang|Row rise|Altura de una fila|Alzata di una fila|Höhe einer Reihe|Altura de uma fila|Egy sor magassága|每排升高|1列の段差|एक कतार की ऊँचाई|Высота ряда|Висота ряду|ارتفاع الصف
+Couverture|Roof|Cubierta|Copertura|Überdachung|Cobertura|Tető|顶棚|屋根|छत|Навес|Навіс|السقف
+Couleur des gradins|Tier colour|Color de las gradas|Colore dei gradoni|Farbe der Stufen|Cor dos degraus|A lépcsők színe|阶梯颜色|段床の色|सीढ़ियों का रंग|Цвет ступеней|Колір сходин|لون المصاطب
+Couleur des sièges|Seat colour|Color de los asientos|Colore dei seggiolini|Farbe der Sitze|Cor das cadeiras|A székek színe|座椅颜色|シートの色|सीटों का रंग|Цвет сидений|Колір сидінь|لون المقاعد
+Couleur des garde-corps|Guardrail colour|Color de las barandillas|Colore dei parapetti|Farbe der Geländer|Cor dos guarda-corpos|A korlátok színe|栏杆颜色|手すりの色|रेलिंग का रंग|Цвет ограждений|Колір огороджень|لون الدرابزين
+Couleur de la couverture|Roof colour|Color de la cubierta|Colore della copertura|Farbe der Überdachung|Cor da cobertura|A tető színe|顶棚颜色|屋根の色|छत का रंग|Цвет навеса|Колір навісу|لون السقف
+{0} places assises|{0} seats|{0} plazas sentadas|{0} posti a sedere|{0} Sitzplätze|{0} lugares sentados|{0} ülőhely|{0} 个座位|座席 {0} 席|{0} बैठने की जगहें|Сидячих мест: {0}|Сидячих місць: {0}|{0} مقعد جلوس
 `;
 function pose() { try { const o = typeof I18N_ORDER7 !== 'undefined' ? I18N_ORDER7 : ['en', 'es', 'it', 'de', 'pt', 'hu', 'zh', 'ja', 'hi', 'ru', 'uk', 'ar']; for (const l of TR.trim().split('\n')) { const t = l.split('|'), fr = t.shift(); t.forEach((x, i) => { const g = o[i]; if (!g || !x) return; I18N[g] = I18N[g] || {}; if (I18N[g][fr] === undefined) I18N[g][fr] = x; }); } } catch (e) { console.warn('[terrains de sport] traductions', e); } }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pose); else pose(); addEventListener('load', pose);

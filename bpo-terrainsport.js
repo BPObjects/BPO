@@ -46,6 +46,8 @@ const BASE = { sport: 'football', long: 10500, larg: 6800, margeL: 400, margeC: 
   equip: 1, filetH: 0, colEquip: '#ffffff', colFilet: '#e6e6e6',
   clot: 'aucune', clotCotes: 'tour', clotH: 200, fondH: 600, clotDist: 0, clotPas: 250, porte: 1, porteL: 120, colClot: '#2e7d4f', colPoteau: '#2e7d4f',
   mats: 0, matH: 1200, colMat: '#9aa0a6',
+  bancs: 'aucun', bancL: 500, bancCote: 'A', colBanc: '#8f969c', colAssise: '#1f4f96',
+  trib: 'aucune', tribType: 'gradins', tribRangs: 6, tribL: 0, tribDist: 300, tribGiron: 80, tribMarche: 40, tribH0: 40, tribToit: 0, colTrib: '#b9b9b4', colSiege: '#1f4f96', colGarde: '#8f969c', colToit: '#d9dde1',
   couloirs: 8, centre: 'football', pistes: 1, enbut: 1000 };
 const VERT = { rev: 'gazon', colSol: '#3f8f3a', colZone: '#347d33', colMarge: '#2f7a33' };
 const DUR = { rev: 'resine', tonte: 'aucune', lw: 5 };
@@ -243,7 +245,7 @@ function plan(P) {
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) if ((i+j)%2) bandes.push([[x0+(x1-x0)*i/nx, z0+(z1-z0)*j/nz], [x0+(x1-x0)*(i+1)/nx, z0+(z1-z0)*j/nz], [x0+(x1-x0)*(i+1)/nx, z0+(z1-z0)*(j+1)/nz], [x0+(x1-x0)*i/nx, z0+(z1-z0)*(j+1)/nz]]); }
   const pl = { sp, a, b, w, jeu, contour, bandes, F: D.F, EQ: D.EQ, ligne: D.ligne, S: S || abs(aire(jeu)), St: abs(aire(contour)), clot: cloture(P, contour) };
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; contour.forEach(q => { x0 = min(x0, q[0]); x1 = max(x1, q[0]); z0 = min(z0, q[1]); z1 = max(z1, q[1]); }); pl.emprise = [x1-x0, z1-z0];
-  x0 = 1e9; x1 = -1e9; z0 = 1e9; z1 = -1e9; jeu.forEach(q => { x0 = min(x0, q[0]); x1 = max(x1, q[0]); z0 = min(z0, q[1]); z1 = max(z1, q[1]); }); pl.jeuDim = [x1-x0, z1-z0];
+  pl.bb = [x0, x1, z0, z1]; x0 = 1e9; x1 = -1e9; z0 = 1e9; z1 = -1e9; jeu.forEach(q => { x0 = min(x0, q[0]); x1 = max(x1, q[0]); z0 = min(z0, q[1]); z1 = max(z1, q[1]); }); pl.jeuDim = [x1-x0, z1-z0]; pl.bj = [x0, x1, z0, z1]; pl.droit = jeu.length === 4;
   if (cle) { PLANS.push({ cle, pl }); if (PLANS.length > 8) PLANS.shift(); }
   return pl;
 }
@@ -349,6 +351,73 @@ function dessineMats(P, pl) {
   return n*2;
 }
 
+/* ---- bancs de touche et tribunes : dessinés dans un repère local (u le long, v en s'éloignant du terrain, y en haut) ---- */
+/* axe 'z' : le long d'un grand côté ; axe 'x' : derrière une ligne de fond ; e : bord de départ ; s : sens qui s'éloigne ; c : centre */
+function repere(axe, e, s, c) {
+  const M = axe === 'z' ? (u, v, y) => [c+u, y, e+s*v] : (u, v, y) => [e+s*v, y, c+u], N = axe === 'z' ? n => [n[0], n[2], s*n[1]] : n => [s*n[1], n[2], n[0]];
+  const R = { q: (pts, n, m) => face(pts.map(p => M(p[0], p[1], p[2])), N(n), m), pan: (pts, m) => pan(pts.map(p => M(p[0], p[1], p[2])), m), barre: (a, b, r, m, bouts) => barre(M(a[0], a[1], a[2]), M(b[0], b[1], b[2]), r, m, bouts),
+    poteau: (u, v, r, y0, y1, m) => { const w = M(u, v, 0); cyl(w[0], w[2], r, y0, y1, m, 6); } };
+  /* pavé sans dessous */
+  R.bloc = (u0, u1, v0, v1, y0, y1, m) => { R.q([[u0, v0, y1], [u1, v0, y1], [u1, v1, y1], [u0, v1, y1]], [0, 0, 1], m); R.q([[u0, v0, y0], [u1, v0, y0], [u1, v0, y1], [u0, v0, y1]], [0, -1, 0], m); R.q([[u0, v1, y0], [u1, v1, y0], [u1, v1, y1], [u0, v1, y1]], [0, 1, 0], m);
+    R.q([[u0, v0, y0], [u0, v1, y0], [u0, v1, y1], [u0, v0, y1]], [-1, 0, 0], m); R.q([[u1, v0, y0], [u1, v1, y0], [u1, v1, y1], [u1, v0, y1]], [1, 0, 0], m); };
+  return R;
+}
+const BANC_PROF = { banc: .6, abri: 1.4 };
+/* un banc de longueur L ; rend le nombre de places */
+function dessineBanc(R, L, P, y0) {
+  const h = L/2, mB = { c: rvb(P.colBanc), ro: .45, me: .4 }, mS = { c: rvb(P.colAssise), ro: .5 }, np = max(1, Math.floor(L/.5));
+  if (P.bancs === 'abri') { const mV = { c: mele(rvb(P.colBanc), [215, 230, 238], .7), al: .3, ro: .08 }, nA = max(2, Math.round(L/2)+1);
+    R.bloc(-h, h, 0, 1.4, y0, y0+.04, { c: [150, 152, 150], ro: .9 });
+    for (let i = 0; i < nA; i++) { const u = -h+L*i/(nA-1); R.barre([u, 1.3, y0], [u, 1.3, y0+1.7], .025, mB); R.barre([u, 1.3, y0+1.7], [u, .9, y0+2], .025, mB); R.barre([u, .9, y0+2], [u, .1, y0+2.05], .025, mB, 1); }
+    [[1.3, .12], [1.3, 1.7], [.9, 2], [.1, 2.05]].forEach(q => R.barre([-h, q[0], y0+q[1]], [h, q[0], y0+q[1]], .02, mB));
+    R.pan([[-h, 1.3, y0+.12], [h, 1.3, y0+.12], [h, 1.3, y0+1.7], [-h, 1.3, y0+1.7]], mV); R.pan([[-h, 1.3, y0+1.7], [h, 1.3, y0+1.7], [h, .9, y0+2], [-h, .9, y0+2]], mV); R.pan([[-h, .9, y0+2], [h, .9, y0+2], [h, .1, y0+2.05], [-h, .1, y0+2.05]], mV);
+    [-h, h].forEach(u => R.pan([[u, .35, y0+.12], [u, 1.3, y0+.12], [u, 1.3, y0+1.7], [u, .9, y0+2], [u, .35, y0+2.03]], mV));
+    R.barre([-h, .9, y0+.36], [h, .9, y0+.36], .03, mB); const d = (L-np*.5)/2;
+    for (let j = 0; j < np; j++) { const u0 = -h+d+j*.5+.04, u1 = u0+.42; R.q([[u0, .62, y0+.44], [u1, .62, y0+.44], [u1, 1.04, y0+.44], [u0, 1.04, y0+.44]], [0, 0, 1], mS); R.q([[u0, .62, y0+.38], [u1, .62, y0+.38], [u1, .62, y0+.44], [u0, .62, y0+.44]], [0, -1, 0], mS); R.pan([[u0, 1.04, y0+.44], [u1, 1.04, y0+.44], [u1, 1.12, y0+.84], [u0, 1.12, y0+.84]], mS); }
+  } else { const nP = max(2, Math.round(L/1.6)+1);
+    for (let i = 0; i < nP; i++) { const u = -h+.12+(L-.24)*i/(nP-1); R.bloc(u-.03, u+.03, .1, .5, y0, y0+.4, mB); R.barre([u, .52, y0+.3], [u, .58, y0+.84], .02, mB, 1); }
+    R.bloc(-h, h, .06, .52, y0+.4, y0+.45, mS); R.bloc(-h, h, .53, .57, y0+.62, y0+.84, mS); }
+  return np;
+}
+/* une tribune de longueur L ; rend le nombre de places */
+function dessineTribune(R, L, P, maxi) {
+  const n = lim(Math.round(num(P.tribRangs, 6)), 1, 40), g = lim(num(P.tribGiron, 80)/100, .5, 1.2), hm = lim(num(P.tribMarche, 40)/100, .15, .6), h0 = lim(num(P.tribH0, 40)/100, .15, 3), h = L/2, D = n*g, Ht = h0+(n-1)*hm;
+  const mB = { c: rvb(P.colTrib), ro: .85 }, mS = { c: rvb(P.colSiege), ro: .5 }, mG = { c: rvb(P.colGarde), ro: .45, me: .5 }, mGv = Object.assign({}, mG, { al: .28 }), mT = { c: rvb(P.colToit), ro: .5, me: .3 };
+  for (let i = 0; i < n; i++) { const y = h0+i*hm, yb = i ? y-hm : 0, v0 = i*g, v1 = v0+g;
+    R.q([[-h, v0, yb], [h, v0, yb], [h, v0, y], [-h, v0, y]], [0, -1, 0], mB); R.q([[-h, v0, y], [h, v0, y], [h, v1, y], [-h, v1, y]], [0, 0, 1], mB);
+    [-1, 1].forEach(s => R.q([[s*h, v0, 0], [s*h, v1, 0], [s*h, v1, y], [s*h, v0, y]], [s, 0, 0], mB)); }
+  R.q([[-h, D, 0], [h, D, 0], [h, D, Ht], [-h, D, Ht]], [0, 1, 0], mB);
+  /* places : des blocs séparés par des allées d'un mètre */
+  const nb = max(1, Math.round(L/12)), al = nb > 1 ? 1 : 0, lb = (L-al*(nb-1))/nb, parRang = max(1, Math.floor(lb/.5)), places = parRang*nb*n, un = P.tribType === 'sieges' && places <= maxi, pr = min(.4, g-.12);
+  for (let i = 0; i < n; i++) { const y = h0+i*hm, va = (i+1)*g-.03-pr, vb = (i+1)*g-.03;
+    for (let k = 0; k < nb; k++) { const u0 = -h+k*(lb+al), u1 = u0+lb;
+      if (P.tribType !== 'sieges') { R.q([[u0, va, y+.42], [u1, va, y+.42], [u1, vb, y+.42], [u0, vb, y+.42]], [0, 0, 1], mS); R.q([[u0, va, y+.12], [u1, va, y+.12], [u1, va, y+.42], [u0, va, y+.42]], [0, -1, 0], mS); [u0, u1].forEach((u, j) => R.q([[u, va, y], [u, vb, y], [u, vb, y+.42], [u, va, y+.42]], [j ? 1 : -1, 0, 0], mS)); }
+      else if (un) { const d = (lb-parRang*.5)/2; for (let j = 0; j < parRang; j++) { const a = u0+d+j*.5+.04, b = a+.42; R.q([[a, va, y+.4], [b, va, y+.4], [b, vb, y+.4], [a, vb, y+.4]], [0, 0, 1], mS); R.q([[a, va, y+.32], [b, va, y+.32], [b, va, y+.4], [a, va, y+.4]], [0, -1, 0], mS); R.pan([[a, vb, y+.4], [b, vb, y+.4], [b, vb+.025, y+.78], [a, vb+.025, y+.78]], mS); } }
+      else { R.q([[u0, va, y+.4], [u1, va, y+.4], [u1, vb, y+.4], [u0, vb, y+.4]], [0, 0, 1], mS); R.q([[u0, va, y+.32], [u1, va, y+.32], [u1, va, y+.4], [u0, va, y+.4]], [0, -1, 0], mS); R.pan([[u0, vb, y+.4], [u1, vb, y+.4], [u1, vb+.025, y+.78], [u0, vb+.025, y+.78]], mS); } } }
+  /* garde-corps : au dos, sur les flancs, et devant quand le premier rang est haut */
+  if (Ht > .55) { R.pan([[-h, D, Ht], [h, D, Ht], [h, D, Ht+1.1], [-h, D, Ht+1.1]], mGv); R.barre([-h, D, Ht+1.1], [h, D, Ht+1.1], .025, mG); }
+  if (n > 1 && Ht > .55) [-h, h].forEach(u => { R.pan([[u, 0, h0], [u, D, Ht], [u, D, Ht+1.1], [u, 0, h0+1.1]], mGv); R.barre([u, 0, h0+1.1], [u, D, Ht+1.1], .025, mG, 1); R.barre([u, 0, h0], [u, 0, h0+1.1], .025, mG); R.barre([u, D, Ht], [u, D, Ht+1.1], .025, mG); });
+  if (h0 >= 1) { R.pan([[-h, 0, h0], [h, 0, h0], [h, 0, h0+1], [-h, 0, h0+1]], mGv); R.barre([-h, 0, h0+1], [h, 0, h0+1], .025, mG); }
+  /* couverture en porte-à-faux, qui monte vers le terrain */
+  if (+P.tribToit) { const vA = D+.15, vF = -.8, yr = v => Ht+2.9+(vA-v)*.12, nP = max(2, Math.round(L/6)+1);
+    for (let i = 0; i < nP; i++) { const u = -h+L*i/(nP-1); R.poteau(u, vA, .09, 0, yr(vA), mG); R.barre([u, vA, yr(vA)], [u, vF, yr(vF)], .07, mG, 1); }
+    R.pan([[-h-.3, vA+.35, yr(vA+.35)+.09], [h+.3, vA+.35, yr(vA+.35)+.09], [h+.3, vF-.1, yr(vF-.1)+.09], [-h-.3, vF-.1, yr(vF-.1)+.09]], mT); }
+  return places;
+}
+/* où poser bancs et tribunes autour du terrain ; rend { bancs, places } */
+function dessineAbords(P, pl) {
+  const cd = pl.clot ? max(0, num(P.clotDist, 0)/100) : 0, bj = pl.bj, bb = pl.bb, cx = (bj[0]+bj[1])/2, cz = (bj[2]+bj[3])/2, lj = bj[1]-bj[0], wj = bj[3]-bj[2], o = { bancs: 0, places: 0, assis: 0 };
+  const avec = P.bancs === 'banc' || P.bancs === 'abri', cote = P.bancCote === 'B' ? 'B' : 'A', prof = BANC_PROF[P.bancs] || 0, mC = max(0, num(P.margeC, 0)/100); let dehors = 0;
+  if (avec) { const dedans = pl.droit && mC >= prof+.7, s = cote === 'A' ? -1 : 1, bord = cote === 'A' ? (dedans ? bj[2] : bb[2]) : (dedans ? bj[3] : bb[3]), av = dedans ? min(mC-prof-.2, 3) : cd+(pl.clot ? .4 : .2);
+    let L = lim(num(P.bancL, 500)/100, 1, 15), esp = lim(lj*.08, 2, 8); if (2*L+esp > lj) { esp = 1; L = max(1, min(L, (lj-1)/2)); } if (!dedans) dehors = av+prof+.8-cd;
+    const y0 = dedans ? max(.002, num(P.ep, 2)/100) : 0; [-1, 1].forEach(k => { o.assis += dessineBanc(repere('z', bord+s*av, s, cx+k*(L+esp)/2), L, P, y0); o.bancs++; }); }
+  const T = P.trib, maxi = 800/(T === 'tour' ? 4 : T === 'deux' ? 2 : 1), d = max(0, num(P.tribDist, 300)/100), Lu = num(P.tribL, 0) > 0 ? max(2, num(P.tribL, 0)/100) : 0;
+  if (T === 'un' || T === 'deux' || T === 'tour') {
+    [['A', -1, bb[2]], ['B', 1, bb[3]]].slice(0, T === 'un' ? 1 : 2).forEach(c => { o.places += dessineTribune(repere('z', c[2]+c[1]*(cd+d+(avec && cote === c[0] ? dehors : 0)), c[1], cx), Lu || max(2, pl.sp === 'athle' ? 2*pl.a : lj), P, maxi); });
+    if (T === 'tour') [[-1, bb[0]], [1, bb[1]]].forEach(c => { o.places += dessineTribune(repere('x', c[1]+c[0]*(cd+d), c[0], cz), max(2, Lu ? min(Lu, wj) : wj), P, maxi); }); }
+  return o;
+}
+
 let METRE = null;
 function build() {
   const P = PO; complete(P); try { _CURTEX = null; } catch (e) {}
@@ -359,8 +428,8 @@ function build() {
   plat(pl.jeu, Y(1), mSol); const clair = { c: mele(C.Sol, [255, 255, 255], .1), ro }; pl.bandes.forEach(Q => plat(Q, Y(1.5), clair));
   pl.F.forEach(f => plat(f.p, Y(f.y), mat(f.ck)));
   if (+P.equip) { const S = outils(P, Y(1)); pl.EQ.forEach(f => f(S)); }
-  const nPot = pl.clot ? dessineCloture(P, pl.clot) : 0, nMat = dessineMats(P, pl);
-  METRE = { sport: pl.sp, jeu: pl.jeuDim, emprise: pl.emprise, S: pl.S, St: pl.St, lignes: pl.ligne, clot: pl.clot ? pl.clot.L : 0, poteaux: nPot, mats: nMat, faces: FC.length-i0 }; metreMaj();
+  const nPot = pl.clot ? dessineCloture(P, pl.clot) : 0, nMat = dessineMats(P, pl), ab = dessineAbords(P, pl);
+  METRE = { sport: pl.sp, jeu: pl.jeuDim, emprise: pl.emprise, S: pl.S, St: pl.St, lignes: pl.ligne, clot: pl.clot ? pl.clot.L : 0, poteaux: nPot, mats: nMat, bancs: ab.bancs, assis: ab.assis, places: ab.places, faces: FC.length-i0 }; metreMaj();
   const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = i0; i < FC.length; i++) for (const p of FC[i].verts) for (let k = 0; k < 3; k++) { if (p[k] < a[k]) a[k] = p[k]; if (p[k] > b[k]) b[k] = p[k]; }
   if (a[0] > b[0]) return DIMS = { w: 1, h: .1, d: 1 }; return DIMS = { w: 2*max(-a[0], b[0]), h: max(.02, b[1]), d: 2*max(-a[2], b[2]), cy: b[1]/2 };
 }
@@ -368,7 +437,8 @@ function build() {
 /* ============================ RÉGLAGES ============================ */
 const sl = (key, label, mi, ma, step, unit) => ({ type: 'slider', label, unit: unit == null ? 'cm' : unit, key, min: mi, max: ma, step: step || 1 }), chx = (key, label, options, pick) => ({ type: 'choice', label, key, options: options.map(o => ({ id: o[0], l: o[1] })), pick }), coul = (key, label) => ({ type: 'color', key, label });
 const fr = v => (Math.round(v*10)/10).toString().replace('.', ',');
-function metreMaj() { const e = document.getElementById('tsMetre'); if (!e || !METRE) return; const M = METRE, k = M.clot ? 'Aire de jeu {0} × {1} m · emprise {2} × {3} m · {4} m de lignes · {5} m de clôture' : 'Aire de jeu {0} × {1} m · emprise {2} × {3} m · {4} m de lignes', v = [fr(M.jeu[0]), fr(M.jeu[1]), fr(M.emprise[0]), fr(M.emprise[1]), Math.round(M.lignes), Math.round(M.clot)]; try { tplText(e, k, v); } catch (x) { e.textContent = k.replace(/\{(\d)\}/g, (_, i) => v[i]); } }
+function metreMaj() { const e = document.getElementById('tsMetre'); if (!e || !METRE) return; const M = METRE, k = M.clot ? 'Aire de jeu {0} × {1} m · emprise {2} × {3} m · {4} m de lignes · {5} m de clôture' : 'Aire de jeu {0} × {1} m · emprise {2} × {3} m · {4} m de lignes', v = [fr(M.jeu[0]), fr(M.jeu[1]), fr(M.emprise[0]), fr(M.emprise[1]), Math.round(M.lignes), Math.round(M.clot)]; try { tplText(e, k, v); } catch (x) { e.textContent = k.replace(/\{(\d)\}/g, (_, i) => v[i]); }
+  const p = document.getElementById('tsPlaces'); if (p) { const kp = '{0} places assises', vp = [M.places]; try { tplText(p, kp, vp); } catch (x) { p.textContent = kp.replace('{0}', vp[0]); } } }
 function buildUI() {
   const P = PO; complete(P); const g = [], add = (title, L) => { L = L.filter(Boolean); if (L.length) g.push({ title, fields: L }); }, sp = sportDe(P.sport)[0], rev = REVS[P.rev] || REVS.gazon, cl = P.clot !== 'aucune';
   g.push({ fields: [chx('sport', 'Sport', SPORTS.map(s => [s[0], s[1]]), id => Object.assign(P, preset(id))), { type: 'note', text: '<span id="tsMetre"></span>' }] });
@@ -391,6 +461,11 @@ function buildUI() {
     cl && sl('clotH', 'Hauteur de la clôture', 50, 1000, 5), cl && sl('fondH', 'Hauteur derrière les buts (0 : la même)', 0, 1200, 10), cl && sl('clotDist', 'Écart au bord du terrain', 0, 1000, 5), cl && sl('clotPas', 'Entraxe des poteaux', 50, 600, 5),
     cl && chx('porte', 'Portillons', [[0, 'Sans'], [1, 'Un'], [2, 'Deux']]), cl && +P.porte > 0 && sl('porteL', 'Largeur des portillons', 60, 500, 5), cl && coul('colClot', 'Couleur de la clôture'), cl && coul('colPoteau', 'Couleur des poteaux'), cl && +P.fondH > +P.clotH && coul('colFilet', 'Couleur du filet pare-ballons')]);
   add('Éclairage', [chx('mats', 'Mâts d’éclairage', [[0, 'Sans'], [4, '4 mâts'], [6, '6 mâts'], [8, '8 mâts']]), +P.mats > 0 && sl('matH', 'Hauteur des mâts', 300, 3500, 10), +P.mats > 0 && coul('colMat', 'Couleur des mâts')]);
+  const bn = P.bancs === 'banc' || P.bancs === 'abri', tr = P.trib === 'un' || P.trib === 'deux' || P.trib === 'tour';
+  add('Bancs de touche', [chx('bancs', 'Bancs de touche', [['aucun', 'Sans'], ['banc', 'Bancs'], ['abri', 'Abris de touche']]), bn && sl('bancL', 'Longueur d’un banc', 100, 1500, 10), bn && chx('bancCote', 'Côté des bancs', [['A', 'Côté de la tribune'], ['B', 'Côté opposé']]), bn && coul('colBanc', 'Couleur des bancs'), bn && coul('colAssise', 'Couleur des assises')]);
+  add('Tribunes', [chx('trib', 'Tribunes', [['aucune', 'Sans'], ['un', 'Un grand côté'], ['deux', 'Deux grands côtés'], ['tour', 'Quatre côtés']]), tr && chx('tribType', 'Places', [['gradins', 'Gradins'], ['sieges', 'Sièges']]), tr && { type: 'note', text: '<span id="tsPlaces"></span>' },
+    tr && sl('tribRangs', 'Rangs', 1, 40, 1, ''), tr && sl('tribL', 'Longueur (0 : celle du terrain)', 0, 20000, 10), tr && sl('tribDist', 'Écart au bord du terrain', 0, 2000, 10), tr && sl('tribGiron', 'Profondeur d’un rang', 50, 120, 1), tr && sl('tribMarche', 'Hauteur d’un rang', 15, 60, 1), tr && sl('tribH0', 'Hauteur du premier rang', 15, 300, 5),
+    tr && chx('tribToit', 'Couverture', [[0, 'Sans'], [1, 'Avec']]), tr && coul('colTrib', 'Couleur des gradins'), tr && coul('colSiege', 'Couleur des sièges'), tr && coul('colGarde', 'Couleur des garde-corps'), tr && +P.tribToit && coul('colToit', 'Couleur de la couverture')]);
   buildObjUI(PO, g, buildUI); metreMaj();
 }
 const nom = () => sportDe(PO.sport)[2]+' BPO';
