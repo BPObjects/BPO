@@ -154,6 +154,33 @@ Seconde couleur|Second colour|Segundo color|Secondo colore|Zweite Farbe|Segunda 
 Kaki|Khaki|Caqui|Cachi|Khaki|Caqui|Khaki|卡其色|カーキ|ख़ाकी|Хаки|Хакі|كاكي
 Sable|Sand|Arena|Sabbia|Sand|Areia|Homok|沙色|サンド|रेतीला|Песочный|Пісочний|رملي
 Turquoise|Turquoise|Turquesa|Turchese|Türkis|Turquesa|Türkiz|青绿色|ターコイズ|फ़िरोज़ी|Бирюзовый|Бірюзовий|فيروزي
+Feux d’artifice|Fireworks|Fuegos artificiales|Fuochi d'artificio|Feuerwerk|Fogo de artifício|Tűzijáték|烟花|花火|आतिशबाज़ी|Фейерверк|Феєрверк|ألعاب نارية
+Bouquet final|Grand finale|Traca final|Gran finale|Großes Finale|Grande final|Nagy finálé|终场齐放|フィナーレ|भव्य समापन|Большой финал|Великий фінал|الختام الكبير
+Pivoine|Peony|Peonía|Peonia|Päonie|Peónia|Bazsarózsa|牡丹|牡丹|पियोनी|Пион|Півонія|فاوانيا
+Chrysanthème|Chrysanthemum|Crisantemo|Crisantemo|Chrysantheme|Crisântemo|Krizantém|菊花|菊|गुलदाउदी|Хризантема|Хризантема|أقحوان
+Bleu, blanc, rouge|Blue, white, red|Azul, blanco, rojo|Blu, bianco, rosso|Blau, Weiß, Rot|Azul, branco, vermelho|Kék, fehér, piros|蓝白红|青・白・赤|नीला, सफ़ेद, लाल|Сине-бело-красный|Синьо-біло-червоний|أزرق وأبيض وأحمر
+Saule doré|Golden willow|Sauce dorado|Salice dorato|Goldene Weide|Salgueiro dourado|Arany fűz|金柳|金の柳|सुनहरा विलो|Золотая ива|Золота верба|صفصاف ذهبي
+Saule|Willow|Sauce|Salice|Weide|Salgueiro|Fűz|柳|柳|विलो|Ива|Верба|صفصاف
+Palmier|Palm|Palmera|Palma|Palme|Palmeira|Pálma|棕榈|椰子|ताड़|Пальма|Пальма|نخلة
+Anneaux|Rings|Anillos|Anelli|Ringe|Anéis|Gyűrűk|光环|リング|छल्ले|Кольца|Кільця|حلقات
+Anneau|Ring|Anillo|Anello|Ring|Anel|Gyűrű|圆环|リング|छल्ला|Кольцо|Кільце|حلقة
+Cœurs|Hearts|Corazones|Cuori|Herzen|Corações|Szívek|爱心|ハート|दिल|Сердца|Серця|قلوب
+Cœur|Heart|Corazón|Cuore|Herz|Coração|Szív|心形|ハート|दिल|Сердце|Серце|قلب
+Scintillant|Glittering|Centelleante|Scintillante|Glitzernd|Cintilante|Csillogó|闪烁|きらめき|झिलमिल|Мерцающий|Мерехтливий|متلألئ
+Mélange|Mixed|Mezcla|Misto|Gemischt|Mistura|Vegyes|混合|ミックス|मिश्रित|Смесь|Суміш|مزيج
+Fontaine|Fountain|Fuente|Fontana|Fontäne|Fonte|Szökőkút|喷泉|噴水|फव्वारा|Фонтан|Фонтан|نافورة
+Chandelles romaines|Roman candles|Candelas romanas|Candele romane|Römische Lichter|Velas romanas|Római gyertyák|罗马烛光|乱玉|रोमन कैंडल|Римские свечи|Римські свічки|شموع رومانية
+Soleil tournant|Catherine wheel|Rueda de fuego|Girandola|Feuerrad|Roda de fogo|Tűzkerék|旋转烟花|回転花火|चक्री|Огненное колесо|Вогняне колесо|عجلة نارية
+Multicolore|Multicolour|Multicolor|Multicolore|Mehrfarbig|Multicolor|Többszínű|多彩|多色|बहुरंगी|Разноцветный|Різнобарвний|متعدد الألوان
+Or|Gold|Oro|Oro|Gold|Ouro|Arany|金色|金|सुनहरा|Золото|Золото|ذهبي
+Argent|Silver|Plata|Argento|Silber|Prata|Ezüst|银色|銀|चाँदी|Серебро|Срібло|فضي
+Couleurs|Colours|Colores|Colori|Farben|Cores|Színek|颜色|色|रंग|Цвета|Кольори|الألوان
+Cadence de tir|Firing rate|Cadencia de disparo|Cadenza di lancio|Schussfolge|Cadência de tiro|Lövésütem|发射频率|打ち上げ間隔|दागने की गति|Темп стрельбы|Темп пострілів|معدل الإطلاق
+Bombes par salve|Shells per salvo|Carcasas por salva|Bombe per salva|Bomben pro Salve|Bombas por salva|Bombák sortüzenként|每轮发数|一斉の発数|प्रति बौछार गोले|Залпов за раз|Зарядів за залп|قذائف في كل دفعة
+Hauteur d’éclatement|Burst height|Altura de explosión|Altezza di scoppio|Explosionshöhe|Altura de explosão|Robbanási magasság|爆开高度|開花の高さ|फटने की ऊँचाई|Высота разрыва|Висота розриву|ارتفاع الانفجار
+Diamètre des bouquets|Burst diameter|Diámetro de las explosiones|Diametro degli scoppi|Durchmesser der Effekte|Diâmetro das explosões|Robbanás átmérője|花径|花の直径|फैलाव का व्यास|Диаметр разрыва|Діаметр розриву|قطر الانفجار
+Largeur du spectacle|Show width|Ancho del espectáculo|Larghezza dello spettacolo|Breite der Show|Largura do espetáculo|Műsor szélessége|表演宽度|ショーの幅|प्रदर्शन की चौड़ाई|Ширина шоу|Ширина шоу|عرض العرض
+Vitesse|Speed|Velocidad|Velocità|Geschwindigkeit|Velocidade|Sebesség|速度|速さ|गति|Скорость|Швидкість|السرعة
 `;
 function pose() { try { const o = typeof I18N_ORDER7 !== 'undefined' ? I18N_ORDER7 : ['en','es','it','de','pt','hu','zh','ja','hi','ru','uk','ar']; for (const l of TR.trim().split('\n')) { const [fr, ...t] = l.split('|'); t.forEach((x, i) => { const g = o[i]; if (!g) return; I18N[g] = I18N[g] || {}; if (I18N[g][fr] === undefined) I18N[g][fr] = x; }); } } catch (e) { console.warn('[feu] traductions', e); } }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pose); else pose(); addEventListener('load', pose);
