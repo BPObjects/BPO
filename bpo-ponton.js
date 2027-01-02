@@ -40,9 +40,18 @@ function coteBr(P, Y, suit) { return P.ouv === 'ponton' && !suit ? Y.map(functio
 function en(cl, s) { var i = cherche(cl.S, s), t = lim((s - cl.S[i]) / (cl.S[i + 1] - cl.S[i] || 1), 0, 1), m = function (a, b) { return a + (b - a) * t; }, A = cl.pts[i], B = cl.pts[i + 1], a = cl.rp[i], b = cl.rp[i + 1], r = [m(a[0], b[0]), m(a[1], b[1])], l = Math.hypot(r[0], r[1]) || 1;
   return { x: m(A[0], B[0]), z: m(A[1], B[1]), y: m(cl.baseY[i], cl.baseY[i + 1]), r: [r[0] / l, r[1] / l], k: cl.sc ? m(cl.sc[i], cl.sc[i + 1]) : 1, sol: cl.baseY.sol ? m(cl.baseY.sol[i], cl.baseY.sol[i + 1]) : 0 }; }
 function pt(e, o, y) { return [e.x + e.r[0] * o * e.k, y, e.z + e.r[1] * o * e.k]; }
+/* le fil du bois court dans la longueur de la pièce (demande d'AL, 02/01/2027 : il était vertical sur les longerons).
+   FIL : { d: sens de la pièce, o: origine, s: départ le long, t: départ en travers } ; nul = placage ordinaire.
+   COUCHE : les images de bois dont le fil est horizontal, relevées sur data/textures ; les autres l'ont vertical. */
+var FIL = null, COUCHE = /^(pbr_planches|pbr_terrasse_bois|pbr_parquet_lames|sapin|meleze|chene_fonce|noyer|teck|ebene|bois_brule)$/;
+function fil(V, n) { var d = FIL.d, c, l, f = FC[FC.length - 1]; if (!f.tex || typeof texPlanarUV !== 'function' || Math.abs(n[0] * d[0] + n[1] * d[1] + n[2] * d[2]) > .7) return; /* le bout de la pièce garde le placage ordinaire */
+  c = [n[1] * d[2] - n[2] * d[1], n[2] * d[0] - n[0] * d[2], n[0] * d[1] - n[1] * d[0]]; l = Math.hypot(c[0], c[1], c[2]) || 1;
+  f.uv = V.map(function (p) { var q = [p[0] - FIL.o[0], p[1] - FIL.o[1], p[2] - FIL.o[2]], a = (FIL.t || 0) + (q[0] * c[0] + q[1] * c[1] + q[2] * c[2]) / l, b = (FIL.s || 0) + q[0] * d[0] + q[1] * d[1] + q[2] * d[2]; return texPlanarUV(COUCHE.test(f.tex) ? [b, a, 0] : [a, b, 0], [0, 0, 1], f.tex); }); }
+var BOISE = false; /* la pièce en cours est en bois : posé par habille() */
+function versLe(d, o, s, t) { FIL = BOISE ? { d: d, o: o, s: s, t: t } : null; }
 /* face plate, normale tournée à l'opposé du point c */
 function dos(V, c, col) { var i, n = [0, 0, 0], m = [0, 0, 0], l; for (i = 0; i < V.length; i++) { var a = V[i], b = V[(i + 1) % V.length]; n[0] += (a[1] - b[1]) * (a[2] + b[2]); n[1] += (a[2] - b[2]) * (a[0] + b[0]); n[2] += (a[0] - b[0]) * (a[1] + b[1]); m[0] += a[0]; m[1] += a[1]; m[2] += a[2]; }
-  l = Math.hypot(n[0], n[1], n[2]); if (l < 1e-9) return; if (n[0] * (m[0] / V.length - c[0]) + n[1] * (m[1] / V.length - c[1]) + n[2] * (m[2] / V.length - c[2]) < 0) l = -l; face(V, [n[0] / l, n[1] / l, n[2] / l], col); }
+  l = Math.hypot(n[0], n[1], n[2]); if (l < 1e-9) return; if (n[0] * (m[0] / V.length - c[0]) + n[1] * (m[1] / V.length - c[1]) + n[2] * (m[2] / V.length - c[2]) < 0) l = -l; n = [n[0] / l, n[1] / l, n[2] / l]; face(V, n, col); if (FIL) fil(V, n); }
 function centre(L) { var c = [0, 0, 0]; L.forEach(function (p) { c[0] += p[0] / L.length; c[1] += p[1] / L.length; c[2] += p[2] / L.length; }); return c; }
 /* solide entre deux contours de même nombre de points ; pied : le second est un dessous que le décor peut prolonger */
 function entre(A, B, col, pied, nu) { var c = centre(A.concat(B)), i, n = A.length, t; for (i = 0; i < n; i++) { var j = (i + 1) % n; dos([A[i], A[j], B[j], B[i]], c, col); } if (!nu || nu === 2) dos(A, c, col); if (!nu || nu === 1) { t = _IFCTAG; if (pied) _IFCTAG = { ty: t.ty, pied: 1 }; dos(B, c, col); _IFCTAG = t; } }
@@ -51,15 +60,15 @@ function stations(cl, a, b, max) { var S = cl.S, L = [a], i, g = 0, d = a, t, u,
   for (i = 1; i < cl.n - 1; i++) { if (S[i] <= a + .02 || S[i] >= b - .02) continue; p = cl.pts[i - 1]; u = cl.pts[i]; v = cl.pts[i + 1]; t = Math.atan2((u[0] - p[0]) * (v[1] - u[1]) - (u[1] - p[1]) * (v[0] - u[0]), (u[0] - p[0]) * (v[0] - u[0]) + (u[1] - p[1]) * (v[1] - u[1])); h = Math.abs((cl.baseY[i + 1] - cl.baseY[i]) / (S[i + 1] - S[i] || 1) - (cl.baseY[i] - cl.baseY[i - 1]) / (S[i] - S[i - 1] || 1)); g += Math.abs(t) + h; if (g > .025 || S[i] - d >= max) { L.push(S[i]); d = S[i]; g = 0; } }
   L.push(b); return L; }
 /* balaie une section le long de l'axe ; sec(e) rend ses points [écart, hauteur absolue] */
-function balaie(cl, a, b, sec, col, pied, max) { if (b - a < .03) return; var L = stations(cl, a, b, max).map(function (s) { var e = en(cl, s); return sec(e).map(function (p) { return pt(e, p[0], p[1]); }); }), i, k, n = L[0].length;
-  for (i = 0; i < L.length - 1; i++) { var A = L[i], B = L[i + 1], c = centre(A.concat(B)); for (k = 0; k < n; k++) { var j = (k + 1) % n, t = _IFCTAG, V = [A[k], A[j], B[j], B[k]]; if (pied === k) _IFCTAG = { ty: t.ty, pied: 1 }; dos(V, c, col); _IFCTAG = t; } }
-  dos(L[0], centre(L[1]), col); dos(L[L.length - 1], centre(L[L.length - 2]), col); }
+function balaie(cl, a, b, sec, col, pied, max) { if (b - a < .03) return; var T = stations(cl, a, b, max), E = T.map(function (s) { var e = en(cl, s); return [e.x, e.y, e.z]; }), L = T.map(function (s) { var e = en(cl, s); return sec(e).map(function (p) { return pt(e, p[0], p[1]); }); }), i, k, n = L[0].length;
+  for (i = 0; i < L.length - 1; i++) { var A = L[i], B = L[i + 1], c = centre(A.concat(B)), g = [E[i + 1][0] - E[i][0], E[i + 1][1] - E[i][1], E[i + 1][2] - E[i][2]], lg = Math.hypot(g[0], g[1], g[2]) || 1; versLe([g[0] / lg, g[1] / lg, g[2] / lg], E[i], T[i]); for (k = 0; k < n; k++) { var j = (k + 1) % n, t = _IFCTAG, V = [A[k], A[j], B[j], B[k]]; if (pied === k) _IFCTAG = { ty: t.ty, pied: 1 }; dos(V, c, col); _IFCTAG = t; } }
+  FIL = null; dos(L[0], centre(L[1]), col); dos(L[L.length - 1], centre(L[L.length - 2]), col); }
 function rect(o, w, y0, y1) { return [[o - w, y0], [o + w, y0], [o + w, y1], [o - w, y1]]; }
 /* bloc droit posé en travers de l'axe : demi-largeur w autour de l'écart o, demi-épaisseur t le long de l'axe */
-function bloc(e, o, w, t, y0, y1, col, pied, nu) { var u = [-e.r[1], e.r[0]], c = function (y) { return [[-w, -t], [w, -t], [w, t], [-w, t]].map(function (q) { var p = pt(e, o, y); return [p[0] + e.r[0] * q[0] + u[0] * q[1], y, p[2] + e.r[1] * q[0] + u[1] * q[1]]; }); }; entre(c(y1), c(y0), col, pied, nu); }
-function fut(x, z, r, y0, y1, n, col) { var c = function (y) { var L = [], i; for (i = 0; i < n; i++) { var a = (i + .5) / n * 2 * Math.PI; L.push([x + r * Math.cos(a), y, z + r * Math.sin(a)]); } return L; }; entre(c(y1), c(y0), col, 1); }
+function bloc(e, o, w, t, y0, y1, col, pied, nu) { var g = Math.abs(y1 - y0) > 2 * w; versLe(g ? [0, 1, 0] : [e.r[0], 0, e.r[1]], [e.x, e.y, e.z], g ? 0 : e.x + e.z, e.x - e.z); var u = [-e.r[1], e.r[0]], c = function (y) { return [[-w, -t], [w, -t], [w, t], [-w, t]].map(function (q) { var p = pt(e, o, y); return [p[0] + e.r[0] * q[0] + u[0] * q[1], y, p[2] + e.r[1] * q[0] + u[1] * q[1]]; }); }; entre(c(y1), c(y0), col, pied, nu); FIL = null; }
+function fut(x, z, r, y0, y1, n, col) { var c = function (y) { var L = [], i; for (i = 0; i < n; i++) { var a = (i + .5) / n * 2 * Math.PI; L.push([x + r * Math.cos(a), y, z + r * Math.sin(a)]); } return L; }; versLe([0, 1, 0], [x, y1, z], x + z, x - z); entre(c(y1), c(y0), col, 1); FIL = null; }
 function partage(a, b, pas) { var n = Math.max(1, Math.ceil((b - a) / pas - 1e-6)), L = [], i; for (i = 0; i <= n; i++) L.push(a + (b - a) * i / n); return L; }
-function habille(ty, cle, nat, tex) { _IFCTAG = { ty: ty }; _CURTEX = ftex(cle, tex); return fcol(cle, nat); }
+function habille(ty, cle, nat, tex) { BOISE = /^opt/.test(cle); _IFCTAG = { ty: ty }; _CURTEX = ftex(cle, tex); return fcol(cle, nat); }
 
 /* ==================== les garde-corps ==================== */
 function gardeCorps(cl, a, b, o, y, sorte, h) { if (b - a < .3 || sorte === 'aucun') return; var col, Y = function (e) { return e.y + y; }, R = function (w, y0, y1, max) { balaie(cl, a, b, function (e) { return rect(o, w, Y(e) + y0, Y(e) + y1); }, col, null, max); }, P = function (L, w, t, y1, nu) { L.forEach(function (s) { var e = en(cl, s); bloc(e, o, w, t, Y(e), Y(e) + y1, col, 0, nu || 2); }); };
@@ -98,7 +107,8 @@ function ponton(R) {
   R.forEach(function (cl, ti) { var L = cl.S[cl.n - 1], n = Math.max(1, Math.round(L / pas)), w = L / n, i, k; aire += L * 2 * h;
     c = habille('olame', 'optbois', B[1], B[2]);
     for (i = 0; i < n; i++) { var e = en(cl, i * w + .004), f = en(cl, (i + 1) * w - .004), g = [-h, h]; if (ti) { var N = 16, d = -1, der = -1; for (k = 0; k <= N; k++) { var o = -h + 2 * h * k / N, p = pt(e, o, 0), r = pt(f, o, 0); if (!pris(ti, p[0], p[2], h) && !pris(ti, r[0], r[2], h)) { if (d < 0) d = k; der = k; } } if (d < 0 || der - d < 1) continue; g = [-h + 2 * h * d / N, -h + 2 * h * der / N]; }
-      entre([pt(e, g[0], e.y), pt(e, g[1], e.y), pt(f, g[1], f.y), pt(f, g[0], f.y)], [pt(e, g[0], e.y - .04), pt(e, g[1], e.y - .04), pt(f, g[1], f.y - .04), pt(f, g[0], f.y - .04)], c); }
+      versLe([e.r[0], 0, e.r[1]], [e.x, e.y, e.z], 0, i * w);
+      entre([pt(e, g[0], e.y), pt(e, g[1], e.y), pt(f, g[1], f.y), pt(f, g[0], f.y)], [pt(e, g[0], e.y - .04), pt(e, g[1], e.y - .04), pt(f, g[1], f.y - .04), pt(f, g[0], f.y - .04)], c); FIL = null; }
     /* départ d'une branche : la charpente commence au bord de la voie qui la porte */
     var a0 = 0, b0 = L; if (ti) { var A = function (s) { var e = en(cl, s); return pris(ti, e.x, e.z, h); }; while (a0 < L && A(a0)) a0 += .1; while (b0 > a0 && A(b0)) b0 -= .1; if (b0 - a0 < .4) return; }
     c = habille('opieu', 'optpieu', [112, 92, 70], 'bois_vieilli'); var ob = h - .14, O = h > .9 ? [-ob, 0, ob] : [-ob, ob]; O.forEach(function (o) { balaie(cl, a0, b0, function (e) { return rect(o, .04, e.y - .24, e.y - .042); }, c); });
