@@ -99,6 +99,7 @@ const GROS_COL    = "gros";
 const GROS_ACTIF  = true;                  /* (26/09) false = RETOUR ARRIÈRE SÛR (« étape 0 ») : `gros` ni lu ni écrit, grosses clés écartées mais jamais réécrites. Ne JAMAIS republier l'ancien bpo-sync.js à la place. */
 const BASE_KEY    = "BPO_SYNC_BASE_v1";    /* { u: uid, k: {clé: empreinte de la dernière version commune}, e: {clé: [empreintes envoyées d'ici]}, l: délai de lecture complète,
                                               (28/09) i: {clé: {h: k[clé], m: {id: empreinte de l'élément}}}, j: {clé: {id: [empreintes d'éléments envoyées d'ici]}} } */
+const PROPRIO_KEY = "BPO_SYNC_PROPRIO_v1"; /* (02/01/2027) { u: uid, a: session anonyme } : à qui est l'atelier de ce navigateur (voir rattache) */
 const AVIS_KEY    = "BPO_SYNC_AVIS";       /* (28/09) sessionStorage : conflits annoncés juste avant un rechargement, réannoncés après */
 const DATA_MAX    = 4000000;               /* octets ~UTF-8 de `data`  (CHECK workspaces_data_size < 4 194 304) */
 const GROS_MAX    = 15000000;              /* octets ~UTF-8 de `gros`  (CHECK workspaces_gros_size < 16 777 216) */
@@ -1300,18 +1301,48 @@ export function startSync(sb){
     if(Array.isArray(av) && av.length) annonce(av);
   }catch(e){}
 
+  /* (02/01/2027, revue de code) L'atelier local n'était rattaché à aucun compte : A se déconnectait, B (ou la session
+     d'essai ouverte ensuite) se connectait sur le même navigateur, et la fusion versait l'atelier de A dans le compte
+     de B. On note donc à qui est l'atelier. Un AUTRE utilisateur après un compte réel : l'atelier local part en copie de
+     sauvetage (« clé #compte-xxxxxxxx »), puis la page est rechargée sur un atelier vide que le compte remplit. Après une
+     session d'essai anonyme, rien ne change : son travail entre dans le compte qui se connecte, comme avant. Sans note
+     (navigateur d'avant ce correctif), l'atelier est adopté par la session en cours. Copie refusée faute de place : rien
+     n'est retiré et la synchronisation s'arrête pour cette session. Rend false si le tirage ne doit pas partir. */
+  function rattache(user){
+    const uid = user.id, anon = !!user.is_anonymous;
+    let p = null; try{ p = JSON.parse(RAW.get(PROPRIO_KEY)); }catch(e){}
+    const autre = !!(p && typeof p === "object" && p.u && p.u !== uid && !p.a);
+    if(autre){
+      const nom = " #compte-" + String(p.u).slice(0, 8);
+      for(const k in KEYS){
+        const v = RAW.get(k);
+        if(v !== null && !rescue(k + nom, v, "atelier d'un autre compte (« " + k + " ») mis de côté")){
+          S.disabled = true;
+          warn("atelier d'un autre compte sur ce navigateur, et pas la place de le mettre de côté — synchronisation arrêtée pour cette session.");
+          return false;
+        }
+      }
+      for(const k in KEYS) RAW.remove(k);
+      RAW.remove(META_KEY); RAW.remove(BASE_KEY);
+    }
+    try{ RAW.set(PROPRIO_KEY, JSON.stringify({ u: uid, a: anon })); }catch(e){}
+    if(autre){ log("atelier d'un autre compte mis en copie de sauvetage — rechargement."); location.reload(); return false; }
+    return true;
+  }
+
   /* ---- démarrage + suivi de session (conversion anonyme, changement de compte) ---- */
   (async () => {
     try{
       const { data:{ session } } = await sb.auth.getSession();
       if(!session){ log("pas de session — synchronisation en attente."); return; }
       S.uid = session.user.id;
+      if(!rattache(session.user)) return;
       await pull();
     }catch(e){ warn("démarrage impossible (" + (e && e.message) + ")."); }
   })();
   sb.auth.onAuthStateChange((_e, s) => {
     const uid = s && s.user ? s.user.id : null;
-    if(uid && uid !== S.uid){ S.uid = uid; S.dirty.clear(); S.lu = false; S.server = {}; S.gros = {}; S.serverStamp = null; S.dataDouteuse = false; S.essais = 0; pull(); }
+    if(uid && uid !== S.uid){ S.uid = uid; S.dirty.clear(); S.lu = false; S.server = {}; S.gros = {}; S.serverStamp = null; S.dataDouteuse = false; S.essais = 0; if(rattache(s.user)) pull(); }
   });
 
   /* diagnostic console : BPO_SYNC.pull() / .flush() / .status() */
