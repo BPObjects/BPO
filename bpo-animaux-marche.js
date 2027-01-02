@@ -36,6 +36,7 @@ var ALLURES = {
   pas:   { d: .64, o: [0, .75, .5, .25], leve: .16, bal: .010, tan: .010, cou: .055, tour: 2 },
   trot:  { d: .44, o: [0, .5, .5, 0],    leve: .24, bal: .030, tan: .008, cou: .012, tour: 2 },
   galop: { d: .27, o: [0, .42, .10, .54], leve: .30, bal: .045, tan: .050, cou: .070, tour: 1 },
+  rampe: { d: .64, o: [0, .55, .5, .05], leve: .20, bal: .008, tan: 0, cou: 0, tour: 2 }, /* alligator : pattes en diagonale, corps qui ondule */
   marche: { d: .60, o: [0, .75, .5, .25], leve: .12, bal: .016, tan: 0, cou: 0, tour: 2 } }; /* oiseaux : deux pattes */
 
 /* ce que tous les animaux a os ont en commun : os, influences compactees, hauteur */
@@ -47,10 +48,10 @@ function socle(t, e, opt) {
   var sk = e.skin, deb = new Uint32Array(t.nv + 1), O = [], W = [], v, k; for (v = 0; v < t.nv; v++) { var s = 0; for (k = 0; k < 4; k++) s += sk[v * 8 + 4 + k]; for (k = 0; k < 4; k++) if (sk[v * 8 + 4 + k]) { O.push(sk[v * 8 + k] * 12); W.push(sk[v * 8 + 4 + k] / (s || 1)); } deb[v + 1] = O.length; } t.deb = deb; t.iO = new Uint16Array(O); t.iW = new Float32Array(W);
   t.haut = 0; for (v = 1; v < e.posR.length; v += 3) t.haut = Math.max(t.haut, e.posR[v]); }
 function patteDe(t, nom, j) { var os = t.os; var c = nom.slice(-2), av = nom[1] === 'v', p = av ? 'av' : 'ar', q = av ? [1, 2, 3, 4, 5] : [0, 1, 2, 3, 4], I = q.map(function (x) { return x ? t.i[p + x + c] : -1; }), A = I.map(function (x) { return x < 0 ? null : os[x].a; }), J = { j: j, av: av, g: c === '.G' ? 1 : -1, ep: I[0], h: I[1], k: I[2], m: I[3], d: I[4], A: A };
-    J.l1 = long(moins(A[2], A[1])); J.l2 = long(moins(A[3], A[2])); J.met = moins(A[3], A[4]); J.y0 = A[4][1]; J.x0 = A[4][0]; J.z0 = A[4][2]; J.d1 = unit(moins(A[2], A[1])); J.d2 = unit(moins(A[3], A[2]));
+    J.l1 = long(moins(A[2], A[1])); J.l2 = long(moins(A[3], A[2])); J.met = moins(A[3], A[4]); J.lim = Math.min(.9998, Math.max(.994, long(moins(A[3], A[1])) / (J.l1 + J.l2) + 1e-5)); J.y0 = A[4][1]; J.x0 = A[4][0]; J.z0 = A[4][2]; J.d1 = unit(moins(A[2], A[1])); J.d2 = unit(moins(A[3], A[2]));
     var w = moins(A[3], A[1]), u = unit(w), g = moins(A[2], A[1]); J.pole = unit(plus(g, u, -dot(g, u))); J.doigt = os[I[4]].b[2] - A[4][2] + .012 * t.haut; return J; }
 function Animal(e, opt) {
-  var t = this; socle(this, e, opt);
+  var t = this; socle(this, e, opt); this.eau = this.o.eau || null; this.flotte = this.o.flotte || null; this.ti = this.r.rampe ? this.r.tirant || 0 : 0;
   this.pattes = PATTES.map(function (nom, j) { return patteDe(t, nom, j); });
   this.zA = (this.pattes[1].z0 + this.pattes[3].z0) / 2; this.zR = (this.pattes[0].z0 + this.pattes[2].z0) / 2; this.hh = (this.pattes[0].A[1][1] + this.pattes[2].A[1][1]) / 2; this.piv = [0, this.hh, (this.zA + this.zR) / 2];
   this.fixe(); this.pos0 = this.pos.slice(); }
@@ -65,7 +66,7 @@ Animal.prototype = {
   /* patte : T = articulation des doigts voulue, met = bascule du canon, doigt = bascule des doigts, cap = cap du pied. Rend ce qui manque a la jambe */
   patte: function (J, T, met, doigt, cap, om, cale) {
     var par = this.os[J.av ? J.ep : J.h].p, Rp = this.R[par], c = cap || 0; if (J.av) { this.L[J.ep] = rx(om || 0); this.place(J.ep); Rp = this.R[par]; } var ph = J.av ? J.ep : par, H = plus(this.P[ph], mv(this.R[ph], moins(J.A[1], this.os[ph].a)), 1);
-    var Rm = mm(ry(c), rx(met)), K = plus(T, mv(Rm, J.met), 1), w = moins(K, H), d = long(w), m = (J.l1 + J.l2) * .994, e = 0, sg;
+    var Rm = mm(ry(c), rx(met)), K = plus(T, mv(Rm, J.met), 1), w = moins(K, H), d = long(w), m = (J.l1 + J.l2) * J.lim, e = 0, sg;
     /* patte trop courte alors qu'elle porte : le canon bascule vers le corps, le pied ne glisse pas */
     if (cale && d > m) { var essai = function (q) { Rm = mm(ry(c), rx(q)); K = plus(T, mv(Rm, J.met), 1); w = moins(K, H); return d = long(w); }, dp = essai(met + .012), dm = essai(met - .012); sg = dp < dm ? 1 : -1; d = essai(met); while (d > m && e < 60) { e++; met += sg * .012; var d0 = d; if (essai(met) > d0) break; } }
     var u = unit(w), manque = Math.max(0, d - m); if (manque) { d = m; K = plus(H, u, d); T = plus(K, mv(Rm, J.met), -1); }
@@ -83,22 +84,40 @@ Animal.prototype = {
 
   /* ==================== sur place ==================== */
   vie: function (t) {
-    var g = this.gr, on = function (f, k) { return Math.sin(t * f + g * k) * .6 + Math.sin(t * f * 2.17 + g * k * 1.7) * .4; }, H = this.hh, r = this.r, self = this; this.vide();
+    if (this.r.rampe) return this.repose(t); var g = this.gr, on = function (f, k) { return Math.sin(t * f + g * k) * .6 + Math.sin(t * f * 2.17 + g * k * 1.7) * .4; }, H = this.hh, r = this.r, self = this; this.vide();
     var hal = doux(on(.13, 3) * 2 + .7), res = Math.sin(t * TAU * mele(.35, 1.7, hal * (r.halete || 0)) + g); this.gonfle = .012 + .012 * res;
     var dx = on(.41, 1) * .012 * H, dz = on(.31, 2) * .010 * H, dy = -.010 * H - Math.abs(dx) * .15 + res * .0012 * H;
-    var cible = function (k, s) { var u = t / 3.1 + g * k, i = Math.floor(u), h = function (n) { var q = Math.sin(n * 127.1 + g * 311.7 + k * 41) * 43758.5453; return (q - Math.floor(q)) * 2 - 1; }; return mele(h(i - 1), h(i), doux((u - i - .35 - .3 * Math.abs(h(i + .5))) / .2)) * s; };
+    var cible = function (k, s) { var u = t / (3.1 * (r.calme || 1)) + g * k, i = Math.floor(u), h = function (n) { var q = Math.sin(n * 127.1 + g * 311.7 + k * 41) * 43758.5453; return (q - Math.floor(q)) * 2 - 1; }; return mele(h(i - 1), h(i), doux((u - i - .35 - .3 * Math.abs(h(i + .5))) / .2)) * s; };
     var ly = cible(1.7, 1), lx = cible(2.3, 1), lz = cible(3.1, 1); this.tourne('cou1', -.02 * lx, ly * .13, 0); this.tourne('cou2', -.05 * lx, ly * .20, 0); this.tourne('tete', .07 * lx + .012 * res, ly * .30, lz * .10);
     this.tourne('machoire', (r.halete || 0) * hal * .035 * (1 + Math.sin(t * TAU * 2.6)), 0, 0); this.oreilles(t, .05, 0); this.queue(t, r.queue || .3, doux(on(.23, 5) * 2.2 + .6), .10);
-    this.tourne('rein', 0, 0, dx * .5); this.tronc(dx, dy, dz, 0, on(.27, 4) * .012, -dx * .5); this.pattes.forEach(function (J) { self.patte(J, J.A[4], 0, 0, 0, 0); }); this.peau(); },
-  oreilles: function (t, a, secoue) { var g = this.gr, u = frac(t / 5.3 + g), e = u < .05 ? Math.sin(u / .05 * TAU * 2) * .16 : 0; this.tourne('oreille.G', secoue, 0, a * Math.sin(t * 1.1 + g) * .4 + e); this.tourne('oreille.D', secoue, 0, -a * Math.sin(t * 1.3 + g * 2) * .4); },
+    this.trompe(t, null); this.tourne('rein', 0, 0, dx * .5); this.tronc(dx, dy, dz, 0, on(.27, 4) * .012, -dx * .5); this.pattes.forEach(function (J) { self.patte(J, J.A[4], 0, 0, 0, 0); }); this.peau(); },
+  /* trompe (elephant) : huit os, elle balance en retard sur le corps ; a l'arret elle se recourbe de temps en temps vers la bouche. a : phase du pas, ou null */
+  trompe: function (t, a) { if (this.i.trompe1 == null) return; var g = this.gr, u = frac(t / 17 + g * .37) * 17, e = a == null ? doux(u / 1.6) * (1 - doux((u - 4.2) / 1.8)) : 0, k, l = .5 + .5 * Math.sin(t * .21 + g * 3);
+    for (k = 1; k < 9; k++) { var ba = a == null ? (.022 + .03 * l) * Math.sin(t * 1.15 + g - k * .42) : .040 * Math.sin(a - .5 - k * .42), av = a == null ? .022 * Math.sin(t * .83 + g * 2 - k * .5) : .030 * Math.sin(2 * a - k * .45) - .012; this.tourne('trompe' + k, av + e * (k < 3 ? -.10 : .10 + .075 * (k - 3)), 0, ba); } },
+  /* grandes oreilles (elephant) : elles battent d'arriere en avant, le bord suit en retard */
+  eventail: function (t, a) { var g = this.gr, l = .35 + .65 * doux(Math.sin(t * .27 + g * 2) * 1.6 + .6), f = function (d) { return a == null ? (.14 + (.5 + .5 * Math.sin(t * 2.0 + g - d)) * .36 * l) : .10 + .09 * Math.sin(2 * a - .8 - d) + .10 * l * Math.sin(t * 1.9 + g - d); }; this.tourne('oreille.G', 0, -f(0), 0); this.tourne('oreille.D', 0, f(.25), 0); this.tourne('oreille2.G', 0, -f(.9) * .55, 0); this.tourne('oreille2.D', 0, f(1.15) * .55, 0); },
+  /* ---- alligator ---- */
+  surleau: function () { return this.ti && this.flotte ? !!this.flotte() : false; },
+  /* la queue ondule de la base vers le bout : f, phase ; A, force */
+  onde: function (A, f, leve) { for (var k = 1; k < 9 && this.i['queue' + k] != null; k++) this.tourne('queue' + k, leve / k, A * (.55 + .15 * k) * Math.sin(f - k * .78), 0); },
+  /* patte de nage : n de 0 (au sol, en o) a 1 (couchee le long du corps) */
+  nage: function (J, o, m, d, cp, n, s, cale) { if (n > 0) { var H = this.hh, l = J.l1 + J.l2, z = J.A[1], q = [mele(z[0], J.x0, .55), z[1] - .30 * l + .05 * H * s, z[2] - .74 * l + .06 * H * s]; o = [mele(o[0], q[0], n), mele(o[1], q[1], n), mele(o[2], q[2], n)]; m = mele(m, 2.3 + .15 * s, n); d = mele(d, 2.5 + .2 * s, n); cp *= 1 - n; } return this.patte(J, o, m, d, cp, 0, cale && n < .3); },
+  /* a terre il se couche, respire, entrouvre parfois la gueule ; dans l'eau il flotte, la queue ondule a peine */
+  repose: function (t) {
+    var g = this.gr, H = this.hh, r = this.r, self = this, eau = this.surleau(), h = function (n, k) { var q = Math.sin(n * 127.1 + g * 311.7 + k * 41) * 43758.5453; return (q - Math.floor(q)) * 2 - 1; }, c = function (k, T) { var u = t / T + g * k, i = Math.floor(u); return mele(h(i - 1, k), h(i, k), doux((u - i) * T / 1.6)); }, ly = c(1.7, 9), lx = c(2.3, 13), res = Math.sin(t * 1.25 + g), u = frac(t / 37 + g * .43) * 37; this.vide(); this.gonfle = .012 + .012 * res;
+    this.tourne('cou1', 0, ly * .07, 0); this.tourne('cou2', eau ? -.02 : 0, ly * .08, 0); this.tourne('tete', .02 * lx, ly * .09, 0); this.tourne('machoire', eau ? 0 : .34 * doux(u / 2.2) * (1 - doux((u - 11) / 1.6)), 0, 0); this.onde(eau ? .07 : .012, t * (eau ? 1.5 : .45) + g, eau ? .09 : r.couche ? r.couche * .42 : 0);
+    if (eau) { this.tourne('rein', 0, .03 * Math.sin(t * 1.5 + g + .8), 0); this.tronc(0, .012 * H * Math.sin(t * .9 + g), 0, -.01 + .008 * Math.sin(t * .7 + g), .025 * Math.sin(t * .6 + g), .012 * Math.sin(t * .8 + g)); } else this.tronc(0, -(r.couche || 0) + res * .002, 0, 0, 0, 0);
+    this.pattes.forEach(function (J) { var s = Math.sin(t * 1.1 + J.j * 1.9 + g); if (eau) { var H2 = self.hh, l = J.l1 + J.l2; self.patte(J, [J.x0 * 1.05, J.A[1][1] - .62 * l + .05 * H2 * s, J.A[4][2] - .12 * H2 + .10 * H2 * s], .6 + .2 * s, .8 + .25 * s, 0, 0); } else self.patte(J, J.A[4], 0, 0, 0, 0); }); this.peau(); },
+  oreilles: function (t, a, secoue) { if (this.i['oreille.G'] == null) return; if (this.i['oreille2.G'] != null) return this.eventail(t, this.phase); var g = this.gr, u = frac(t / 5.3 + g), e = u < .05 ? Math.sin(u / .05 * TAU * 2) * .16 : 0; this.tourne('oreille.G', secoue, 0, a * Math.sin(t * 1.1 + g) * .4 + e); this.tourne('oreille.D', secoue, 0, -a * Math.sin(t * 1.3 + g * 2) * .4); },
   /* la queue bat de la base vers le bout, le bout en retard */
   queue: function (t, amp, anime, leve) { for (var k = 1; k < 9; k++) { if (this.i['queue' + k] == null) break; var f = this.r.fqueue || 1.9; var ba = amp * mele(.12, .55, anime) * Math.sin(t * TAU * mele(.35, f, anime > .5 ? 1 : 0) - k * .75 + this.gr) * (k === 1 ? .8 : 1), dr = this.r.dressee; this.tourne('queue' + k, leve * (dr ? -2.2 : 1) / k, dr ? 0 : ba, dr ? ba : 0); } },
 
   /* ==================== en route ==================== */
   allure: function () { return (this.r.v || Math.sqrt(.21 * G9 * this.hh)) * Math.sqrt(this.ech); },
-  genre: function (v) { var f = v * v / (G9 * this.hh * this.ech); return f < .50 ? 'pas' : f < 2.6 ? 'trot' : 'galop'; },
+  genre: function (v) { if (this.r.rampe) return 'rampe'; if (this.r.lourd) return 'pas'; var f = v * v / (G9 * this.hh * this.ech); return f < .50 ? 'pas' : f < 2.6 ? 'trot' : 'galop'; },
   /* C : boucle en metres du monde (BPO_hmarche.chemin) ; sol(x, z, p) : hauteur du sol quand on vient de la hauteur p */
   trace: function (C, v, sol, y0, k0) {
+    var ti = this.ti * this.ech, E = ti && this.r.rampe && this.eau, s0 = sol; if (E && s0) sol = function (x, z, p) { var h = s0(x, z, p), e = E(x, z); return e ? Math.max(h, e.s - ti) : h; };
     var n = C.length, S = C.S, ds = S / n, i, v0 = v || this.allure(), nom = this.genre(v0), A = ALLURES[nom], h = this.hh * this.ech, X = new Float64Array(n), Z = new Float64Array(n); this.v0 = v0;
     for (i = 0; i < n; i++) { X[i] = C[i][0]; Z[i] = C[i][1]; }
     var cap = new Float64Array(n + 1), kap = new Float64Array(n); for (i = 0; i < n; i++) { var a = C[(i + n - 1) % n], b = C[(i + 1) % n], c = Math.atan2(b[0] - a[0], b[1] - a[1]); cap[i] = i ? cap[i - 1] + angle(c - cap[i - 1]) : c; } cap[n] = cap[n - 1] + angle(cap[0] - cap[n - 1]);
@@ -107,6 +126,7 @@ Animal.prototype = {
     var ph = new Float64Array(n + 1), T = new Float64Array(n + 1), Ls = new Float64Array(n); for (i = 0; i < n; i++) { Ls[i] = L0 * Math.pow(V[i] / v0, .55); ph[i + 1] = ph[i] + ds / Ls[i]; T[i + 1] = T[i] + ds / V[i]; } var tot = Math.max(1, Math.round(ph[n])), f = tot / ph[n]; for (i = 0; i <= n; i++) ph[i] *= f; for (i = 0; i < n; i++) Ls[i] /= f;
     var c2 = this.ch = { C: C, n: n, S: S, ds: ds, cap: cap, tour: cap[n] - cap[0], ph: ph, T: T, tot: tot, duree: T[n], v0: v0, L0: L0, Ls: Ls, A: A, nom: nom, y: y0 || 0, H: null, pas: new Map() };
     if (sol) { var Hh = new Float64Array(n), p = y0 || 0, mi = 1e9, ma = -1e9, j; for (i = 0; i < n; i++) { j = ((k0 || 0) + i) % n; p = sol(C[j][0], C[j][1], p); Hh[j] = p; mi = Math.min(mi, p); ma = Math.max(ma, p); } if (ma - mi > .004) { c2.H = Hh; c2.Hs = lisse(Hh, Math.max(2, Math.round(.35 * h / ds)), 2); } else c2.y = mi; }
+    if (this.r.rampe) { this.N = null; if (E) { var N = new Float64Array(n), un = 0; for (i = 0; i < n; i++) { var e = E(C[i][0], C[i][1]); un += N[i] = e && (c2.H ? c2.H[i] : c2.y) < e.s - ti + .03 && e.s - e.f > ti ? 1 : 0; } if (un) this.N = lisse(N, Math.max(2, Math.round(.7 * h / ds)), 2); } }
     this.abaisse(); return c2; },
   /* point du chemin a l'abscisse u (en rangs) */
   ou: function (u) { var c = this.ch, n = c.n, q = Math.floor(u / n), r = u - q * n, i = Math.min(n - 1, Math.floor(r)), f = r - i, a = c.C[i], b = c.C[(i + 1) % n]; return { x: mele(a[0], b[0], f), z: mele(a[1], b[1], f), cap: mele(c.cap[i], c.cap[i + 1], f) + q * c.tour, L: c.Ls[i], y: c.H ? mele(c.Hs[i], c.Hs[(i + 1) % n], f) : c.y, y1: c.H ? mele(c.H[i], c.H[(i + 1) % n], f) : c.y }; },
@@ -117,17 +137,18 @@ Animal.prototype = {
   /* appui numero n de la patte J : milieu d'appui a la phase n + o + d/2 ; la patte est alors sous son epaule */
   pose: function (J, n) { var c = this.ch, q = ((n % c.tot) + c.tot) % c.tot, cle = q * 4 + J.j, e = c.pas.get(cle); if (e) return e; if (c.pas.size > 400) c.pas.clear(); var u = this.deph(q + c.A.o[J.j] + c.A.d / 2), k = this.ech, w = this.ou(u + J.z0 * k / c.ds), s = J.x0 * k * (c.nom === 'pas' ? .82 : .62) * this.fl; e = { x: w.x + Math.cos(w.cap) * s, z: w.z - Math.sin(w.cap) * s, cap: w.cap, y: w.y1 }; if (c.H) { /* un pied ne porte pas a cheval sur une marche */ } c.pas.set(cle, e); return e; },
   /* bascule du canon et des doigts selon la phase d'appui ; x > 0 : le haut passe devant */
-  canon: function (J, p, f) { if (this.r.droit) return (J.av ? mele(-.36, .46, Math.pow(p, 1.2)) : mele(-.34, .60, p)) * f; /* cheval : le membre se pose tendu */ return J.av ? mele(-.10, .52, Math.pow(p, 1.5)) * f : mele(-.26, .62, p) * f; },
+  canon: function (J, p, f) { if (this.r.rampe) return mele(-.10, .55, Math.pow(p, 1.6)) * f; if (this.r.lourd) f *= .42; if (this.r.droit) return (J.av ? mele(-.36, .46, Math.pow(p, 1.2)) : mele(-.34, .60, p)) * f; /* cheval : le membre se pose tendu */ return J.av ? mele(-.10, .52, Math.pow(p, 1.5)) * f : mele(-.26, .62, p) * f; },
   marche: function (t, sansPeau) {
     var c = this.ch, A = c.A, T = ((t % c.duree) + c.duree) % c.duree, u = cherche(c.T, T), i0 = Math.min(c.n - 1, Math.floor(u)), p = mele(c.ph[i0], c.ph[i0 + 1], u - i0), B = this.corps(u), k = this.ech, H = this.hh, self = this, r = Math.pow(c.Ls[i0] / c.L0, 1), f = borne(c.L0 / k / H / 2.2, .5, 1.25) * r, a = TAU * p;
-    this.vide(); var g1 = c.nom === 'galop', dy, tan, rou = 0, lac = 0, dx = 0;
+    this.vide(); this.phase = a; var g1 = c.nom === 'galop', ra = c.nom === 'rampe', ni = ra && this.N ? this.N[i0] : 0, wn = t * TAU * Math.max(.45, c.v0 / (this.r.onde || 1.7) / k) + this.gr, dy, tan, rou = 0, lac = 0, dx = 0;
     if (g1) { dy = A.bal * H * Math.cos(a - TAU * .92); tan = A.tan * Math.cos(a - TAU * .02); } else { dy = A.bal * H * Math.cos(2 * a - TAU * 2 * (A.d * .5 + (c.nom === 'trot' ? .25 : .12))); tan = A.tan * Math.sin(2 * a); lac = (c.nom === 'pas' ? .045 : .02) * Math.sin(a - .6) * r; rou = (c.nom === 'pas' ? .035 : .012) * Math.cos(a - .8) * r; dx = (c.nom === 'pas' ? .016 : .004) * H * Math.cos(a - .8) * r; }
+    if (ra) { dy *= 1 - ni; rou = .02 * Math.cos(a - .8) * (1 - ni); dx = 0; lac = mele(-.13 * Math.cos(a) * r, .045 * Math.sin(wn), ni); }
     /* l'echine suit la courbe du chemin ; au galop elle se ramasse et s'etend */
     var pl = borne(B.pli * this.fl, -.7, .7), fx = g1 ? .15 * Math.cos(a - TAU * .30) * r : 0, pe = -Math.atan(B.pente), no = g1 ? -tan * .8 : A.cou * Math.sin(2 * a - .4) * r;
     this.tourne('rein', fx, pl * .30 - lac * .9, -rou * .7); this.tourne('poitrail', fx * .8, pl * .30 - lac * .9, -rou * .7); var av = this.ou(u + 1.2 * (this.zA - this.zR) * k / c.ds), vi = borne(angle(av.cap - B.cap) * this.fl - pl * .5, -.6, .6);
     this.tourne('cou1', no * .5 - pe * .25 - fx * .8 + (g1 ? .22 : c.nom === 'trot' ? .04 : .10), vi * .3, 0); this.tourne('cou2', no * .5 - pe * .2 - fx * .4, vi * .3, 0); this.tourne('tete', -no * .8 - pe * .4 - (g1 ? .20 : c.nom === 'trot' ? .03 : .08) - tan * .3, vi * .35, 0);
-    this.tourne('machoire', (this.r.halete || 0) * .03 * (1 + Math.sin(t * TAU * 2.2)), 0, 0); this.oreilles(t, .04, (g1 ? .30 : .10) * Math.sin(2 * a - 1.4) * (this.r.oreille || 1)); this.queue(t, (this.r.queue || .3) * .5, .45, g1 ? .32 : .10); this.gonfle = .015 + .012 * Math.sin(t * TAU * 1.4);
-    var pi = this.baisse || 0; this.tronc(dx * this.fl, dy - pi, 0, tan + pe - fx * .85, lac, rou); this.manque = 0; this.etat = [];
+    this.tourne('machoire', (this.r.halete || 0) * .03 * (1 + Math.sin(t * TAU * 2.2)), 0, 0); this.oreilles(t, .04, (g1 ? .30 : .10) * Math.sin(2 * a - 1.4) * (this.r.oreille || 1)); if (ra) { this.tourne('cou1', -.06 * ni, 0, 0); this.tourne('cou2', -.05 * ni, 0, 0); this.tourne('tete', .02 * ni, -lac * .1, 0); this.onde(mele(.13 * r, .24, ni), mele(a + .9, wn, ni > .5 ? 1 : 0), mele((this.baisse || 0) * .45, .09, ni)); } else this.queue(t, (this.r.queue || .3) * .5, .45, g1 ? .32 : .10); this.trompe(t, a); this.phase = null; this.gonfle = .015 + .012 * Math.sin(t * TAU * 1.4);
+    var pi = (this.baisse || 0) * (1 - ni); this.tronc(dx * this.fl, dy - pi, 0, tan + pe - fx * .85, lac, rou); this.manque = 0; this.etat = [];
     var C = Math.cos(B.cap), S = Math.sin(B.cap), loc = function (q) { var X = (q.x - B.x) / k, Z = (q.z - B.z) / k; return [(C * X - S * Z) * self.fl, (q.y - B.y) / k, S * X + C * Z]; };
     /* le bassin du paquet passe au-dessus du point du chemin : l'origine du paquet y est deja */
     this.pattes.forEach(function (J) { var q = p - A.o[J.j], n = Math.floor(q), v = q - n, F = self.pose(J, n), o, m, d, cp, ap = v < A.d;
@@ -135,10 +156,10 @@ Animal.prototype = {
       else { var N = self.pose(J, n + 1), w = (v - A.d) / (1 - A.d), La = loc(F), Lb = loc(N), e = w * w * w * (10 + w * (6 * w - 15)), m0 = self.canon(J, 1, f), m1 = self.canon(J, 0, f), hx = Math.sin(Math.PI * Math.pow(w, .85)), pic = Math.pow(Math.sin(Math.PI * Math.pow(w, .62)), 2);
         e = mele(e, w, .25); m = mele(m0, m1, doux(w)) + pic * f * (J.av ? 1.15 : .55); d = mele(m0 * (self.r.droit ? 1.25 : .55), Math.max(0, m1) * .6, doux(w)) + pic * f * (J.av ? 1.35 : .95) - .25 * doux((w - .7) / .15) * (1 - doux((w - .88) / .12)); d = mele(d, 0, doux((w - .9) / .1));
         o = [mele(La[0], Lb[0], e), mele(La[1], Lb[1], doux(w * 1.3)) + J.y0 + Math.max(Math.sin(Math.max(0, d)) * J.doigt * (1 - .35 * doux(w * 4)), A.leve * H * .62 * f * hx * hx * (J.av ? 1 : .8)) + Math.max(0, La[1] < Lb[1] ? .04 * hx : 0), mele(La[2], Lb[2], e)]; cp = mele(angle(F.cap - B.cap), angle(N.cap - B.cap), e); }
-      var om = borne((o[2] - J.z0) / H, -.65, .65) * -.62, mq = self.patte(J, o, m, d, cp * self.fl, J.av ? om : 0, ap); if (ap) self.manque = Math.max(self.manque, mq); self.etat[J.j] = { sol: ap, manque: mq, x: B.x + C * self.P[J.d][0] * self.fl * k + S * self.P[J.d][2] * k, z: B.z - S * self.P[J.d][0] * self.fl * k + C * self.P[J.d][2] * k, y: B.y + self.P[J.d][1] * k, d: d }; });
+      var om = borne((o[2] - J.z0) / H, -.65, .65) * -.62, mq = ra ? self.nage(J, o, m, d, cp * self.fl, ni, Math.sin(wn + J.j * 1.6), ap) : self.patte(J, o, m, d, cp * self.fl, J.av ? om : 0, ap); if (ni > .3) ap = false; if (ap) self.manque = Math.max(self.manque, mq); self.etat[J.j] = { sol: ap, manque: mq, x: B.x + C * self.P[J.d][0] * self.fl * k + S * self.P[J.d][2] * k, z: B.z - S * self.P[J.d][0] * self.fl * k + C * self.P[J.d][2] * k, y: B.y + self.P[J.d][1] * k, d: d }; });
     if (!sansPeau) this.peau(); return this.lieu = { x: B.x, z: B.z, cap: B.cap, dz: 0, y: B.y }; },
   /* le corps descend juste assez pour que les pattes qui portent touchent le sol, a tous les moments du cycle */
-  abaisse: function () { var c = this.ch, b = 0, essai, i, pire, N = 96; for (essai = 0; essai < 14; essai++) { this.baisse = b; pire = 0; for (i = 0; i < N; i++) { this.marche(c.duree * ((i * .618034) % 1), true); if (this.manque > pire) pire = this.manque; } if (pire < .002 * this.hh) break; b += Math.max(.005 * this.hh, pire * .5); if (b > .17 * this.hh) { b = .17 * this.hh; break; } } this.baisse = b; }
+  abaisse: function () { var c = this.ch, b = 0, essai, i, pire, N = this.r.fin || 96; for (essai = 0; essai < 14; essai++) { this.baisse = b; pire = 0; for (i = 0; i < N; i++) { this.marche(c.duree * ((i * .618034) % 1), true); if (this.manque > pire) pire = this.manque; } if (pire < .002 * this.hh) break; b += Math.max(.005 * this.hh, pire * .5); if (b > .17 * this.hh) { b = .17 * this.hh; break; } } this.baisse = b; }
 };
 /* ==================== poissons (31/12/2026) ====================
    Meme contrat. Le corps ondule de cote, a peine a la tete, de plus en plus vers la queue ; l'onde recule plus vite que le poisson n'avance.
