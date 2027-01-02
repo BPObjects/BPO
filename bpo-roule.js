@@ -419,12 +419,12 @@ function vole(it) { var a = it && it.anim; return estVehicule(it) && (/^(avion|h
 var res = { k: null, R: null };
 function axes(it, R) { var sv = {}, k, cp = CUR_POLY, pt = POLY_TARGET, N = [], M = scnModel(it), w = function (p, y) { return [M[0] * p[0] + M[4] * y + M[8] * p[1] + M[12], M[2] * p[0] + M[6] * y + M[10] * p[1] + M[14], M[1] * p[0] + M[5] * y + M[9] * p[1] + M[13]]; };
   for (k in PROUTE) sv[k] = PROUTE[k];
-  try { var q = JSON.parse(JSON.stringify(it.params || {})); for (k in q) PROUTE[k] = q[k]; PROUTE.branches = q.branches || []; PROUTE.ronds = q.ronds || []; PROUTE._act = '~';
+  try { var q = JSON.parse(JSON.stringify(it.params || {})); for (k in q) PROUTE[k] = q[k]; PROUTE.ouv = q.ouv || 'route'; PROUTE.branches = q.branches || []; PROUTE.ronds = q.ronds || []; PROUTE._act = '~';
     var met = function (cl, p) { if (!cl || cl.n < 4) return; R.dv = Math.max(R.dv, Math.min(.3, (p.camber || 0) * p.lanes * p.laneW / 20000)); var t = p.tpc ? p.tpcW / 200 : 0, lv = p.laneW / 100; N.push(cl); R.voies.push({ P: cl.pts.map(function (c, i) { return w(c, cl.baseY[i]); }), tpc: t, demi: t + p.lanes * lv / 2, lv: lv, nv: Math.max(1, Math.floor(p.lanes / 2)) }); };
     met(routeCenterline(), PROUTE); PROUTE.branches.forEach(function (b, i) { met(routeClBranche(b, i, N), routeParamsFor(b)); });
     PROUTE.ronds.forEach(function (c) { var re = Math.max(3, (c.r || 1200) / 100), l = Math.max(3, PROUTE.lanes * PROUTE.laneW / 100), p = w([(c.x || 0) / 100, (c.z || 0) / 100], (c.y || 0) / 100); R.ronds.push({ x: p[0], z: p[1], y: p[2], re: re, r: Math.max(re - l / 2, re * .55) }); });
   } finally { for (k in PROUTE) if (!(k in sv)) delete PROUTE[k]; for (k in sv) PROUTE[k] = sv[k]; CUR_POLY = cp; POLY_TARGET = pt; } }
-function routes() { return enScene() ? SCENE.instances.filter(function (i) { return i && !i.group && i.mode === 'route'; }) : []; }
+function routes() { return enScene() ? SCENE.instances.filter(function (i) { return i && !i.group && i.mode === 'route' && !(i.params && i.params.ouv === 'ponton'); /* on ne roule pas sur un ponton */ }) : []; }
 function reseau() { var k = A.cleSol(); if (res.k === k && res.R) return res.R; var R = { voies: [], ronds: [], dv: .02 }; routes().forEach(function (i) { try { axes(i, R); } catch (e) { console.warn('[vehicules] route', e); } }); res = { k: k, R: R }; return R; }
 
 /* ---- le trajet, refait quand le trace, la vitesse, la place du vehicule ou le sol change ---- */

@@ -18,7 +18,7 @@ function objet() { var e = etat(), it = e && MODE === 'scene' && WGL.gActive ? S
 
 /* ==================== lecture du trace, par le code meme qui construit la route ==================== */
 function prete(P, f) { var sv = {}, k, cp = CUR_POLY, pt = POLY_TARGET; for (k in PROUTE) sv[k] = PROUTE[k];
-  try { var q = JSON.parse(JSON.stringify(P)); for (k in q) PROUTE[k] = q[k]; PROUTE.branches = q.branches || []; PROUTE.ronds = q.ronds || []; PROUTE.sol = q.sol || null; PROUTE._act = '~'; return f(); }
+  try { var q = JSON.parse(JSON.stringify(P)); for (k in q) PROUTE[k] = q[k]; PROUTE.ouv = q.ouv || 'route'; PROUTE.branches = q.branches || []; PROUTE.ronds = q.ronds || []; PROUTE.sol = q.sol || null; PROUTE._act = '~'; return f(); }
   finally { for (k in PROUTE) if (!(k in sv)) delete PROUTE[k]; for (k in sv) PROUTE[k] = sv[k]; CUR_POLY = cp; POLY_TARGET = pt; } }
 function hyp(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
 /* points de controle de la voie principale, quel que soit son type ; r = arrondi (cm) qui redonne l'arc */
