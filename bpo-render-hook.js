@@ -298,6 +298,8 @@
     return out;
   }
   /* Lampes manuelles définies dans la scène de l'app (SCENE.lights, en cm). */
+  var FEUX = null;
+  function feuxPhoto() { FEUX = null; try { if (window.BPO_feu && BPO_feu.photo) { var k = WGL.cam, o = DECOR && DECOR.oeil || [(k.tx || 0) + k.r * Math.sin(k.ph) * Math.sin(k.th), (k.ty || 0) + k.r * Math.cos(k.ph), (k.tz || 0) + k.r * Math.sin(k.ph) * Math.cos(k.th)]; FEUX = BPO_feu.photo(o, DECOR && DECOR.ciel ? DECOR.ciel.ex : 1, 12.3); } } catch (e) { console.warn('[rendu] feux :', e && e.message); } return FEUX; }
   function gatherManualLights() {
     var out = [];
     try {
@@ -308,6 +310,7 @@
         out.push({ pos: [(L.x || 0) / 100, (L.y || 0) / 100, (L.z || 0) / 100], radius: (L.radius || 0.2), color: [srgb2lin(c[0] / 255), srgb2lin(c[1] / 255), srgb2lin(c[2] / 255)], intensity: (L.intensity == null ? 30 : L.intensity) });
       }
     } catch (e) {}
+    try { if (FEUX) out = out.concat(FEUX.lampes); } catch (e) {} /* feux : bpo-feu.js */
     try { if (window.BPO_phares) out = out.concat(BPO_phares.photo()); } catch (e) {} /* phares des vehicules, la nuit */
     return out;
   }
@@ -508,6 +511,11 @@
          etre lisse et speculaire sans toucher au shader. C'est l'appelant qui
          connait ses roles (carrosserie, pneu, chrome) : les derive ici serait
          une seconde source de verite, donc une divergence a venir. */
+      if (f.mat9 && !tex && !(al != null && al < 0.98)) { /* matiere declaree sans tuile (bpo-feu.js) : metal, poli, braise */
+        var b9 = Math.round((f.braise || 0) * 8) / 8, k9 = 'm9_' + col.map(Math.round).join('_') + '_' + (+f.rgh || 0).toFixed(2) + '_' + (f.met > 2.5 ? 'b' + b9 : (+f.met || 0).toFixed(2));
+        if (matMap[k9] == null) { var e9 = b9 * b9 * 1.3 / (DECOR && DECOR.ciel ? DECOR.ciel.ex : 1); matMap[k9] = mats.length; mats.push({ albedo: lin3(col[0] / 255, col[1] / 255, col[2] / 255), metal: f.met > 2.5 ? 0 : +f.met || 0, rough: f.rgh == null ? 0.7 : Math.max(0.05, +f.rgh), alpha: 1, ior: 1.5, emissive: [e9 * 0.9, e9 * 0.13, e9 * 0.008] }); }
+        return matMap[k9];
+      }
       var TP = (tex && f.opq && window.TEX_IMAGES) ? TEX_IMAGES[tex] : null;
       if (TP && TP.perce && TP.data && (masqL[tex] != null || !masques.length || (masques.length < 12 && masques[0].w === TP.w && masques[0].h === TP.h))) {
         if (masqL[tex] == null) { masqL[tex] = masques.length; masques.push(TP); }
@@ -602,6 +610,8 @@
         bb[3] = Math.max(bb[3], p[0]); bb[4] = Math.max(bb[4], p[1]); bb[5] = Math.max(bb[5], p[2]);
       }
     }
+    /* flammes : facettes lumineuses et transparentes, tournees vers l'oeil (bpo-feu.js) */
+    if (feuxPhoto()) FEUX.lots.forEach(function (l) { var mf = mats.length; mats.push({ albedo: [1, 1, 1], metal: 0, rough: 1, alpha: 0.5, ior: 1, emissive: l.c }); for (var q = 0; q < l.p.length; q += 9) tris.push({ a: l.p.slice(q, q + 3), b: l.p.slice(q + 3, q + 6), c: l.p.slice(q + 6, q + 9), mat: mf, voie: null, uv: null, vn: null }); });
     var VO = null;
     if (VQ.length) try {
       var bassins = null; try { bassins = MODE === 'scene' ? scnGroundHoles() : (typeof GROUND_HOLE !== 'undefined' && GROUND_HOLE) || null; } catch (e) {}
