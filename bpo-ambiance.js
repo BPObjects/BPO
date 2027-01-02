@@ -336,7 +336,13 @@ layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec
 void main(){vDc=0.;vW=p;vQ=p;if(m.x>5.5&&m.x<6.5)vW.xz+=souffle(p.xz,max(p.y,0.));vN=n;vC=c;vM=m;vec3 q=vW;if(uMirror>.5)q.y=2.*uWy-q.y;gl_Position=uVP*vec4(q,1.);gl_Position.z+=uRz;}`;
 // Terrain (matière 5) et troncs (matière 6)
 const FS_DEC = LIB+SHADOW+`
-in vec3 vW,vN,vC;in vec2 vM;in float vDc;uniform vec2 uRes;
+in vec3 vW;
+#ifdef TRONC
+centroid in vec3 vN,vC;centroid in vec2 vM;
+#else
+in vec3 vN,vC;in vec2 vM;
+#endif
+in float vDc;uniform vec2 uRes;
 // écorces et roches photographiées (data/textures/nature) : couches 2k couleur (moyenne 0,22), 2k+1 relief et rugosité. Même calcul dans bpo-raytrace.js.
 #if !defined(PRAIRIE) && !defined(RUE) && !defined(PERSO) // en qualité Rapide : les rochers seulement
 #define NATURE
@@ -533,7 +539,10 @@ void main(){if(uMirror>.5&&vW.y<uWy)discard;
     vec2 f=(vW.xz-uFb.xy)/uFb.zw;if(f.x>0.&&f.y>0.&&f.x<1.&&f.y<1.)ao*=1.-.45*textureLod(uFoot,f,3.).r;
   }else
 #endif
-  {if(uMirror<.5&&h21(gl_FragCoord.xy)<max(vDc,uBat))discard;a=pow(vC,vec3(2.2));
+  {if(uMirror<.5&&h21(gl_FragCoord.xy)<max(vDc,uBat))discard;a=pow(clamp(vC,0.,1.),vec3(2.2));
+#ifdef TRONC
+    ao=clamp(ao,0.,1.);
+#endif
 #ifdef NATURE
     if(uNaO>.5&&vM.x>9.42&&vM.x<9.48)a=pierre(vQ,qx,qy,N,vC,roN);else
 #endif
@@ -701,9 +710,11 @@ void main(){float H=ia.w;vec3 b=ia.xyz,d=normalize(vec3(uR.x,0.,uR.z)),y=normali
   vOm=uOmb>.5?1.:ombreM(b+vec3(0.,H*.6,0.),0.);vec3 z=vW;if(uMirror>.5)z.y=2.*uWy-z.y;gl_Position=uVP*vec4(z,1.);
   if(uOmb<.5&&uMirror<.5&&(devant(b+vec3(0.,H*.5,0.))||devant(b)||devant(b+vec3(0.,H,0.))))gl_Position=vec4(2.,2.,2.,1.);}`;
 const VS_TRV = LIB+`
-layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec3 c;layout(location=3)in vec2 m;layout(location=4)in vec4 ia;layout(location=5)in vec2 ib;out vec3 vW,vN,vC,vQ;out vec2 vM;out float vDc;
+layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec3 c;layout(location=3)in vec2 m;layout(location=4)in vec4 ia;layout(location=5)in vec2 ib;out vec3 vW,vQ;centroid out vec3 vN,vC;centroid out vec2 vM;out float vDc;uniform vec2 uRes;
 vec3 tr(vec3 v){vec2 r=ib/max(length(ib),.001);return vec3(r.x*v.x+r.y*v.z,v.y,-r.y*v.x+r.x*v.z);}
-void main(){float fo=length(ib);vec2 rt=ib/max(fo,.001);vDc=1.-clamp(fo,0.,1.);vW=tr(p)*abs(ia.w)+ia.xyz;vQ=vW;vW.xz+=souffle(vW.xz,max(vW.y-ia.y,0.));if(m.x>6.55&&m.x<6.75){float H=abs(ia.w),b=min(length(p.xz)*H,1.6)*min(H*.5,1.);vW+=uVent*.028*b*vec3(sin(uTv*2.3+p.x*9.+p.y*7.+ia.x),.8*sin(uTv*3.1+p.z*11.+p.x*5.+ia.z),cos(uTv*2.0+p.z*8.+p.y*6.));}vN=tr(n);vC=c;vM=m;vec3 q=vW;if(uMirror>.5)q.y=2.*uWy-q.y;gl_Position=uVP*vec4(q,1.);}`;
+void main(){float fo=length(ib);vec2 rt=ib/max(fo,.001);vDc=1.-clamp(fo,0.,1.);vW=tr(p)*abs(ia.w)+ia.xyz;vQ=vW;vW.xz+=souffle(vW.xz,max(vW.y-ia.y,0.));if(m.x>6.55&&m.x<6.75){float H=abs(ia.w),b=min(length(p.xz)*H,1.6)*min(H*.5,1.);vW+=uVent*.028*b*vec3(sin(uTv*2.3+p.x*9.+p.y*7.+ia.x),.8*sin(uTv*3.1+p.z*11.+p.x*5.+ia.z),cos(uTv*2.0+p.z*8.+p.y*6.));}vN=tr(n);vC=c;vM=m;vec3 q=vW;if(uMirror>.5)q.y=2.*uWy-q.y;gl_Position=uVP*vec4(q,1.);
+  /* épines, poils, points (m.y > 1,5 : 2 + dix fois la largeur, bpo-flore.js) : sortis de l'image quand ils passent sous 1,1 à 2,4 points, sinon ils scintillent. La distance est celle de la plante, la même pour les trois sommets. */
+  if(m.y>1.5){vM.y=1.;float H=abs(ia.w);vec3 ax=vec3(ia.x,ia.y+clamp(uEye.y-ia.y,0.,H),ia.z);float px=max(length(uEye-ax)-.25*H,.3)*uFv/max(uRes.y,1.),se=1.1+1.3*fract(sin(dot(c+n,vec3(127.1,311.7,74.7)))*43758.5);if((m.y-2.)*.1*H<px*se)gl_Position=vec4(2.,2.,2.,1.);}}`;
 const VS_LEAF = LIB+`
 layout(location=0)in vec2 q;layout(location=1)in vec4 cs;layout(location=2)in vec4 nr;layout(location=3)in vec4 tk;
 uniform vec3 uR,uU;out vec3 vW,vN,vC;out vec3 vT;
