@@ -37,15 +37,24 @@ var TABLE = {
     { q: 1, c: [7.7905, 3.4272, -0.6063], a: [0.0086, 0, 1], n: 5, s: -1, f: '5dv.102 76r.5g mlx.po' } ] },
   'vhhel-07': { nf: 40000, g: [
     { q: 0, c: [1.24, 3.59, 0.008], a: [0.0149, 0.9999, 0.0023], n: 4, s: 1, f: 'fg7.6g 4o7.1t 1bm.9y wi.o 1d1.1c 24e.va b6.ta oq.8' },
-    { q: 1, c: [-4.9274, 2.1486, 0.0198], a: [-0.0003, -0.0001, 1], n: 10, s: -1, f: '3er.2k hx.48 18k.o b5n.2a' } ] }
+    { q: 1, c: [-4.9274, 2.1486, 0.0198], a: [-0.0003, -0.0001, 1], n: 10, s: -1, f: '3er.2k hx.48 18k.o b5n.2a' } ] },
+  /* helices des hydravions : type 'avion', table faite par CODE/hydravions/outils/table-h.py */
+  'vhavi-12': { nf: 55004, g: [
+    { q: 0, c: [5.086, 4.7718, 3.7187], a: [1, 0, 0], n: 3, s: 1, f: 'jhg.60 b5q.vc 5ky.bo 1z8.70' },
+    { q: 0, c: [5.086, 4.7718, -3.7187], a: [1, 0, 0], n: 3, s: 1, f: 'jbg.60 age.vc 64m.bo 23w.70' } ] },
+  'vhavi-13': { nf: 6059, g: [
+    { q: 0, c: [3.862, 2.0907, -0.0026], a: [1, 0, 0], n: 2, s: 1, f: '1oh.m 2ue.4u' } ] },
+  'vhavi-14': { nf: 50102, g: [
+    { q: 0, c: [5.863, 2.2654, 0.0000], a: [1, 0, 0], n: 3, s: 1, f: 'zhe.bc 1na.kg' } ] }
 };
 /* ==================== quel appareil ==================== */
 var E = new WeakMap(), P = {}, uid = 0, brut = false, MONTEE = 4, vivants = new Set();
 function enScene() { try { return MODE === 'scene' && !!SCENE && !!SCENE.instances; } catch (e) { return false; } }
 function engage() { return A._J.on || A._J.t > 0; }
-function estHelico(i) { return !!(i && !i.group && i.mode === 'vehicule' && i.params && i.params.type === 'helico'); }
+/* un avion ne compte que s'il a ses helices dans la table ; les autres suivent leur chemin habituel */
+function estHelico(i) { return !!(i && !i.group && i.mode === 'vehicule' && i.params && (i.params.type === 'helico' || i.params.type === 'avion' && /^vhavi-/.test(i.params.modele || '') && TABLE[i.params.modele])); }
 /* meme regle que vhMesh() : un modele d'un autre type laisse la place au premier helicoptere */
-function modele(i) { var id = i.params.modele; return TABLE[id] ? id : !id || !VH_ID_OK.test(id) || vhAilleurs(id, 'helico') ? VH_TYPES.helico[0].id : id; }
+function modele(i) { var id = i.params.modele; return i.params.type === 'avion' || TABLE[id] && !/^vhavi-/.test(id) ? id : !id || !VH_ID_OK.test(id) || vhAilleurs(id, 'helico') ? VH_TYPES.helico[0].id : id; }
 function tourne(i) { return estHelico(i) && !!TABLE[modele(i)] && !(i.anim && i.anim.type === 'fige'); }
 function pret(id) { var c = VH_CACHE[id], t = TABLE[id]; return !!(c && c.ready && t && c.faces.length === t.nf); }
 /* rang de groupe (1, 2, 3) de chaque face, 0 pour ce qui ne tourne pas */
@@ -123,12 +132,12 @@ function branche() {
 /* carte de l'helicoptere choisi, dans la liste de la scene */
 function panneau() {
   var it = enScene() && SCENE.sel >= 0 ? SCENE.instances[SCENE.sel] : null, d = document.getElementById('scnChoisi'); if (!d || !estHelico(it) || !TABLE[modele(it)]) return;
-  var L = document.createElement('label'), S = document.createElement('select'); L.id = 'rotorUI'; L.style.cssText = 'margin-top:7px;padding-top:7px;border-top:1px solid var(--ln);display:flex;align-items:center;gap:8px;font-size:11px;font-weight:600;'; L.appendChild(document.createTextNode('Rotors'));
+  var L = document.createElement('label'), S = document.createElement('select'); L.id = 'rotorUI'; L.style.cssText = 'margin-top:7px;padding-top:7px;border-top:1px solid var(--ln);display:flex;align-items:center;gap:8px;font-size:11px;font-weight:600;'; L.appendChild(document.createTextNode(it.params.type !== 'avion' ? 'Rotors' : TABLE[modele(it)].g.length > 1 ? 'Hélices' : 'Hélice'));
   S.style.cssText = 'flex:1;height:28px;font:600 12px system-ui;border-radius:6px;border:1px solid var(--ln);background:var(--p2);color:var(--tx);padding:0 6px;'; [['rotor', 'En marche'], ['fige', 'À l\'arrêt']].forEach(function (o) { var x = document.createElement('option'); x.value = o[0]; x.textContent = o[1]; S.appendChild(x); });
   S.value = tourne(it) ? 'rotor' : 'fige'; S.onchange = function () { it.anim = Object.assign({}, it.anim, { type: S.value }); var H = fiche(it); H.mort = false; H.t0 = A._J.t; try { undoSchedule(); } catch (e) {} try { bpoAutoSaveSoon(); } catch (e) {}
     if (S.value === 'rotor' && !A.joue()) A.lecture(); try { BPO_ambiance.relit(); } catch (e) {} buildSceneUI(); try { drawGizov(); } catch (e) {} };
   L.appendChild(S); d.appendChild(L); }
 
-window.BPO_rotors = { nombre: function () { return enScene() ? SCENE.instances.filter(tourne).length : 0; }, depart: function () { if (enScene()) SCENE.instances.forEach(function (it) { var H = E.get(it); if (H) { H.t0 = 0; H.mort = false; } }); /* la liste des pieces suivies reste : au depart d'un film, le decor garde les pieces deja dessinees ; verse() oublie seul les mortes */ }, angle: angle, pose: function (it) { var H = etat(it); return H && pose(it, H); }, _T: TABLE, _E: E, _r: rangs };
+window.BPO_rotors = { avions: function () { return enScene() ? SCENE.instances.filter(function (i) { return tourne(i) && i.params.type === 'avion'; }).length : 0; }, nombre: function () { return enScene() ? SCENE.instances.filter(tourne).length : 0; }, depart: function () { if (enScene()) SCENE.instances.forEach(function (it) { var H = E.get(it); if (H) { H.t0 = 0; H.mort = false; } }); /* la liste des pieces suivies reste : au depart d'un film, le decor garde les pieces deja dessinees ; verse() oublie seul les mortes */ }, angle: angle, pose: function (it) { var H = etat(it); return H && pose(it, H); }, _T: TABLE, _E: E, _r: rangs };
 document.addEventListener('DOMContentLoaded', branche); addEventListener('load', branche); if (document.readyState !== 'loading') branche();
 })();

@@ -112,7 +112,7 @@ function vehicules(film) { // les véhicules qui s'entendent, le plus fort d'abo
   const e = V.eye, ax = V.tgt[0]-e[0], az = V.tgt[2]-e[2], n = Math.hypot(ax, az) || 1, dx = -az/n, dz = ax/n; // (dx, dz) : la droite de l'écran, à plat
   for (const it of SCENE.instances) { if (!it || it.group || it.mode !== 'vehicule' || !it.params) continue;
     try { const t = R.type(it), f = t === 'avion' && HELICES.test(it.params.modele) ? 'v-helice' : FAMILLES[t]; if (!f || SANS_MOTEUR.test(it.params.modele)) continue;
-      let q = R.actif(it) ? R.pose(it) : null; if (!q) { if (t !== 'helico' || !O || !O.pose(it)) continue; q = { x: (it.x || 0)/100, y: (it.y || 0)/100, z: (it.z || 0)/100 }; }
+      let q = R.actif(it) ? R.pose(it) : null; if (!q) { if (t !== 'helico' && f !== 'v-helice' || !O || !O.pose(it)) continue; q = { x: (it.x || 0)/100, y: (it.y || 0)/100, z: (it.z || 0)/100 }; }
       const F = VEHICULES[f], a = places.get(it), x = q.x-e[0], y = q.y-e[1], z = q.z-e[2], d = Math.hypot(x, y, z); let v = a ? a.v : 0;
       if (a && h > a.h) { const w = Math.hypot(q.x-a.x, q.y-a.y, q.z-a.z)/(h-a.h); if (w < 400) v += (w-v)*.6; } // au-delà : retour au départ, pas une vitesse
       if (!a || h !== a.h) places.set(it, { x: q.x, y: q.y, z: q.z, h, v });
