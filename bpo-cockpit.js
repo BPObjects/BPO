@@ -207,12 +207,12 @@
   /* barre du haut */
   '#ckBar{display:none}',
   'html.cockpit header{padding:0 14px;z-index:70}',
-  'html.cockpit #ckBar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;flex:1;min-width:0}',
-  '#ckBar .ck-g,#ckBar .ck-c,#ckBar .ck-d{display:flex;align-items:center;gap:4px;min-width:0}',
+  'html.cockpit #ckBar{display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);align-items:center;gap:12px;flex:1;min-width:0}',
+  '#ckBar .ck-g,#ckBar .ck-c,#ckBar .ck-d,#ckBar .ck-v{display:flex;align-items:center;gap:4px;min-width:0}',
   '#ckBar .ck-d{justify-content:flex-end}',
   /* la marque tient la largeur du rail (14 + 90 = 104 px), les trois onglets sont centrés sur la colonne d'objets (296 px), ouverte ou non */
   '#ckBar .ck-g{gap:0;min-width:max-content}',
-  '#ckBar .ck-o{display:flex;align-items:center;justify-content:center;gap:4px;min-width:296px}',
+  '#ckBar .ck-o{display:flex;align-items:center;justify-content:center;gap:4px}',
   '#ckBar .ck-m{font:500 21px/1 Jost,Futura,"Century Gothic",system-ui,sans-serif;letter-spacing:.2em;display:flex;align-items:center;gap:8px;flex:none;width:90px;box-sizing:border-box;color:var(--tx)}',
   '#ckBar .ck-m img{width:24px;height:24px;display:block;flex:none}',
   '#ckBar button,#ckBar select{font:500 13px/1 system-ui,sans-serif;height:34px;min-width:34px;padding:0 10px;border:1px solid transparent;border-radius:7px;background:none;color:var(--dm);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:7px}',
@@ -220,11 +220,11 @@
   '#ckBar select option{background:var(--pn);color:var(--tx)}',
   '#ckBar button:hover,#ckBar select:hover{color:var(--tx);background:var(--p2)}',
   '#ckBar button[aria-pressed="true"],#ckBar button[aria-expanded="true"]{color:var(--tx);background:var(--p2)}',
-  '#ckBar .ck-g button[aria-pressed="true"]{background:none;border-radius:0;box-shadow:inset 0 -2px 0 var(--am)}',
+  '#ckBar .ck-o button[aria-pressed="true"]{background:none;border-radius:0;box-shadow:inset 0 -2px 0 var(--am)}',
   '#ckBar button.ck-rien{opacity:.45}',
   '#ckBar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}',
-  'html.ck-mep #ckBar .ck-c{visibility:hidden}',
-  '@media(max-width:1179px){#ckBar .ck-d span{display:none}#ckBar .ck-g button{padding:0 7px}#ckBar select{max-width:118px}}',
+  'html.ck-mep #ckBar .ck-v{visibility:hidden}',
+  '@media(max-width:1379px){#ckBar .ck-d span{display:none}}@media(max-width:1179px){#ckBar .ck-o button{padding:0 7px}#ckBar select{max-width:118px}}',
   /* phrase de démarrage : une pastille sur la vue, elle barrait les onglets */
   /* sous la barre, où qu'elle soit : le bandeau d'essai de bpo-auth.js pousse #app vers le bas */
   'html.cockpit #majBand>span{white-space:normal!important}',
@@ -274,11 +274,12 @@
     v.onchange=function(){ var x=v.value; if(x==='quad') LAYOUT='quad'; else { LAYOUT='single'; SINGLEVIEW=x; } DIRTY=true; try{ updateViewOverlay(); }catch(e){} etat(); };
     r.id='ckRendu'; r.title='Rendu'; r.setAttribute('aria-label','Rendu'); r.onchange=function(){ rendu(r.value); };
     bar=D.createElement('div'); bar.id='ckBar';
-    bar.appendChild(zone('ck-g', m, zone('ck-o', bouton('ckObjet','Objet','',function(){ clique('pt-params'); }), bouton('ckScene','Scène','',function(){ clique('pt-scene'); }), bouton('ckMep','Mise en page','',function(){ clique('pt-mep'); }))));
-    bar.appendChild(zone('ck-c',
+    /* au centre, ce que l'on édite ; à droite, comment on le regarde (AL, 02/01/2027) */
+    bar.appendChild(zone('ck-g', m));
+    bar.appendChild(zone('ck-c', zone('ck-o', bouton('ckObjet','Objet','',function(){ clique('pt-params'); }), bouton('ckScene','Scène','',function(){ clique('pt-scene'); }), bouton('ckMep','Mise en page','',function(){ clique('pt-mep'); }))));
+    bar.appendChild(zone('ck-d', zone('ck-v',
       bouton('ckUndo',svg('<path d="M8 5 4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),'Annuler (Ctrl+Z)',function(){ clique('undoBtn'); }),
-      bouton('ckRedo',svg('<path d="m16 5 4 4-4 4"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'),'Refaire (Ctrl+Y)',function(){ clique('redoBtn'); }), v, r));
-    bar.appendChild(zone('ck-d',
+      bouton('ckRedo',svg('<path d="m16 5 4 4-4 4"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>'),'Refaire (Ctrl+Y)',function(){ clique('redoBtn'); }), v, r),
       bouton('ckTheme',svg('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>')+'<span></span>','',changeTheme),
       bouton('ckSeule',svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')+'<span>Vue seule</span>','Vue seule',function(){ seule(!R.classList.contains('ck-seule')); }),
       bouton('ckMenu',svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),'Menu',function(){ menu(!R.classList.contains('ck-menu')); })));
