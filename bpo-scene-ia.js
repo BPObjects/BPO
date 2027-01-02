@@ -675,6 +675,9 @@ async function traiterReponse(r, mode, n) {
 /* ------------------------------------------------------------------------------------------------------------------ */
 /*  Aperçu, plan dessous, boîtes à fabriquer (§ 4.4 à 4.6)                                                             */
 /* ------------------------------------------------------------------------------------------------------------------ */
+/* Annuler et Rétablir de l'application : la scène va être remplacée par une autre ; l'historique retient quelle scène était
+   ouverte, pour la rendre avec son contenu (sans quoi le contenu revient sous le nom de la scène suivante, qui est écrasée) */
+function autreScene() { try { if (typeof W.undoAutreScene === 'function') W.undoAutreScene(); } catch (e) { /* rien */ } }
 function mettreDeCote() {
   if (E.mise) return;
   const S = W.SCENE;
@@ -688,6 +691,7 @@ function rafraichir(cadrer) {
   try { W.refreshView(); } catch (e) { /* la vue se refera au prochain geste */ }
 }
 async function poser(ctrl, modification, images) {
+  autreScene();
   mettreDeCote();
   const S = W.SCENE, gardes = [];
   /* une modification garde les objets hors vocabulaire (fixes) et le plan ; les objets du vocabulaire et les boîtes viennent de la réponse */
@@ -917,7 +921,7 @@ function annuler() {
   if (E.enCours || verrou) return;
   const M = E.mise, S = W.SCENE;
   if (M && !aMoi()) { abandonner(); return; }   /* une autre scène est à l'écran : elle n'est pas remplacée par celle d'avant */
-  if (M) { S.instances = M.instances; S.lights = M.lights; S.film = M.film || null; if (W.SITE) W.SITE.north = M.north; W.SCN_CUR = M.scnCur; rafraichir(true); }
+  if (M) { autreScene(); S.instances = M.instances; S.lights = M.lights; S.film = M.film || null; if (W.SITE) W.SITE.north = M.north; W.SCN_CUR = M.scnCur; rafraichir(true); }
   remettre(); nettoyerPlans();
   if (P) { P.res.style.display = 'none'; P.res.innerHTML = ''; etatTexte(M ? T('Composition annulée : la scène d’avant est revenue.') : ''); }
 }
