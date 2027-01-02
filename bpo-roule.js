@@ -389,6 +389,7 @@ function mobile(id, T, L, l, acc, s, v) { return { id: id, T: T, L: L, l: l, acc
 /* abscisse et vitesse a l'instant t, entre les deux derniers pas */
 function entre(C, m, t, o) { var u = Math.max(0, Math.min(1, t / PAS - C.n + 1)); if (m.tele) { if (u >= 1) m.tele = false; o.s = m.s; o.v = 0; return o; } var a = m.v0 * PAS, b = m.v * PAS, d = m.s - m.s0, u2 = u * u, u3 = u2 * u; o.s = m.s0 + (u3 - 2 * u2 + u) * a + (3 * u2 - 2 * u3) * d + (u3 - u2) * b; o.v = m.v0 + (m.v - m.v0) * u; return o; }
 /* les modeles sans roues dans la TABLE dont l'avant est vers -x */
+var HYDRA = { 'vhavi-12': [5, 90, 200], 'vhavi-13': [2, 60, 120], 'vhavi-14': [3.5, 70, 150] }; /* demi-appui (m), rayon de virage (m), vitesse (km/h) */
 var ENVERS = { 'vhavi-07': 1, 'vhavi-09': 1, 'vhhel-05': 1, 'vhhel-06': 1 };
 
 /* ==================== quel vehicule, quel trajet ==================== */
@@ -399,10 +400,10 @@ function estVehicule(i) { return !!(i && !i.group && i.mode === 'vehicule' && i.
 function genre(i) { if (!estVehicule(i)) return ''; var a = i.anim; return !a ? '' : a.roule === 'route' ? 'route' : a.roule === 'trace' && a.trace && a.trace.length > 1 ? 'trace' : ''; }
 function type(i) { return LIBRE[i.params.type] ? i.params.type : 'voiture'; }
 /* un kitesurf vire plus court et va plus vite qu'un chalutier */
-function libre(i) { return i.params.modele === 'vhbat-07' ? [7, 28] : i.params.modele === 'vhbat-08' ? [22, 22] : i.params.modele === 'vhavi-11' ? [55, 60] : LIBRE[type(i)]; }
+function libre(i) { return i.params.modele === 'vhbat-07' ? [7, 28] : i.params.modele === 'vhbat-08' ? [22, 22] : i.params.modele === 'vhavi-11' ? [55, 60] : HYDRA[i.params.modele] ? HYDRA[i.params.modele].slice(1) : LIBRE[type(i)]; }
 /* meme regle que vhMesh() */
 function modele(i) { var id = i.params.modele, t = type(i), L = VH_TYPES[t] || VH_TYPES.voiture; for (var k = 0; k < L.length; k++) if (L[k].id === id) return id; return !id || !VH_ID_OK.test(id) || vhAilleurs(id, t) ? L[0].id : id; }
-function gabarit(i) { var id = modele(i), t = TABLE[id], d; if (t) return t; if (id === 'vhavi-11') return { av: 1, a: 2.45, b: -.25, v: 0, g: [] }; /* avion a banderole : il se penche dans les virages */ d = VH_CACHE[id] && VH_CACHE[id].dims || [10, 3, 3]; return { av: ENVERS[id] ? -1 : 1, a: (ENVERS[id] ? -1 : 1) * d[0] * .3, b: (ENVERS[id] ? 1 : -1) * d[0] * .3, v: Math.max(.5, d[2] * .15), g: [] }; }
+function gabarit(i) { var id = modele(i), t = TABLE[id], d; if (t) return t; if (id === 'vhavi-11') return { av: 1, a: 2.45, b: -.25, v: 0, g: [] }; /* avion a banderole : il se penche dans les virages */ if (HYDRA[id]) return { av: 1, a: HYDRA[id][0], b: -HYDRA[id][0], v: 0, g: [] }; /* hydravions : de meme */ d = VH_CACHE[id] && VH_CACHE[id].dims || [10, 3, 3]; return { av: ENVERS[id] ? -1 : 1, a: (ENVERS[id] ? -1 : 1) * d[0] * .3, b: (ENVERS[id] ? 1 : -1) * d[0] * .3, v: Math.max(.5, d[2] * .15), g: [] }; }
 function aRoues(id) { var c = VH_CACHE[id], t = TABLE[id]; return !!(c && c.ready && t && c.faces.length === t.nf); }
 /* rang de chaque face : 0 la caisse, 2k + 1 la roue k, 2k + 2 ce qui braque avec elle sans tourner */
 function rangs(id) { if (P[id]) return P[id]; var t = TABLE[id], z = new Uint8Array(t.nf); t.g.forEach(function (g, k) { [g.f, g.s].forEach(function (f, j) { var p = 0; if (f) f.split(' ').forEach(function (r) { var q = r.split('.'), a = p + parseInt(q[0], 36); p = a + parseInt(q[1], 36); z.fill(2 * k + 1 + j, a, p); }); }); }); return P[id] = z; }
@@ -434,7 +435,7 @@ function prepare(it, H) {
   var X = (it.x || 0) / 100, Z = (it.z || 0) / 100, Y = (it.y || 0) / 100, t = type(it), G = gabarit(it), o = { av: G.av, a: G.a, b: G.b, v: G.v, y0: Y, vit: a.v || libre(it)[1] / 3.6, penche: !G.v, roues: G.g }, C = null;
   if (t === 'camion' || t === 'bus') o.lat = 1.5; if (g === 'route') { var R = reseau(); if (!R.voies.length) return null; var p = enfile(R, X, Z, (it.rotY || 0) * RAD + (G.av < 0 ? Math.PI : 0), { gauche: !!a.gauche, bord: t === 'velo' }); if (!p) return null; C = lisse(p.P, false, 6, true); o.reprise = p.reprise; o.large = Math.abs(G.a - G.b) > 4; /* la chaussee commande : hors d'elle (trou a la jonction d'un anneau, trottoir, accotement sous une roue qui coupe) la hauteur est celle de son bord */
     o.haut = a.plat ? function (x, z, y) { return y; } : function (x, z, y) { var p = pied(x, z, y + .05); return p > y + .05 || p < y - R.dv - .04 ? y - R.dv : p; }; }
-  else { C = lisse(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), !!a.boucle, libre(it)[0]); if (vole(it)) { C = altitudes(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), a.trace.map(function (q) { return Y + (q[2] || 0) / 100; }), !!a.boucle, libre(it)[0]); o.vole = t === 'avion' ? .35 : t === 'bateau' ? .28 : 0; } o.arret = !(C && C.ferme); o.haut = o.vole != null || a.plat || horsSol(it) ? null : pied; if (id === 'vhavi-11') { o.lat = 4.5; o.doux = 9; o.penche = !o.haut; } }
+  else { C = lisse(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), !!a.boucle, libre(it)[0]); if (vole(it)) { C = altitudes(a.trace.map(function (q) { return [X + q[0] / 100, Z + q[1] / 100]; }), a.trace.map(function (q) { return Y + (q[2] || 0) / 100; }), !!a.boucle, libre(it)[0]); o.vole = t === 'avion' ? .35 : t === 'bateau' ? .28 : 0; } o.arret = !(C && C.ferme); o.haut = o.vole != null || a.plat || horsSol(it) ? null : pied; if (id === 'vhavi-11' || HYDRA[id]) { o.lat = 4.5; o.doux = 9; o.penche = !o.haut; } }
   if (!C) return null; o.C = C; var T = trajet(o); C = T.C; T.G = G; T.haut = o.haut; T.suit = !!o.haut; T.vole = o.vole != null; T.arret = o.arret;
   /* depart la ou le vehicule est pose */
   H.u0 = 0; H.i0 = 0; if (!o.arret) { var m = 1e9, i0 = 0; for (var i = 0; i < T.n; i++) { var d = Math.hypot(C[i][0] - X, C[i][1] - Z); if (d < m) { m = d; i0 = i; } } H.u0 = T.T[i0]; H.i0 = i0; } H.T = T; return T; }

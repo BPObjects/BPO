@@ -1547,8 +1547,8 @@ let S = [], R = 6, dernR = 0, sigT = null, eaux = [], decCle = '';
 let ANC = null, RD = 6, ancSig = ''; const connus = new WeakMap(), MERY = -1.05, pil = maille([3,3,3,2]);
 const coteA = (A, x, z) => { const c = CEN, f = FLAT; CEN = [A[0], A[1]]; FLAT = A[2]; const v = cote(x-A[0], z-A[1]); CEN = c; FLAT = f; return v; };
 const coins = e => { const q = e.o.bb; return [0,1,2,3].map(i => tf(e.m, [q[i&1 ? 3 : 0], q[1], q[i&2 ? 5 : 2]])); }, milieu = e => { const q = e.o.bb; return tf(e.m, [(q[0]+q[3])/2, q[1], (q[2]+q[5])/2]); };
-const TIRANT = { 'vhbat-01': 1.9, 'vhbat-02': .95, 'vhbat-03': 9, 'vhbat-04': .15, 'vhbat-05': 6, 'vhbat-06': .48, 'vhbat-07': .05, 'vhbat-08': .045 }, PENTE = { 'vhbat-04': .045, 'vhbat-06': .08, 'vhbat-07': .10, 'vhbat-08': .42 }, NOMB = /\b(bateau|boat|voilier|sailboat|yacht|barque|canot|vedette|catamaran|ferry|chalutier|zodiac|pirogue|kayak|p[ée]niche)\b/i;
-const bateau = i => i.mode === 'vehicule' ? (i.params || {}).type === 'bateau' : (i.group || i.mode === 'fabprod' || i.mode === 'forme') && NOMB.test((i.name || '')+' '+(i.label || ''));
+const TIRANT = { 'vhbat-01': 1.9, 'vhbat-02': .95, 'vhbat-03': 9, 'vhbat-04': .15, 'vhbat-05': 6, 'vhbat-06': .48, 'vhbat-07': .05, 'vhbat-08': .045, 'vhavi-12': 2.1, 'vhavi-13': .42, 'vhavi-14': .7 }, HYDR = { 'vhavi-12': [15, 3], 'vhavi-13': [6.2, 3.3], 'vhavi-14': [11, 4] } /* hydravions : longueur et largeur de ce qui touche l'eau, sans les ailes */, hydr = i => i.mode === 'vehicule' ? HYDR[(i.params || {}).modele] : null, PENTE = { 'vhbat-04': .045, 'vhbat-06': .08, 'vhbat-07': .10, 'vhbat-08': .42 }, NOMB = /\b(bateau|boat|voilier|sailboat|yacht|barque|canot|vedette|catamaran|ferry|chalutier|zodiac|pirogue|kayak|p[ée]niche)\b/i;
+const bateau = i => i.mode === 'vehicule' ? (i.params || {}).type === 'bateau' || !!hydr(i) : (i.group || i.mode === 'fabprod' || i.mode === 'forme') && NOMB.test((i.name || '')+' '+(i.label || ''));
 const tirant = e => TIRANT[e.it.mode === 'vehicule' && e.it.params.modele] || Math.min(1.5, Math.max(.2, (e.o.bb[4]-e.o.bb[1])*.16));
 function ancreMer() { // à chaque pose : garde, reprend ou agrandit le rivage ; rend [centre x, centre z, rayon]
   const L = S.filter(e => e.o.bb[0] <= e.o.bb[3]), cle = e => e.o.bb.map(v => v.toFixed(1)).join(), porte = L.find(e => Array.isArray(e.it.mer) && e.it.mer.length === 3 && e.it.mer.every(Number.isFinite) && e.it.mer[2] > 14);
@@ -1561,7 +1561,7 @@ function ancreMer() { // à chaque pose : garde, reprend ou agrandit le rivage ;
   if (ch) try { undoSchedule(); } catch (x) {}
   return ANC = A; }
 /* bateau : mis à flot en passant le rivage, reposé à sa hauteur d'avant quand il revient à terre */
-function aFlot(e) { if (!e.bat || !ANC || choisi() !== 'mer') return false; const p = milieu(e), c = coteA(ANC, p[0], p[2]), it = e.it;
+function aFlot(e) { if (!e.bat || !ANC || choisi() !== 'mer') return false; const it = e.it, p = hydr(it) ? [(it.x || 0)/100, 0, (it.z || 0)/100] /* un hydravion en vol garde l'eau d'ou il est parti */ : milieu(e), c = coteA(ANC, p[0], p[2]);
   if (it.flot == null && c > 5) { it.flot = it.y || 0; it.y = Math.round(ras(e)*100); } else if (it.flot != null && c < 3.5) { it.y = it.flot; delete it.flot; } else return it.flot != null;
   e.m = scnModel(it); try { undoSchedule(); } catch (x) {} return it.flot != null; }
 /* relief de l'eau en (x, z) : même calcul que leve() dans VS_MER ; hi : jeu d'ondes des qualités Belle et Maximale, seul connu du rendu photo */
@@ -1602,11 +1602,11 @@ function nappeJ(eye, E) { const R1 = 420, N1 = 320, a = Math.max(eye[1]-MERY, 2)
   return out; }
 /* bateau : posé sur l'eau relevée à l'avant, à l'arrière et sur les côtés ; une coque longue ignore les vagues plus courtes qu'elle */
 const ras = e => MERY-tirant(e)-e.o.bb[1]; // hauteur de l'objet quand il flotte
-function houle(e, E1) { const M = e.m, q = e.o.bb, p = milieu(e), X = p[0], Z = p[2], lx = q[3]-q[0], lz = q[5]-q[2], ax = v3.norm([M[0], 0, M[2]]), h = (u, w) => leveJ(X+ax[0]*u-ax[2]*w, Z+ax[2]*u+ax[0]*w, Math.max(lx, lz)*.4, Q > 0, E1), u = lx*.35, w = lz*.35, H = [h(u, 0), h(-u, 0), h(0, w), h(0, -w)], a = (H[0]-H[1])/(2*u), b = (H[2]-H[3])/(2*w), hv = (H[0]+H[1]+H[2]+H[3])/4;
+function houle(e, E1) { const M = e.m, q = e.o.bb, p = milieu(e), X = p[0], Z = p[2], hy = hydr(e.it), lx = hy ? hy[0] : q[3]-q[0], lz = hy ? hy[1] : q[5]-q[2], ax = v3.norm([M[0], 0, M[2]]), h = (u, w) => leveJ(X+ax[0]*u-ax[2]*w, Z+ax[2]*u+ax[0]*w, Math.max(lx, lz)*.4, Q > 0, E1), u = lx*.35, w = lz*.35, H = [h(u, 0), h(-u, 0), h(0, w), h(0, -w)], a = (H[0]-H[1])/(2*u), b = (H[2]-H[3])/(2*w), hv = (H[0]+H[1]+H[2]+H[3])/4;
   const lim = PENTE[e.it.mode === 'vehicule' && e.it.params.modele] || .14, kp = 1/Math.sqrt(1+(a*a+b*b)/(lim*lim)), gx = (a*ax[0]-b*ax[2])*kp, gz = (a*ax[2]+b*ax[0])*kp; /* pente bornée : l'eau ne doit pas atteindre le plancher */
   const bascule = (gx, gz, hv) => { const n = v3.norm([-gx, 1, -gz]), x = v3.norm([1-n[0]*n[0], -n[0]*n[1], -n[0]*n[2]]), z = v3.cross(x, n);
   return new Float32Array([x[0],x[1],x[2],0, n[0],n[1],n[2],0, z[0],z[1],z[2],0, X-(x[0]*X+n[0]*MERY+z[0]*Z), MERY+hv-(x[1]*X+n[1]*MERY+z[1]*Z), Z-(x[2]*X+n[2]*MERY+z[2]*Z), 1]); };
-  e.fs = [X, Z, ax[0], ax[2], lx*.5+.25, lz*.5+.25, hv, 0, gx, gz]; if (e.o.ecume) { const k = 1-ss(.1, 1.4, M[13]-ras(e)); /* kitesurf en l'air : il quitte la vague, l'eau se referme */ if (k < 1) { e.fs = k < .5 ? null : e.fs; return bascule(gx*k, gz*k, hv*k); } } return bascule(gx, gz, hv); }
+  e.fs = [X, Z, ax[0], ax[2], lx*.5+.25, lz*.5+.25, hv, 0, gx, gz]; if (e.o.ecume || hy) { const k = 1-ss(.1, 1.4, M[13]-ras(e)); /* kitesurf ou hydravion en l'air : il quitte la vague, l'eau se referme */ if (k < 1) { e.fs = k < .5 ? null : e.fs; return bascule(gx*k, gz*k, hv*k); } } return bascule(gx, gz, hv); }
 /* bâtiment, terrasse ou ponton au-dessus de l'eau : des pieux jusqu'au fond, sous ce qui touchait le sol */
 function pilotis() { const m = new Mesh(); if (DEC === 4 && enScene()) for (const e of S) { const i = e.it, q = e.o.bb; if (q[0] > q[3] || e.bat || e.veg.length || /^(humain|personne|vehicule|vegetation|animalvif)$/.test(i.mode || '') || i.rotX || i.rotZ) continue;
     if (e.o.fonds) { for (const [V, c] of e.o.fonds) { const H = V.map(p => tf(e.m, p)), f = Math.min(...H.map(p => relief(p[0], p[2])))-.5, g = H.reduce((s, p) => [s[0]+p[0]/H.length, s[1]+p[2]/H.length], [0, 0]); if (f > H[0][1]-.05 || !H.some(p => cote(p[0]-CEN[0], p[2]-CEN[1]) > -8)) continue; // pont, ponton : ses propres appuis descendent jusqu'au fond
