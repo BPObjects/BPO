@@ -19,13 +19,15 @@ function courbes(N, pistes) {
   return L; }
 
 async function mixe(N, ips, dur) {
-  var S = G.BPO_sons._film, L = courbes(N, S.PISTES), D = (N.length - 1) * TOUS / ips; if (!L.length || !(D > 0)) return null;
+  var S = G.BPO_sons._film, L = courbes(N, S.PISTES), D = (N.length - 1) * TOUS / ips, A = G.BPO_sonsArtifice, E = [], souffle = N.map(function (x) { return x.a ? x.a.air.g : 0; }), vent = souffle.some(function (v) { return v > .004; }); N.forEach(function (x, i) { if (x.a) x.a.sons.forEach(function (e) { E.push([i * TOUS / ips + e.t - x.a.t, e]); }); }); if (!L.length && !E.length && !vent || !(D > 0)) return null;
   var c = new G.OfflineAudioContext(2, Math.ceil(dur * SR), SR), T = {}, manque = 0;
   await Promise.all(Array.from(new Set(L.map(function (l) { return l.f; })), async function (f) { try { var r = await fetch(S.adresse(f)); if (!r.ok) throw Error(r.status); T[f] = await c.decodeAudioData(await r.arrayBuffer()); } catch (e) { manque++; console.warn('[film] son', f, e && e.message || e); } }));
   var M = c.createGain(), V = 1, pose = 0, O = S.montage(c, M); M.gain.setValueAtTime(0, 0); M.gain.linearRampToValueAtTime(V, ENTREE); M.gain.setValueAtTime(V, Math.max(ENTREE, dur - SORTIE)); M.gain.linearRampToValueAtTime(0, dur); M.connect(c.destination);
   L.forEach(function (l) { if (!T[l.f]) return; var s = c.createBufferSource(), g = c.createGain(), F = S.VEHICULES[l.f], B = F ? F.D : S.PERIODE; s.buffer = T[l.f]; s.loop = true; s.loopStart = S.MARGE; s.loopEnd = S.MARGE + B; g.gain.setValueCurveAtTime(l.g, 0, D); if (F && F.a) { var q = c.createBiquadFilter(); q.type = 'highshelf'; q.frequency.value = 300; q.gain.value = F.a; s.connect(q); q.connect(g); } else s.connect(g);
     if (l.r) s.playbackRate.setValueCurveAtTime(l.r, 0, D); if (l.p && c.createStereoPanner) { var p = c.createStereoPanner(); p.pan.setValueCurveAtTime(l.p, 0, D); g.connect(p); p.connect(O.moteurs); } else g.connect(F ? O.moteurs : O.ambiance);
     s.start(0, S.MARGE + Math.random() * B); pose++; });
+  E.forEach(function (e) { if (e[0] < dur) { A.pose(c, O.artif, e[1], e[0]); pose++; } }); /* feux d'artifice */
+  if (vent) { var w = c.createBufferSource(), wg = c.createGain(); w.buffer = A.tampon(c, 'souffle'); w.loop = true; wg.gain.setValueCurveAtTime(Float32Array.from(souffle), 0, D); w.connect(wg); wg.connect(O.artif); w.start(0); pose++; }
   if (!pose) throw Error('sons introuvables'); var b = await c.startRendering(), h = 0, k, i, a;
   for (k = 0; k < b.numberOfChannels; k++) for (a = b.getChannelData(k), i = 0; i < a.length; i++) if (Math.abs(a[i]) > h) h = Math.abs(a[i]);
   /* en direct le son accompagne le travail, donc discret ; un film s'ecoute seul */
@@ -42,7 +44,7 @@ async function code(b) {
 
 /* un par film : note(i) apres chaque image, piste(duree) a la fin, ferme() dans tous les cas */
 function ouvre(ips) { if (!possible()) return null; var S = G.BPO_sons._film, N = []; S.muet(true);
-  return { note: function (i) { if (i % TOUS === 0) N.push({ m: S.melange(), v: S.vehicules() }); }, piste: async function (dur) { var b = await mixe(N, ips, dur); if (!b) return null; var p = await code(b); p.crete = b.crete; return p; }, ferme: function () { S.muet(false); N = []; }, _releves: function () { return N; } }; }
+  return { note: function (i) { if (i % TOUS === 0) { var A = G.BPO_sonsArtifice, d = N[N.length - 1]; N.push({ m: S.melange(), v: S.vehicules(), a: A ? A.releve(d && d.a) : null }); } }, piste: async function (dur) { var b = await mixe(N, ips, dur); if (!b) return null; var p = await code(b); p.crete = b.crete; return p; }, ferme: function () { S.muet(false); N = []; }, _releves: function () { return N; } }; }
 var P = { possible: possible, ouvre: ouvre, courbes: courbes, code: code };
 if (typeof module !== 'undefined' && module.exports) module.exports = P; else G.BPO_filmson = P;
 })(typeof window !== 'undefined' ? window : globalThis);

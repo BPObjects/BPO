@@ -16,6 +16,8 @@
    VOLUMES (31/12/2026) : deux curseurs sous les autres réglages de la palette, « Ambiance » et « Véhicules », de 0 à 100 (60 : le
    mélange d'origine), gardés dans ce navigateur. Les véhicules portent loin et passent par un limiteur : plusieurs moteurs ne saturent pas.
 
+   FEUX D'ARTIFICE (02/01/2027) : bpo-sons-artifice.js, réglés par le curseur « Ambiance » ; ils s'entendent aussi quand l'objet est montré seul.
+
    Ce module ne fait que LIRE les véhicules (BPO_hanim, BPO_roule, BPO_rotors), window.BPO_ambiance.etat, MODE et BPO_tabledessin.ouverte() (la table à dessin couvre la scène : silence) ; il n'écrit que son
    bouton dans #bpo-amb. Les sons (data/sons/, CC0) et leurs licences : data/sons/LICENCES.txt.
    Retrait : supprimer la balise <script src="bpo-sons.js"> de app.html.
@@ -76,6 +78,8 @@ const tr = s => { try { if (typeof LANG === 'undefined' || LANG === 'fr') return
 const amb = () => window.BPO_ambiance && window.BPO_ambiance.etat;
 function decorVu() { // le décor naturel est-il à l'écran, en mode Scène ? (le panneau n'est visible que lorsque le décor est possible)
   try { const a = amb(), b = document.getElementById('bpo-amb'); return !!(a && a.on && b && b.style.display !== 'none' && typeof MODE !== 'undefined' && MODE === 'scene' && !document.hidden && !(window.BPO_tabledessin && window.BPO_tabledessin.ouverte())); } catch (e) { return false; } }
+const ART = () => window.BPO_sonsArtifice;
+function artifice() { try { const a = amb(), b = document.getElementById('bpo-amb'); return !!(ART() && !muet && st.on && a && a.on && b && b.style.display !== 'none' && (MODE === 'scene' || MODE === 'artifice') && !document.hidden && !(window.BPO_tabledessin && window.BPO_tabledessin.ouverte()) && ART().audible()); } catch (e) { return false; } }
 function nuit(h) { let s = false; try { s = !!SUN.on; } catch (e) {} if (s) return 0; // heure du panneau Soleil : inconnue ici, on reste de jour
   const k = (a, b, x) => { const t = Math.max(0, Math.min(1, (x-a)/(b-a))); return t*t*(3-2*t); }; return Math.max(k(20.4, 21.2, h), 1-k(6, 6.8, h)); }
 let muet = false; // un film se fabrique : la scène avance au ralenti, on se tait (bpo-film-son.js mixe à part)
@@ -117,7 +121,7 @@ function vehicules(film) { // les véhicules qui s'entendent, le plus fort d'abo
   return L.sort((a, b) => b.g-a.g).slice(0, VOIX_MAX); }
 
 /* ---- lecture : un contexte audio, créé au premier geste ; une source en boucle par piste ---- */
-let ctx = null, sortie = null, ambiance = null, moteurs = null, geste = false, arme = false, tArret = 0;
+let ctx = null, sortie = null, ambiance = null, moteurs = null, artif = null, geste = false, arme = false, tArret = 0;
 const P = {}; for (const p of PISTES.concat(Object.keys(VEHICULES))) P[p] = { tampon: null, attente: null, gain: null, src: null, niveau: 0, tMuet: 0, tVoulu: 0, echec: 0 };
 const demandes = []; // adresses demandées au réseau (pour les bancs)
 function charge(p) { const o = P[p]; if (o.tampon || o.attente || o.echec > 2) return; const u = BASE + p + '.mp3' + JETON; demandes.push(u);
@@ -131,11 +135,12 @@ function montage(ctx, bout) {
   const sortie = ctx.createGain(); sortie.gain.value = VOLUME; sortie.connect(bout);
   const ambiance = ctx.createGain(); ambiance.gain.value = force('amb'); ambiance.connect(sortie);
   const moteurs = ctx.createGain(); moteurs.gain.value = force('veh'); const l = ctx.createDynamicsCompressor(), g = ctx.createGain(); l.threshold.value = -8; l.knee.value = 0; l.ratio.value = 12; l.attack.value = .003; l.release.value = .25; g.gain.value = .6; // .6 : annule le gain que le limiteur ajoute de lui-même
-  moteurs.connect(l); l.connect(g); g.connect(sortie); return { sortie, ambiance, moteurs }; }
+  moteurs.connect(l); l.connect(g); g.connect(sortie);
+  const artif = ctx.createGain(); artif.gain.value = 1.5*force('amb'); const m = ctx.createDynamicsCompressor(), h = ctx.createGain(); m.threshold.value = -10; m.knee.value = 6; m.ratio.value = 10; m.attack.value = .002; m.release.value = .3; h.gain.value = .8; artif.connect(m); m.connect(h); h.connect(sortie); return { sortie, ambiance, moteurs, artif }; }
 function ouvre() { if (ctx) return true; const A = window.AudioContext || window.webkitAudioContext; if (!A) return false;
   try { ctx = new A({ latencyHint: 'playback' }); } catch (e) { try { ctx = new A(); } catch (x) { return false; } }
-  ({ sortie, ambiance, moteurs } = montage(ctx, ctx.destination)); return true; }
-function volumes() { if (ctx) for (const [n, k] of [[ambiance, 'amb'], [moteurs, 'veh']]) n.gain.setTargetAtTime(force(k), ctx.currentTime, .06); }
+  ({ sortie, ambiance, moteurs, artif } = montage(ctx, ctx.destination)); return true; }
+function volumes() { if (ctx) for (const [n, k] of [[ambiance, 'amb'], [moteurs, 'veh']]) n.gain.setTargetAtTime(force(k), ctx.currentTime, .06); if (ctx) artif.gain.setTargetAtTime(1.5*force('amb'), ctx.currentTime, .06); }
 /* une voix par véhicule entendu ; plusieurs voix partagent la boucle de leur famille */
 const voix = new Map();
 function fait(o, L) { // o : la voix d'un véhicule
@@ -151,14 +156,14 @@ function roule(L, t) {
   for (const [it, o] of voix) if (!vus.has(it)) { if (!o.muet) { o.muet = t; o.g = 0; fait(o, null); } else if (t-o.muet > 2500) { coupe(o); voix.delete(it); } } }
 /* applique le mélange voulu : charge ce qui manque, fond les niveaux, endort ce qui s'est tu */
 function regle() {
-  const m = melange(), L = vehicules(), entend = L.length > 0 || PISTES.some(p => m[p] > 0), t = performance.now();
+  const m = melange(), L = vehicules(), feu = artifice(), entend = feu || L.length > 0 || PISTES.some(p => m[p] > 0), t = performance.now();
   if (!ctx) { if (!entend || !geste || !ouvre()) return; }
   if (entend) { tArret = 0; if (ctx.state === 'suspended') ctx.resume().catch(() => {}); }
   for (const p of PISTES) { const o = P[p], v = m[p];
     if (v > 0) { o.tMuet = 0; if (!o.tVoulu) o.tVoulu = t; if (!o.tampon) { if (t-o.tVoulu >= POSE) charge(p); continue; } joue(p); } else o.tVoulu = 0;
     if (o.gain && v !== o.niveau) { o.niveau = v; o.gain.gain.setTargetAtTime(v, ctx.currentTime, TAU); }
     if (v === 0 && o.src) { if (!o.tMuet) o.tMuet = t; else if (t-o.tMuet > REPOS) tais(p); } }
-  roule(L, t);
+  roule(L, t); if (feu) ART().joue(ctx, artif); else if (ART()) ART().tais(ctx);
   if (!entend && ctx.state === 'running') { if (!tArret) tArret = t; else if (t-tArret > REPOS) { for (const p of PISTES) tais(p); for (const o of voix.values()) coupe(o); voix.clear(); ctx.suspend().catch(() => {}); } }
 }
 /* choix gardé d'une visite à l'autre : le navigateur exige un geste avant tout son, on attend le premier */
